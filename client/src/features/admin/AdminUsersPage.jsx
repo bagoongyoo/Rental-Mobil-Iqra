@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileCheck2, History, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, PhoneInput, Segmented, Spinner, errorText, toast } from '../../components/ui';
+import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { formatDate, timeAgo } from '../../lib/format';
 import * as A from './adminApi';
 import { Chips, DocImage, PageHeader, statusKey } from './ui';
@@ -56,15 +57,23 @@ function RejectDialog({ title, onSubmit, onClose, loading }) {
       footer={
         <>
           <Button variant="secondary" className="flex-1" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="danger" className="flex-1" loading={loading} disabled={reason.trim().length < 3} onClick={() => onSubmit(reason.trim())}>
+          <Button variant="danger" className="flex-1" type="submit" form="reject-form" loading={loading}>
             {t('admin.reject')}
           </Button>
         </>
       }
     >
-      <Field label={t('admin.rejectReason')} hint={t('admin.rejectHint')}>
-        <textarea className="input" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('admin.rejectPlaceholder')} maxLength={255} />
-      </Field>
+      <form
+        id="reject-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (reason.trim().length >= 3) onSubmit(reason.trim());
+        }}
+      >
+        <Field label={t('admin.rejectReason')} hint={t('admin.rejectHint')}>
+          <textarea className="input" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('admin.rejectPlaceholder')} required minLength={3} maxLength={255} />
+        </Field>
+      </form>
     </Modal>
   );
 }
@@ -194,7 +203,7 @@ function AddDriverDialog({ onClose }) {
   const refresh = useRefresh();
   const [form, setForm] = useState(EMPTY_DRIVER);
   const [created, setCreated] = useState(null);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
 
   const save = useMutation({
     mutationFn: () => A.createDriver(form),
@@ -227,7 +236,7 @@ function AddDriverDialog({ onClose }) {
       footer={
         <>
           <Button variant="secondary" className="flex-1" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button className="flex-1" type="submit" form="add-driver-form" loading={save.isPending} disabled={!valid}>{t('common.save')}</Button>
+          <Button className="flex-1" type="submit" form="add-driver-form" loading={save.isPending}>{t('common.save')}</Button>
         </>
       }
     >
@@ -240,19 +249,42 @@ function AddDriverDialog({ onClose }) {
         }}
       >
         <Field label={t('auth.name')}>
-          <input className="input" value={form.name} onChange={set('name')} autoComplete="off" maxLength={100} autoFocus />
+          <input
+            className="input"
+            value={form.name}
+            onChange={(e) => set('name')(cleanName(e.target.value))}
+            onBlur={() => set('name')(form.name.trim())}
+            autoComplete="off"
+            required
+            minLength={2}
+            maxLength={100}
+            pattern={NAME_PATTERN}
+            data-guard-pattern={t('validation.name')}
+            autoFocus
+          />
         </Field>
         <Field label="Email">
-          <input className="input" type="email" value={form.email} onChange={set('email')} autoComplete="off" inputMode="email" />
+          <input
+            className="input"
+            type="email"
+            value={form.email}
+            onChange={(e) => set('email')(cleanEmail(e.target.value))}
+            autoComplete="off"
+            inputMode="email"
+            required
+            pattern={EMAIL_PATTERN}
+            data-guard-pattern={t('validation.emailFull')}
+          />
         </Field>
-        <Field label={t('auth.phone')}>
-          <input className="input" type="tel" value={form.phone} onChange={set('phone')} inputMode="tel" placeholder="081234567890" maxLength={16} />
-        </Field>
+        <div>
+          <label htmlFor="add-driver-phone" className="field-label">{t('auth.phone')}</label>
+          <PhoneInput id="add-driver-phone" required value={form.phone} onChange={set('phone')} />
+        </div>
         <Field label={t('admin.simNumber')}>
-          <input className="input font-mono" value={form.licenseNumber} onChange={set('licenseNumber')} autoComplete="off" maxLength={30} />
+          <input className="input font-mono" value={form.licenseNumber} onChange={set('licenseNumber')} autoComplete="off" required minLength={5} maxLength={30} />
         </Field>
         <Field label={t('auth.password')} hint={t('admin.driverPasswordHint')}>
-          <input className="input" type="text" value={form.password} onChange={set('password')} autoComplete="new-password" maxLength={100} />
+          <input className="input" type="text" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={8} maxLength={100} />
         </Field>
         <ErrorNote error={save.error} />
       </form>

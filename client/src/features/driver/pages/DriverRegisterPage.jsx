@@ -1,14 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+// Halaman Profil, Login & Pendaftaran Driver (logika Dev 3).
+// - Sudah login sebagai driver: profil & kesiapan akun dari API.
+// - Belum login: form Masuk & Daftar Mitra Driver (payload API tidak berubah).
+// Tampilan memakai komponen & tema yang sama dengan dashboard lain (terang/gelap, ID/EN).
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import {
-  Navigation,
-  User,
-  LogOut,
-  CheckCircle2,
   AlertTriangle,
-  Upload,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ListChecks,
+  LogOut,
   ShieldCheck,
-  ArrowRight,
+  Upload,
+  UserRound,
 } from 'lucide-react';
 import {
   MAX_CONDITION_PHOTO_BYTES,
@@ -20,7 +26,9 @@ import {
   getDriverTasksApi,
 } from '../api/driverApi';
 import { useAuth } from '../../../lib/auth';
-import { disconnectSocket } from '../../../lib/socket';
+import { Badge, Button, Field, PhoneInput, Segmented, Spinner } from '../../../components/ui';
+import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
+import { useDriverLogout } from '../DriverLayout';
 
 function getInitials(name) {
   if (!name || typeof name !== 'string') return '—';
@@ -30,23 +38,35 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/**
- * Halaman Profil, Login & Pendaftaran Driver (Mobile-First, High-Contrast Logistics UI)
- * - Ketika driver sudah login: menampilkan Profil & Kesiapan Akun Driver asli dari API.
- * - Ketika belum login: menampilkan form Masuk & Daftar Mitra Driver tanpa mengubah payload API.
- */
+const EMPTY_FORM = { name: '', email: '', password: '', phone: '', address: '', licenseNumber: '' };
+
+/** Pilih foto (SIM / foto diri) dengan tampilan kartu bergaris putus-putus. */
+function PhotoPicker({ label, emptyText, file, compressing, compressingText, onPick }) {
+  return (
+    <label className="flex min-h-[64px] cursor-pointer flex-col justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 transition hover:border-brand-400 dark:border-slate-700 dark:bg-slate-800/50">
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
+        <Upload className="h-4 w-4 text-brand-600" />
+        {label} <span className="text-red-600">*</span>
+      </span>
+      <span className="truncate text-xs text-slate-500">
+        {compressing ? compressingText : file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : emptyText}
+      </span>
+      <input type="file" accept="image/*" required onChange={onPick} className="sr-only" />
+    </label>
+  );
+}
+
 export function DriverRegisterPage({ onLoginSuccess }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const authUser = useAuth((s) => s.user);
   const authToken = useAuth((s) => s.token);
   const setAuthLogin = useAuth((s) => s.login);
-  const setAuthLogout = useAuth((s) => s.logout);
+  const logout = useDriverLogout();
 
   const isDriverLoggedIn = Boolean(
     (authToken && authUser?.role === 'DRIVER') ||
-      (typeof window !== 'undefined' &&
-        localStorage.getItem('token') &&
-        (!authUser || authUser.role === 'DRIVER'))
+      (typeof window !== 'undefined' && localStorage.getItem('token') && (!authUser || authUser.role === 'DRIVER'))
   );
 
   const [mode, setMode] = useState('login');
@@ -57,28 +77,21 @@ export function DriverRegisterPage({ onLoginSuccess }) {
   const [driverProfile, setDriverProfile] = useState(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
   const [activeOrder, setActiveOrder] = useState(null);
+  const [taskStats, setTaskStats] = useState({ today: 0, active: 0, completed: 0 });
+  const [expandedMenu, setExpandedMenu] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
   const profilePhotoUrlRef = useRef(profilePhotoUrl);
   profilePhotoUrlRef.current = profilePhotoUrl;
 
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    address: '',
-    licenseNumber: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [simPhoto, setSimPhoto] = useState(null);
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [compressingField, setCompressingField] = useState(null);
 
   useEffect(() => {
     return () => {
-      if (profilePhotoUrlRef.current) {
-        URL.revokeObjectURL(profilePhotoUrlRef.current);
-      }
+      if (profilePhotoUrlRef.current) URL.revokeObjectURL(profilePhotoUrlRef.current);
     };
   }, []);
 
@@ -86,25 +99,34 @@ export function DriverRegisterPage({ onLoginSuccess }) {
     if (!isDriverLoggedIn) {
       setDriverProfile(null);
       setActiveOrder(null);
-      return;
+      setTaskStats({ today: 0, active: 0, completed: 0 });
+      return undefined;
     }
 
     let cancelled = false;
     setProfileLoading(true);
     Promise.all([
       getMyDriverProfileApi(),
+      getDriverTasksApi('today').catch(() => ({ data: [] })),
       getDriverTasksApi('active').catch(() => ({ data: [] })),
+      getDriverTasksApi('history').catch(() => ({ data: [] })),
     ])
-      .then(async ([profRes, tasksRes]) => {
+      .then(async ([profRes, todayRes, activeRes, historyRes]) => {
         if (cancelled) return;
         const prof = profRes?.data || null;
         setDriverProfile(prof);
-        const list = tasksRes?.data || [];
+        const todayList = todayRes?.data || [];
+        const activeList = activeRes?.data || [];
+        const historyList = historyRes?.data || [];
+
         setActiveOrder(
-          list.find((o) => o.status === 'ONGOING') ||
-            list.find((o) => o.status === 'CONFIRMED') ||
-            null
+          activeList.find((o) => o.status === 'ONGOING') || activeList.find((o) => o.status === 'CONFIRMED') || null
         );
+        setTaskStats({
+          today: todayList.length,
+          active: activeList.length,
+          completed: historyList.filter((o) => o.status === 'COMPLETED').length,
+        });
 
         if (prof?.driverProfile?.photoFilePath) {
           const asset = await fetchAuthorizedAsset('/drivers/me/photo');
@@ -132,7 +154,9 @@ export function DriverRegisterPage({ onLoginSuccess }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    // Nama hanya huruf & spasi, email tanpa spasi + huruf kecil (lib/identity).
+    const clean = name === 'name' ? cleanName(value) : name === 'email' ? cleanEmail(value) : value;
+    setForm((prev) => ({ ...prev, [name]: clean }));
   };
 
   const handlePickRegisterPhoto = async (field, setter, event) => {
@@ -141,7 +165,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
 
     setErrorMsg('');
     if (!rawFile.type.startsWith('image/')) {
-      setErrorMsg('File yang dipilih harus berupa gambar.');
+      setErrorMsg(t('driver.account.notImage'));
       event.target.value = '';
       return;
     }
@@ -169,7 +193,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
     setSuccessMsg('');
 
     if (!simPhoto || !profilePhoto) {
-      setErrorMsg('Foto SIM dan Foto Diri wajib diunggah.');
+      setErrorMsg(t('driver.account.photosRequired'));
       return;
     }
 
@@ -185,19 +209,9 @@ export function DriverRegisterPage({ onLoginSuccess }) {
       formData.append('simPhoto', simPhoto);
       formData.append('profilePhoto', profilePhoto);
 
-      const res = await registerDriverApi(formData);
-      setSuccessMsg(
-        res.message ||
-          'Pendaftaran berhasil dikirim! Akun Anda aktif setelah disetujui oleh Admin.'
-      );
-      setForm({
-        name: '',
-        email: '',
-        password: '',
-        phone: '',
-        address: '',
-        licenseNumber: '',
-      });
+      await registerDriverApi(formData);
+      setSuccessMsg(t('driver.account.registered'));
+      setForm(EMPTY_FORM);
       setSimPhoto(null);
       setProfilePhoto(null);
       setMode('login');
@@ -215,10 +229,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
     setLoading(true);
 
     try {
-      const res = await loginDriverApi({
-        email: form.email,
-        password: form.password,
-      });
+      const res = await loginDriverApi({ email: form.email, password: form.password });
 
       if (res.data?.token) {
         localStorage.setItem('token', res.data.token);
@@ -226,11 +237,8 @@ export function DriverRegisterPage({ onLoginSuccess }) {
         setAuthLogin(res.data.token, res.data.user);
       }
 
-      if (typeof onLoginSuccess === 'function') {
-        onLoginSuccess(res.data);
-      } else {
-        navigate('/driver');
-      }
+      if (typeof onLoginSuccess === 'function') onLoginSuccess(res.data);
+      else navigate('/driver');
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -238,478 +246,385 @@ export function DriverRegisterPage({ onLoginSuccess }) {
     }
   };
 
-  const handleLogout = () => {
-    disconnectSocket();
-    try {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-    } catch {
-      // Abaikan jika storage diblokir
-    }
-    setAuthLogout();
-    setDriverProfile(null);
-    setActiveOrder(null);
-    setMode('login');
+  const switchMode = (next) => {
+    setMode(next);
+    setErrorMsg('');
+    setSuccessMsg('');
   };
 
   const showProfileView = isDriverLoggedIn && (profileLoading || driverProfile);
 
-  return (
-    <div className="min-h-dvh w-full overflow-x-hidden bg-[#F3F3F2] font-sans text-[#1C1D1C]">
-      <div className="w-full max-w-[440px] mx-auto px-4 pt-5 pb-28 space-y-4">
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[20px] font-extrabold text-[#1C1D1C] leading-tight">
-              {showProfileView ? 'Profil Driver' : 'Akun Mitra Driver'}
+  // ---------- Profil driver (struktur header avatar terpusat + kartu progres & 3 metrik + kartu menu) ----------
+  if (showProfileView) {
+    const infoRows = [
+      [t('driver.account.name'), driverProfile?.name],
+      [t('driver.account.email'), driverProfile?.email],
+      [t('driver.account.phone'), driverProfile?.phone],
+      [t('driver.account.address'), driverProfile?.address],
+    ].filter(([, v]) => v);
+
+    const isApproved = Boolean(driverProfile?.isApproved);
+    const hasLicense = Boolean(driverProfile?.driverProfile?.licenseNumber);
+    const isReady = Boolean(driverProfile?.driverProfile?.isReady);
+    const readinessDone = [isApproved, hasLicense, isReady].filter(Boolean).length;
+    const readinessPercent = Math.round((readinessDone / 3) * 100);
+    const driverCode = driverProfile?.id ? `DRV-${String(driverProfile.id).padStart(4, '0')}` : '-';
+    const simNumber = driverProfile?.driverProfile?.licenseNumber || '-';
+    const totalTasks = Math.max(1, taskStats.today + taskStats.active + taskStats.completed);
+
+    const toggleSection = (key) => setExpandedMenu((prev) => (prev === key ? null : key));
+
+    return (
+      <div className="mx-auto max-w-md md:max-w-lg">
+        <div className="overflow-hidden rounded-[28px] border border-brand-700/40 bg-brand-800 px-4 pt-5 pb-5 text-white shadow-sm dark:border-slate-800 dark:bg-brand-950">
+          {/* Header judul kiri + subtitle */}
+          <header className="px-1">
+            <h1 className="text-2xl font-extrabold tracking-tight text-white">
+              {t('driver.account.profileTitle')}
             </h1>
-            <p className="text-xs text-[#575753] mt-0.5">
-              {showProfileView
-                ? 'Identitas operasional dan kesiapan akun kendaraan'
-                : 'Masuk panel tugas atau registrasi mitra driver baru'}
+            <p className="mt-0.5 text-xs text-brand-100/80">{t('driver.account.profileSub')}</p>
+          </header>
+
+          {/* Avatar terpusat dengan cincin ganda + nama driver */}
+          <div className="mt-5 flex flex-col items-center text-center">
+            <div className="rounded-full border-2 border-brand-200/60 p-1.5 dark:border-brand-500/50">
+              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-brand-100 text-2xl font-extrabold text-brand-900 dark:bg-brand-900/90 dark:text-brand-100">
+                {profilePhotoUrl ? (
+                  <img src={profilePhotoUrl} alt={driverProfile?.name || ''} className="h-full w-full object-cover" />
+                ) : (
+                  <span aria-hidden="true">{getInitials(driverProfile?.name)}</span>
+                )}
+              </div>
+            </div>
+            <h2 className="mt-3 text-lg font-bold tracking-tight text-white">
+              {driverProfile?.name || t('driver.profile.fallbackName')}
+            </h2>
+            <p className="mt-0.5 text-xs text-brand-100/80 tabular-nums">
+              {driverCode} · {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
             </p>
           </div>
 
-          <div className="w-12 h-12 rounded-full bg-[#1C1D1C] text-white flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden border border-[#E6E6E4]">
-            {showProfileView && profilePhotoUrl ? (
-              <img
-                src={profilePhotoUrl}
-                alt={driverProfile?.name || 'Foto Driver'}
-                className="w-full h-full object-cover"
-              />
-            ) : showProfileView ? (
-              <span aria-hidden="true">{getInitials(driverProfile?.name)}</span>
-            ) : (
-              <ShieldCheck className="w-5 h-5 text-[#C4F135]" aria-hidden="true" />
-            )}
-          </div>
-        </header>
-
-        {showProfileView ? (
-          <div className="space-y-4">
-            <section className="bg-[#1C1D1C] text-white rounded-[24px] p-5 space-y-4 shadow-[0_12px_28px_rgba(28,29,28,0.14)]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9E9E99]">
-                  STATUS KESIAPAN UNIT
-                </span>
-                <span className="px-3 py-1 rounded-full bg-[#2A2B2A] border border-[#3A3B3A] text-[#C4F135] text-xs font-extrabold">
-                  {driverProfile?.isApproved ? 'Terverifikasi' : 'Menunggu Verifikasi'}
-                </span>
-              </div>
-
-              {profileLoading && !driverProfile ? (
-                <div className="h-6 w-48 bg-[#2E2F2E] rounded animate-pulse" />
-              ) : (
-                <h2 className="text-[17px] font-extrabold text-white leading-snug">
-                  {activeOrder
-                    ? `${activeOrder.carType?.name || 'Unit Rental'} • ${
-                        activeOrder.carUnit?.plateNumber || '-'
-                      }`
-                    : 'Belum Ada Unit Aktif Ditugaskan'}
-                </h2>
-              )}
-
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#2E2F2E] text-xs">
-                <div>
-                  <p className="text-[#9E9E99] text-[11px]">Nomor SIM Aktif</p>
-                  <p className="font-extrabold text-white tabular-nums mt-0.5 truncate">
-                    {driverProfile?.driverProfile?.licenseNumber || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[#9E9E99] text-[11px]">ID Driver</p>
-                  <p className="font-extrabold text-white tabular-nums mt-0.5">
-                    {driverProfile?.id
-                      ? `DRV-${String(driverProfile.id).padStart(4, '0')}`
-                      : '-'}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <section className="bg-white border border-[#E6E6E4] rounded-[20px] p-5 space-y-3.5">
-              <div>
-                <p className="text-xs font-bold text-[#1C1D1C] mb-1.5">Nama Lengkap Driver</p>
-                <div className="min-h-[44px] px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] flex items-center text-sm font-semibold text-[#1C1D1C]">
-                  {driverProfile?.name || '-'}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-[#1C1D1C] mb-1.5">Email Akun</p>
-                <div className="min-h-[44px] px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] flex items-center text-sm font-medium text-[#1C1D1C] break-all">
-                  {driverProfile?.email || '-'}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-[#1C1D1C] mb-1.5">
-                  Nomor Telepon / WhatsApp
-                </p>
-                <div className="min-h-[44px] px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] flex items-center text-sm font-semibold text-[#1C1D1C] tabular-nums">
-                  {driverProfile?.phone || '-'}
-                </div>
-              </div>
-
-              {driverProfile?.address && (
-                <div>
-                  <p className="text-xs font-bold text-[#1C1D1C] mb-1.5">Alamat Domisili</p>
-                  <div className="min-h-[44px] py-2.5 px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] flex items-center text-xs font-medium text-[#1C1D1C]">
-                    {driverProfile.address}
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-2 space-y-2.5">
-                <Link
-                  to="/driver"
-                  className="min-h-[48px] w-full px-4 rounded-[14px] bg-[#C4F135] hover:bg-[#b8e629] text-[#1C1D1C] text-sm font-extrabold inline-flex items-center justify-center gap-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C]"
-                >
-                  <span>Buka Dashboard Operasional</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="min-h-[44px] w-full px-4 rounded-[14px] bg-[#1C1D1C] hover:bg-[#2E2F2E] text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C]"
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                  <span>Keluar dari Akun Driver</span>
-                </button>
-              </div>
-            </section>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="bg-[#1C1D1C] text-white rounded-[24px] p-5 space-y-1.5">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#C4F135] text-[#1C1D1C] text-[11px] font-extrabold uppercase tracking-wider">
-                Operasional Driver
-              </span>
-              <h2 className="text-[18px] font-extrabold text-white pt-1">
-                {mode === 'login' ? 'Masuk ke Panel Tugas & GPS' : 'Daftar Mitra Driver Baru'}
-              </h2>
-              <p className="text-xs text-[#A3A39E] leading-relaxed">
-                {mode === 'login'
-                  ? 'Gunakan email dan kata sandi driver yang telah disetujui oleh Admin.'
-                  : 'Unggah data diri, nomor SIM, foto SIM, dan foto profil. Akun aktif setelah verifikasi Admin.'}
-              </p>
+          {profileLoading && !driverProfile ? (
+            <div className="mt-5 rounded-[24px] bg-white p-4 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+              <Spinner />
             </div>
-
-            <div className="bg-white border border-[#E6E6E4] rounded-[20px] p-1.5 grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
-                className={`min-h-[48px] rounded-[14px] text-xs font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C] ${
-                  mode === 'login'
-                    ? 'bg-[#1C1D1C] text-white'
-                    : 'bg-transparent text-[#575753] hover:text-[#1C1D1C]'
-                }`}
+          ) : (
+            <div className="mt-5 space-y-3.5">
+              {/* Kartu 1: Progres Kesiapan & 3 Ringkasan Tugas (struktur Today's Progress + 3 mini tile) */}
+              <section
+                aria-label={t('driver.account.readiness')}
+                className="rounded-[24px] border border-white/10 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
               >
-                Login Driver
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
-                className={`min-h-[48px] rounded-[14px] text-xs font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C] ${
-                  mode === 'register'
-                    ? 'bg-[#1C1D1C] text-white'
-                    : 'bg-transparent text-[#575753] hover:text-[#1C1D1C]'
-                }`}
-              >
-                Daftar Driver
-              </button>
-            </div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    {t('driver.account.readiness')}
+                  </h3>
+                  <Badge tone={isApproved ? 'brand' : 'amber'}>
+                    {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
+                  </Badge>
+                </div>
 
-            {errorMsg && (
-              <div
-                role="alert"
-                className="rounded-[20px] p-4 bg-[#FEF2F2] border border-[#FCA5A5] text-[#991B1B] text-xs font-semibold flex items-start gap-2.5"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {successMsg && (
-              <div
-                role="status"
-                className="rounded-[20px] p-4 bg-white border border-[#1C1D1C] text-[#1C1D1C] text-xs font-semibold flex items-start gap-2.5"
-              >
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            <div className="bg-white border border-[#E6E6E4] rounded-[20px] p-5">
-              {mode === 'login' ? (
-                <form onSubmit={handleLoginSubmit} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="driver-login-email"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                    >
-                      Email Driver
-                    </label>
-                    <input
-                      id="driver-login-email"
-                      type="email"
-                      name="email"
-                      required
-                      value={form.email}
-                      onChange={handleChange}
-                      placeholder="nama@email.com"
-                      className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
+                {/* Bar progres utama */}
+                <div className="mt-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-slate-600 dark:text-slate-300">
+                      {isReady ? t('driver.gps.state.active') : t('driver.gps.off')}
+                    </span>
+                    <span className="shrink-0 font-extrabold text-brand-700 tabular-nums dark:text-brand-400">
+                      {readinessDone} / 3
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-brand-700 transition-all duration-300 dark:bg-brand-500"
+                      style={{ width: `${readinessPercent}%` }}
                     />
                   </div>
+                </div>
 
-                  <div>
-                    <label
-                      htmlFor="driver-login-password"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
+                {/* 3 Mini Metric Tiles (Hari ini / Aktif / Selesai) */}
+                <div className="mt-4 grid grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      label: t('driver.tasks.filter.today'),
+                      value: taskStats.today,
+                      barWidth: Math.min(100, Math.round((taskStats.today / totalTasks) * 100)),
+                      barColor: 'bg-brand-600 dark:bg-brand-500',
+                    },
+                    {
+                      label: t('driver.tasks.filter.active'),
+                      value: taskStats.active,
+                      barWidth: Math.min(100, Math.round((taskStats.active / totalTasks) * 100)),
+                      barColor: 'bg-sky-600 dark:bg-sky-400',
+                    },
+                    {
+                      label: t('status.COMPLETED'),
+                      value: taskStats.completed,
+                      barWidth: Math.min(100, Math.round((taskStats.completed / totalTasks) * 100)),
+                      barColor: 'bg-amber-500 dark:bg-amber-400',
+                    },
+                  ].map((metric) => (
+                    <div
+                      key={metric.label}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50 px-2.5 py-3 text-center dark:border-slate-800 dark:bg-slate-800/70"
                     >
-                      Kata Sandi
-                    </label>
-                    <input
-                      id="driver-login-password"
-                      type="password"
-                      name="password"
-                      required
-                      value={form.password}
-                      onChange={handleChange}
-                      placeholder="Masukkan kata sandi"
-                      className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="min-h-[48px] w-full px-4 rounded-[14px] bg-[#C4F135] hover:bg-[#b8e629] disabled:opacity-60 text-[#1C1D1C] text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C]"
-                  >
-                    {loading ? 'Memeriksa Akun Driver...' : 'Masuk ke Panel Driver'}
-                  </button>
-
-                  <p className="text-center text-xs text-[#575753] pt-1">
-                    Akun driver dari Admin juga dapat masuk lewat{' '}
-                    <Link
-                      to="/masuk"
-                      className="font-extrabold text-[#1C1D1C] underline underline-offset-2"
-                    >
-                      Halaman Masuk Utama
-                    </Link>
-                    .
-                  </p>
-                </form>
-              ) : (
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-                  <div>
-                    <label
-                      htmlFor="reg-name"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                    >
-                      Nama Lengkap Driver (Sesuai KTP/SIM) *
-                    </label>
-                    <input
-                      id="reg-name"
-                      type="text"
-                      name="name"
-                      required
-                      value={form.name}
-                      onChange={handleChange}
-                      placeholder="Masukkan nama lengkap"
-                      className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="reg-email"
-                        className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                      >
-                        Email *
-                      </label>
-                      <input
-                        id="reg-email"
-                        type="email"
-                        name="email"
-                        required
-                        value={form.email}
-                        onChange={handleChange}
-                        placeholder="driver@email.com"
-                        className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                      />
+                      <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{metric.label}</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                        {metric.value}
+                      </p>
+                      <div className="mx-auto mt-2 h-1.5 w-10 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                        <div
+                          className={`h-full rounded-full ${metric.barColor}`}
+                          style={{ width: `${metric.value > 0 ? Math.max(25, metric.barWidth) : 15}%` }}
+                        />
+                      </div>
                     </div>
+                  ))}
+                </div>
+              </section>
 
-                    <div>
-                      <label
-                        htmlFor="reg-phone"
-                        className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                      >
-                        Nomor Telepon / WhatsApp *
-                      </label>
-                      <input
-                        id="reg-phone"
-                        type="tel"
-                        name="phone"
-                        required
-                        value={form.phone}
-                        onChange={handleChange}
-                        placeholder="08xxxxxxxxxx"
-                        className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] tabular-nums placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="reg-password"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                    >
-                      Kata Sandi *
-                    </label>
-                    <input
-                      id="reg-password"
-                      type="password"
-                      name="password"
-                      required
-                      minLength={8}
-                      value={form.password}
-                      onChange={handleChange}
-                      placeholder="Minimal 8 karakter"
-                      className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="reg-license"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                    >
-                      Nomor SIM A / B1 Aktif *
-                    </label>
-                    <input
-                      id="reg-license"
-                      type="text"
-                      name="licenseNumber"
-                      required
-                      value={form.licenseNumber}
-                      onChange={handleChange}
-                      placeholder="Masukkan nomor SIM"
-                      className="min-h-[44px] w-full px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] tabular-nums placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="reg-address"
-                      className="block text-xs font-extrabold text-[#1C1D1C] mb-1.5"
-                    >
-                      Alamat Domisili *
-                    </label>
-                    <textarea
-                      id="reg-address"
-                      name="address"
-                      rows={2}
-                      required
-                      value={form.address}
-                      onChange={handleChange}
-                      placeholder="Alamat tempat tinggal saat ini"
-                      className="w-full py-2.5 px-3.5 rounded-[14px] bg-[#F3F3F2] border border-[#E6E6E4] text-sm text-[#1C1D1C] placeholder:text-[#787873] focus:bg-white focus:border-[#1C1D1C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <label className="min-h-[44px] rounded-[14px] border border-dashed border-[#B8B8B2] bg-[#F7F7F6] hover:bg-[#EFEFED] p-3 cursor-pointer flex flex-col justify-center gap-1 transition">
-                      <span className="text-xs font-extrabold text-[#1C1D1C] inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Foto SIM *</span>
-                      </span>
-                      <span className="text-[11px] text-[#575753] truncate">
-                        {compressingField === 'simPhoto'
-                          ? 'Mengompres foto...'
-                          : simPhoto
-                          ? `${simPhoto.name} (${Math.max(1, Math.round(simPhoto.size / 1024))} KB)`
-                          : 'Pilih foto SIM aktif'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        required
-                        onChange={(e) => handlePickRegisterPhoto('simPhoto', setSimPhoto, e)}
-                        className="sr-only"
-                      />
-                    </label>
-
-                    <label className="min-h-[44px] rounded-[14px] border border-dashed border-[#B8B8B2] bg-[#F7F7F6] hover:bg-[#EFEFED] p-3 cursor-pointer flex flex-col justify-center gap-1 transition">
-                      <span className="text-xs font-extrabold text-[#1C1D1C] inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Foto Diri *</span>
-                      </span>
-                      <span className="text-[11px] text-[#575753] truncate">
-                        {compressingField === 'profilePhoto'
-                          ? 'Mengompres foto...'
-                          : profilePhoto
-                          ? `${profilePhoto.name} (${Math.max(1, Math.round(profilePhoto.size / 1024))} KB)`
-                          : 'Pilih foto profil driver'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        required
-                        onChange={(e) =>
-                          handlePickRegisterPhoto('profilePhoto', setProfilePhoto, e)
-                        }
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={loading || Boolean(compressingField)}
-                    className="min-h-[48px] w-full px-4 rounded-[14px] bg-[#C4F135] hover:bg-[#b8e629] disabled:opacity-60 text-[#1C1D1C] text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1D1C]"
+              {/* Kartu 2: Daftar Menu & Aksi Profil (struktur kartu menu berikon + Logout merah di bawah) */}
+              <section
+                aria-label={t('driver.account.profileTitle')}
+                className="overflow-hidden rounded-[24px] border border-white/10 bg-white text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {/* Baris 1: Buka Dashboard Tugas */}
+                  <Link
+                    to="/driver"
+                    className="flex min-h-14 items-center gap-3.5 px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800/60"
                   >
-                    {loading ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Driver'}
+                    <ListChecks className="h-5 w-5 shrink-0 text-slate-600 dark:text-slate-300" />
+                    <span className="min-w-0 flex-1 truncate">{t('driver.account.openDashboard')}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                  </Link>
+
+                  {/* Baris 2: Informasi Akun (dapat dibuka/tutup untuk melihat Nama, Email, HP, Alamat) */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('identity')}
+                      aria-expanded={expandedMenu === 'identity'}
+                      className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800/60"
+                    >
+                      <UserRound className="h-5 w-5 shrink-0 text-slate-600 dark:text-slate-300" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate">{t('driver.account.profileTitle')}</p>
+                        <p className="truncate text-xs font-normal text-slate-500 dark:text-slate-400">
+                          {driverProfile?.email || '-'}
+                        </p>
+                      </div>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                          expandedMenu === 'identity' ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {expandedMenu === 'identity' && (
+                      <dl className="space-y-2.5 border-t border-slate-100 bg-slate-50/80 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                        {infoRows.map(([k, v]) => (
+                          <div key={k} className="flex items-start justify-between gap-3">
+                            <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
+                            <dd className="text-right font-semibold break-words text-slate-900 tabular-nums dark:text-white">
+                              {v}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+
+                  {/* Baris 3: SIM, ID Driver & Unit Aktif */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('readiness')}
+                      aria-expanded={expandedMenu === 'readiness'}
+                      className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-slate-800/60"
+                    >
+                      <ShieldCheck className="h-5 w-5 shrink-0 text-slate-600 dark:text-slate-300" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate">{t('driver.account.sim')} &amp; {t('driver.account.driverId')}</p>
+                        <p className="truncate text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400">
+                          {simNumber} · {driverCode}
+                        </p>
+                      </div>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                          expandedMenu === 'readiness' ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {expandedMenu === 'readiness' && (
+                      <dl className="space-y-2.5 border-t border-slate-100 bg-slate-50/80 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                        <div className="flex items-start justify-between gap-3">
+                          <dt className="shrink-0 text-slate-500 dark:text-slate-400">{t('driver.account.sim')}</dt>
+                          <dd className="text-right font-semibold text-slate-900 tabular-nums dark:text-white">
+                            {simNumber}
+                          </dd>
+                        </div>
+                        <div className="flex items-start justify-between gap-3">
+                          <dt className="shrink-0 text-slate-500 dark:text-slate-400">{t('driver.account.driverId')}</dt>
+                          <dd className="text-right font-semibold text-slate-900 tabular-nums dark:text-white">
+                            {driverCode}
+                          </dd>
+                        </div>
+                        <div className="flex items-start justify-between gap-3">
+                          <dt className="shrink-0 text-slate-500 dark:text-slate-400">{t('driver.account.readiness')}</dt>
+                          <dd className="text-right font-semibold text-slate-900 dark:text-white">
+                            {activeOrder
+                              ? `${activeOrder.carType?.name || t('driver.tasks.unitFallback')} · ${activeOrder.carUnit?.plateNumber || '-'}`
+                              : t('driver.account.noActiveUnit')}
+                          </dd>
+                        </div>
+                      </dl>
+                    )}
+                  </div>
+
+                  {/* Baris 4: Keluar (aksen merah) */}
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50/70 dark:text-red-400 dark:hover:bg-red-950/30"
+                  >
+                    <LogOut className="h-5 w-5 shrink-0" />
+                    <span>{t('driver.nav.logout')}</span>
                   </button>
-                </form>
-              )}
+                </div>
+              </section>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- Masuk / daftar ----------
+  return (
+    <div className="mx-auto max-w-md space-y-4">
+      <div className="flex items-center gap-3">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-300">
+          <ShieldCheck className="h-6 w-6" />
+        </span>
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">{mode === 'login' ? t('driver.account.loginTitle') : t('driver.account.registerTitle')}</h1>
+          <p className="text-sm text-slate-500">{mode === 'login' ? t('driver.account.loginText') : t('driver.account.registerText')}</p>
+        </div>
       </div>
 
-      {/* Floating Bottom Navigation */}
-      <div className="fixed bottom-4 inset-x-0 z-40 pointer-events-none px-4">
-        <nav
-          aria-label="Navigasi utama driver"
-          className="pointer-events-auto max-w-[300px] mx-auto bg-[#1C1D1C] p-1.5 rounded-full shadow-[0_12px_30px_rgba(28,29,28,0.28)] border border-[#2E2F2E] grid grid-cols-2 gap-1.5"
-        >
-          <Link
-            to="/driver"
-            className="min-h-[44px] px-4 rounded-full text-[#D4D4CF] hover:text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4F135]"
-          >
-            <Navigation className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Dashboard</span>
-          </Link>
+      <Segmented
+        className="w-full"
+        value={mode}
+        onChange={switchMode}
+        options={[
+          { value: 'login', label: t('driver.account.tabLogin') },
+          { value: 'register', label: t('driver.account.tabRegister') },
+        ]}
+      />
 
-          <Link
-            to="/driver/daftar"
-            aria-current="page"
-            className="min-h-[44px] px-4 rounded-full bg-[#C4F135] text-[#1C1D1C] text-xs font-extrabold inline-flex items-center justify-center gap-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C4F135]"
-          >
-            <User className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Profil</span>
-          </Link>
-        </nav>
+      {errorMsg && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+      {successMsg && (
+        <div role="status" className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-900 dark:bg-brand-950/50 dark:text-brand-200">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      <div className="card p-4 sm:p-5">
+        {mode === 'login' ? (
+          <form onSubmit={handleLoginSubmit} className="space-y-3">
+            <Field label={t('driver.account.email')}>
+              <input id="driver-login-email" className="input" type="email" name="email" required autoComplete="email" value={form.email} onChange={handleChange} placeholder="nama@email.com" />
+            </Field>
+            <Field label={t('auth.password')}>
+              <input id="driver-login-password" className="input" type="password" name="password" required autoComplete="current-password" value={form.password} onChange={handleChange} placeholder={t('driver.account.passwordPlaceholder')} />
+            </Field>
+            <Button type="submit" size="lg" className="w-full" loading={loading}>
+              {loading ? t('driver.account.loggingIn') : t('driver.account.loginButton')}
+            </Button>
+            <p className="pt-1 text-center text-sm text-slate-500">
+              {t('driver.account.mainLoginHint')}{' '}
+              <Link to="/masuk" className="font-bold text-brand-700 dark:text-brand-400">{t('driver.account.mainLoginLink')}</Link>
+            </p>
+          </form>
+        ) : (
+          <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            <Field label={t('driver.account.nameLabel')} hint={t('auth.nameHint')}>
+              <input
+                id="reg-name"
+                className="input"
+                type="text"
+                name="name"
+                required
+                minLength={2}
+                maxLength={100}
+                pattern={NAME_PATTERN}
+                data-guard-pattern={t('validation.name')}
+                autoComplete="name"
+                value={form.name}
+                onChange={handleChange}
+                onBlur={() => setForm((prev) => ({ ...prev, name: prev.name.trim() }))}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t('driver.account.email')}>
+                <input
+                  id="reg-email"
+                  className="input"
+                  type="email"
+                  name="email"
+                  required
+                  pattern={EMAIL_PATTERN}
+                  data-guard-pattern={t('validation.emailFull')}
+                  autoComplete="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="nama@email.com"
+                />
+              </Field>
+              {/* <div>, bukan <label>: supaya klik teks label tidak membuka daftar negara */}
+              <div>
+                <label htmlFor="reg-phone" className="field-label">{t('driver.account.phone')}</label>
+                <PhoneInput id="reg-phone" required value={form.phone} onChange={(phone) => setForm((prev) => ({ ...prev, phone }))} />
+              </div>
+            </div>
+            <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
+              <input id="reg-password" className="input" type="password" name="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={handleChange} />
+            </Field>
+            <Field label={t('driver.account.license')}>
+              <input id="reg-license" className="input tabular-nums" type="text" name="licenseNumber" required minLength={5} maxLength={30} value={form.licenseNumber} onChange={handleChange} placeholder={t('driver.account.licensePlaceholder')} />
+            </Field>
+            <Field label={t('driver.account.address')}>
+              <textarea id="reg-address" className="input" name="address" rows={2} required maxLength={255} value={form.address} onChange={handleChange} placeholder={t('driver.account.addressPlaceholder')} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <PhotoPicker
+                label={t('driver.account.simPhoto')}
+                emptyText={t('driver.account.simPick')}
+                file={simPhoto}
+                compressing={compressingField === 'simPhoto'}
+                compressingText={t('driver.account.compressing')}
+                onPick={(e) => handlePickRegisterPhoto('simPhoto', setSimPhoto, e)}
+              />
+              <PhotoPicker
+                label={t('driver.account.selfPhoto')}
+                emptyText={t('driver.account.selfPick')}
+                file={profilePhoto}
+                compressing={compressingField === 'profilePhoto'}
+                compressingText={t('driver.account.compressing')}
+                onPick={(e) => handlePickRegisterPhoto('profilePhoto', setProfilePhoto, e)}
+              />
+            </div>
+            <Button type="submit" size="lg" className="w-full" loading={loading} disabled={Boolean(compressingField)}>
+              {loading ? t('driver.account.submitting') : t('driver.account.submit')}
+            </Button>
+          </form>
+        )}
       </div>
     </div>
   );
