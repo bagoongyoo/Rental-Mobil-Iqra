@@ -7,6 +7,8 @@ const prisma = require('./config/db');
 const { isProd } = require('./config/env');
 const {
   securityHeaders,
+  permissionsPolicy,
+  accountLoginLimiter,
   loginLimiter,
   registerLimiter,
   apiLimiter,
@@ -44,6 +46,7 @@ function inlineScriptHashes() {
 // ==========================================
 app.use(requestLogger);
 app.use(securityHeaders(inlineScriptHashes()));
+app.use(permissionsPolicy);
 
 // CLIENT_URL boleh lebih dari satu, dipisah koma (mis. https://rentaliqra.id,https://www.rentaliqra.id).
 const allowedOrigins = String(process.env.CLIENT_URL || 'http://localhost:5173')
@@ -87,7 +90,8 @@ app.get('/api/health', async (req, res) => {
 // PEMBATAS PERCOBAAN
 // ==========================================
 app.use('/api', apiLimiter);
-app.post(['/api/auth/login', '/api/drivers/login'], loginLimiter);
+app.post(['/api/auth/login', '/api/drivers/login'], loginLimiter, accountLoginLimiter);
+app.post(['/api/account/forgot-password/otp', '/api/account/forgot-password/reset'], loginLimiter);
 app.post(['/api/auth/register', '/api/drivers/register'], registerLimiter);
 
 // ==========================================

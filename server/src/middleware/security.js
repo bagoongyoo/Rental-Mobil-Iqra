@@ -44,6 +44,8 @@ function securityHeaders(inlineScriptHashes = []) {
     // Foto mobil dari API boleh ditampilkan oleh halaman website (origin sama/terdaftar).
     crossOriginResourcePolicy: { policy: 'same-site' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    // Jangan biarkan halaman ini dibingkai situs lain (clickjacking); X-Frame-Options juga diset.
+    frameguard: { action: 'sameorigin' },
     // HSTS hanya berarti di HTTPS (production).
     strictTransportSecurity: httpsSite() ? { maxAge: 15552000, includeSubDomains: false } : false,
   });
@@ -51,7 +53,17 @@ function securityHeaders(inlineScriptHashes = []) {
 
 // ---------- Pembatas percobaan ----------
 
-const tooMany = (message) => (req, res) => res.status(429).json({ success: false, message });
+/** Email disamarkan di log (bu***@gmail.com) supaya log tidak menyimpan data pribadi utuh. */
+const maskEmail = (e) => {
+  const [u = '', d = ''] = String(e || '').toLowerCase().split('@');
+  return u ? `${u.slice(0, 2)}***@${d}` : '-';
+};
+
+/** Jawaban 429 + catatan [security] di log, supaya serangan tebak kata sandi terlihat admin server. */
+const tooMany = (message) => (req, res) => {
+  console.warn(`[security] rate-limit ${req.method} ${req.originalUrl.split('?')[0]} ip=${req.ip} email=${maskEmail(req.body?.email)}`);
+  res.status(429).json({ success: false, message });
+};
 
 /** Kunci per IP + email: menebak kata sandi satu akun dibatasi, pengguna lain di jaringan yang sama tidak ikut terkunci. */
 const ipAndEmail = (req) => `${ipKeyGenerator(req.ip)}|${String(req.body?.email || '').trim().toLowerCase()}`;
@@ -66,6 +78,21 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true,
   keyGenerator: ipAndEmail,
   handler: tooMany('Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.'),
+});
+
+/**
+ * Login per akun dari IP mana pun: 30 percobaan gagal per jam. Menahan penyerang yang
+ * berganti-ganti IP untuk menebak kata sandi satu akun (pemilik akun tetap bisa memakai
+ * "Lupa kata sandi" bila terkunci).
+ */
+const accountLoginLimiter = rateLimit({
+  ...limiterBase,
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `acct|${String(req.body?.email || '').trim().toLowerCase()}`,
+  skip: (req) => !req.body?.email,
+  handler: tooMany('Akun ini sementara dikunci karena terlalu banyak percobaan masuk. Coba lagi dalam 1 jam atau pakai "Lupa kata sandi".'),
 });
 
 /** Pendaftaran akun (pelanggan & driver): 10 per jam per IP (development lebih longgar untuk pengujian). */
@@ -138,6 +165,11 @@ function errorHandler(err, req, res, next) {
     message = 'Data masih dipakai oleh data lain.';
   }
 
+  // Login gagal dicatat (email disamarkan) supaya pola serangan terlihat di log server.
+  if (status === 401 && /\/login$/.test(req.path)) {
+    console.warn(`[security] login-gagal ${req.originalUrl} ip=${req.ip} email=${maskEmail(req.body?.email)}`);
+  }
+
   if (status >= 500) {
     console.error(`[Server Error] ${req.method} ${req.originalUrl}:`, err);
     if (isProd()) message = 'Terjadi kesalahan pada server. Silakan coba lagi.';
@@ -149,8 +181,20 @@ function errorHandler(err, req, res, next) {
   res.status(status).json(body);
 }
 
+/**
+ * Izin fitur browser: lokasi & kamera hanya untuk website ini sendiri (pin jemput, GPS driver,
+ * foto KTP/SIM & kondisi mobil); mikrofon, pembayaran browser, USB, dll. dimatikan.
+ */
+function permissionsPolicy(req, res, next) {
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), payment=(self "https://app.midtrans.com" "https://app.sandbox.midtrans.com"), interest-cohort=()');
+  next();
+}
+
 module.exports = {
   securityHeaders,
+  permissionsPolicy,
+  maskEmail,
+  accountLoginLimiter,
   loginLimiter,
   registerLimiter,
   apiLimiter,

@@ -4,9 +4,13 @@ const { registerSchema, loginSchema } = require('./auth.validation');
 function validate(schema, body, res) {
   const result = schema.safeParse(body);
   if (!result.success) {
+    // details per kolom dibaca form (ditandai merah di kolomnya); errors tetap untuk kompatibilitas.
+    const details = {};
+    for (const i of result.error.issues) details[i.path[0] ?? 'form'] ??= i.message;
     res.status(400).json({
       success: false,
-      message: 'Data tidak valid.',
+      message: result.error.issues[0]?.message || 'Data tidak valid.',
+      details,
       errors: result.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
     });
     return null;

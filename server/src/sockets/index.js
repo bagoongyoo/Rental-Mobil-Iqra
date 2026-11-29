@@ -23,6 +23,8 @@ function isAllowedSocketOrigin(origin) {
  */
 function initSocket(httpServer) {
   ioInstance = new Server(httpServer, {
+    // Pesan socket hanya JSON kecil (lokasi, status); tolak kiriman besar.
+    maxHttpBufferSize: 64 * 1024,
     cors: {
       origin: (origin, callback) => {
         if (isAllowedSocketOrigin(origin)) {
@@ -48,7 +50,7 @@ function initSocket(httpServer) {
         return next(new Error('AUTH_REQUIRED: Token JWT diperlukan untuk koneksi Socket.IO'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
       const dbUser = await prisma.user.findUnique({
         where: { id: Number(decoded.id) },
         select: { id: true, email: true, role: true, name: true, isActive: true, isApproved: true, deletedAt: true, passwordChangedAt: true },
@@ -105,8 +107,16 @@ function initSocket(httpServer) {
     });
 
     // Driver mengirim lokasi GPS live (misal tiap 10 detik)
+    // Batasi banjir data: lokasi dari satu driver paling cepat tiap 2 detik.
+    let lastLocationAt = 0;
     socket.on('driver:location', async (payload, ack) => {
       try {
+        const nowMs = Date.now();
+        if (nowMs - lastLocationAt < 2000) {
+          if (typeof ack === 'function') ack({ success: false, message: 'Terlalu sering, tunggu sebentar.' });
+          return;
+        }
+        lastLocationAt = nowMs;
         if (role !== 'DRIVER') {
           if (typeof ack === 'function') ack({ success: false, message: 'Hanya driver yang dapat mengirim lokasi' });
           return;
