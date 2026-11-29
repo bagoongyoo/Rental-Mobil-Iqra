@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../../config/db');
 const { passwordVersion } = require('../../middleware/auth.middleware');
+const { passwordProblem, compareWithTiming } = require('../../utils/password');
 
 const SALT_ROUNDS = 10;
 
@@ -34,6 +35,8 @@ function signToken(user) {
 }
 
 async function register({ name, email, password, phone, role }) {
+  const weak = passwordProblem(password, { email });
+  if (weak) throw Object.assign(httpError(400, weak), { details: { password: weak } });
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     throw httpError(409, 'Email sudah terdaftar.');
@@ -61,7 +64,9 @@ async function login({ email, password }) {
   const user = await prisma.user.findUnique({ where: { email } });
 
   // Pesan sama untuk email salah & password salah, supaya email terdaftar tidak bisa ditebak.
-  if (!user || user.deletedAt || !(await bcrypt.compare(password, user.password))) {
+  // compareWithTiming: waktu jawab sama walau email tidak terdaftar (email tidak bisa ditebak dari kecepatan).
+  const match = await compareWithTiming(password, user && !user.deletedAt ? user.password : null);
+  if (!user || user.deletedAt || !match) {
     throw httpError(401, 'Email atau password salah.');
   }
   if (!user.isActive) {

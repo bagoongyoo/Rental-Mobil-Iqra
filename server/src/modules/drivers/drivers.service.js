@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const sharp = require('sharp');
 const prisma = require('../../config/db');
+const { passwordProblem, compareWithTiming } = require('../../utils/password');
 const ordersService = require('../orders/orders.service');
 const trackingService = require('../tracking/tracking.service');
 const { getIO } = require('../../sockets');
@@ -106,11 +107,11 @@ async function registerDriver(payload, files = {}) {
     throw err;
   }
 
-  // Aturan data diri yang sama dengan pendaftaran pelanggan (utils/identity).
+  // Aturan data diri & kata sandi yang sama dengan pendaftaran pelanggan (utils/identity, utils/password).
   const invalid = !isValidName(name) ? NAME_MESSAGE
     : !isValidEmail(email) ? EMAIL_MESSAGE
       : payload?.phone && !phone ? PHONE_MESSAGE
-        : null;
+        : passwordProblem(password, { email });
   if (invalid) {
     const err = new Error(invalid);
     err.statusCode = 400;
@@ -217,13 +218,15 @@ async function loginDriver({ email, password }) {
     include: { driverProfile: true },
   });
 
-  if (!user || user.role !== 'DRIVER' || user.deletedAt) {
+  // compareWithTiming: waktu jawab sama walau email tidak terdaftar / bukan driver.
+  const usable = user && user.role === 'DRIVER' && !user.deletedAt;
+  const isPasswordMatch = await compareWithTiming(password, usable ? user.password : null);
+  if (!usable) {
     const err = new Error('Email atau password driver tidak valid.');
     err.statusCode = 401;
     throw err;
   }
 
-  const isPasswordMatch = await bcrypt.compare(password, user.password);
   if (!isPasswordMatch) {
     const err = new Error('Email atau password driver tidak valid.');
     err.statusCode = 401;
@@ -275,7 +278,8 @@ async function loginDriver({ email, password }) {
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 
-  const { password: _, ...safeUser } = user;
+  // Jangan kirim data internal akun (hash, riwayat hapus akun) ke browser.
+  const { password: _, passwordChangedAt: _pc, deletedAt: _d, deletedEmail: _de, deleteReason: _dr, deletedBy: _db, ...safeUser } = user;
   return {
     token,
     user: {

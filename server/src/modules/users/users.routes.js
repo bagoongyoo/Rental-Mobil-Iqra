@@ -9,6 +9,7 @@ const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const prisma = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
+const { zPassword, passwordProblem } = require('../../utils/password');
 const { softDeleteUser } = require('../account/account.service');
 const { zName, zEmail, zPhone } = require('../../utils/identity');
 
@@ -100,7 +101,7 @@ const createDriverSchema = z.object({
   name: zName,
   email: zEmail,
   phone: zPhone,
-  password: z.string().min(8, 'Kata sandi minimal 8 karakter').max(100),
+  password: zPassword,
   licenseNumber: z.string().trim().min(5, 'No. SIM minimal 5 karakter').max(30),
   address: z.string().trim().max(255).optional(),
 });
@@ -109,6 +110,8 @@ router.post('/drivers', async (req, res) => {
   const parsed = createDriverSchema.safeParse(req.body || {});
   if (!parsed.success) throw httpError(400, parsed.error.issues[0]?.message || 'Data tidak valid.');
   const { licenseNumber, password, ...data } = parsed.data;
+  const weak = passwordProblem(password, { email: data.email });
+  if (weak) throw httpError(400, weak);
 
   const emailTaken = await prisma.user.findUnique({ where: { email: data.email }, select: { id: true } });
   if (emailTaken) throw httpError(409, 'Email sudah dipakai akun lain.');
