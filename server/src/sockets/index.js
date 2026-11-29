@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/db');
+const { userCanAccessOrder, ownedDriverOrderId, isValidCoord } = require('../utils/orderAccess');
 
 let ioInstance = null;
 
@@ -50,10 +51,15 @@ function initSocket(httpServer) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const dbUser = await prisma.user.findUnique({
         where: { id: Number(decoded.id) },
-        select: { id: true, email: true, role: true, name: true, isActive: true, isApproved: true },
+        select: { id: true, email: true, role: true, name: true, isActive: true, isApproved: true, deletedAt: true, passwordChangedAt: true },
       });
 
-      if (!dbUser || !dbUser.isActive) {
+      // Sama dengan requireAuth: akun terhapus atau token sebelum ganti kata sandi tidak berlaku.
+      const pwdVersion = dbUser?.passwordChangedAt ? new Date(dbUser.passwordChangedAt).getTime() : 0;
+      if (!dbUser || dbUser.deletedAt || (decoded.pwd || 0) !== pwdVersion) {
+        return next(new Error('AUTH_INVALID: Sesi tidak berlaku lagi, silakan masuk ulang'));
+      }
+      if (!dbUser.isActive) {
         return next(new Error('ACCOUNT_BLOCKED: Akun tidak aktif atau diblokir oleh Admin'));
       }
       if (dbUser.role === 'DRIVER' && !dbUser.isApproved) {
@@ -79,10 +85,16 @@ function initSocket(httpServer) {
     socket.join(`user:${userId}`);
     socket.join(`role:${role}`);
 
-    // Pelanggan / Driver / Admin bergabung ke room spesifik order
-    socket.on('order:join', (orderId) => {
-      if (orderId) {
-        socket.join(`order:${orderId}`);
+    // Pelanggan / Driver / Admin bergabung ke room spesifik order.
+    // Hanya pemilik pesanan, driver yang ditugaskan, atau admin (lokasi driver bersifat pribadi).
+    socket.on('order:join', async (orderId, ack) => {
+      try {
+        const allowed = await userCanAccessOrder(socket.user, orderId);
+        if (allowed) socket.join(`order:${Number(orderId)}`);
+        if (typeof ack === 'function') ack({ success: allowed });
+      } catch (error) {
+        console.error('[Socket order:join Error]:', error.message);
+        if (typeof ack === 'function') ack({ success: false });
       }
     });
 
@@ -105,13 +117,14 @@ function initSocket(httpServer) {
         const parsedLng = Number(lng);
         const parsedAccuracy = accuracy != null && !Number.isNaN(Number(accuracy)) ? Number(accuracy) : null;
 
-        if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
+        if (!isValidCoord(parsedLat, parsedLng)) {
           if (typeof ack === 'function') ack({ success: false, message: 'Koordinat lat/lng tidak valid' });
           return;
         }
 
         const now = new Date();
-        const parsedOrderId = orderId ? Number(orderId) : null;
+        // Lokasi hanya disiarkan ke pesanan yang memang ditugaskan ke driver ini.
+        const parsedOrderId = await ownedDriverOrderId(userId, orderId);
 
         // Simpan lokasi terakhir ke DriverProfile & riwayat ringkas ke DriverLocationLog
         await Promise.all([
@@ -133,7 +146,7 @@ function initSocket(httpServer) {
           prisma.driverLocationLog.create({
             data: {
               driverId: Number(userId),
-              orderId: parsedOrderId && !Number.isNaN(parsedOrderId) ? parsedOrderId : null,
+              orderId: parsedOrderId,
               lat: parsedLat,
               lng: parsedLng,
               recordedAt: now,
