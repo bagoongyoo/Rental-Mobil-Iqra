@@ -91,7 +91,7 @@ app.get('/api/health', async (req, res) => {
 // ==========================================
 app.use('/api', apiLimiter);
 app.post(['/api/auth/login', '/api/drivers/login'], loginLimiter, accountLoginLimiter);
-app.post(['/api/account/forgot-password/otp', '/api/account/forgot-password/reset'], loginLimiter);
+app.post(['/api/account/forgot-password/otp', '/api/account/forgot-password/reset', '/api/auth/login/verify', '/api/auth/login/resend'], loginLimiter);
 app.post(['/api/auth/register', '/api/drivers/register'], registerLimiter);
 
 // ==========================================

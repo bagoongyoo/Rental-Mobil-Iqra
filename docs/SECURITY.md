@@ -15,6 +15,36 @@ Semua butir di bagian 1–6 sudah diuji otomatis (RBAC 61 cek, keamanan 21 cek, 
 | Token tidak bisa dipalsukan | Ditandatangani `JWT_SECRET` (min. 32 karakter acak, wajib di production) dan hanya algoritma HS256 yang diterima. Token yang isinya diubah atau tanpa tanda tangan ditolak. |
 | Driver perlu persetujuan | Akun driver baru tidak bisa masuk sampai disetujui admin. Akun yang diblokir langsung tertolak di semua perangkat. |
 | Akun admin | Tidak bisa dibuat lewat pendaftaran publik, hanya lewat `npm run seed`. Di production password admin wajib diisi sendiri (min. 10 karakter). |
+| **Verifikasi dua langkah (2FA) admin** | Setiap kali admin masuk, kata sandi saja tidak cukup: kode 6 angka dikirim ke Gmail admin dan harus diisi dalam 10 menit. Detail di bagian 1a. |
+
+## 1a. Verifikasi dua langkah (2FA) admin lewat Gmail
+
+Alur:
+1. Admin mengisi email dan kata sandi.
+2. Bila benar, server **tidak** memberi akses. Server mengirim kode 6 angka ke email admin (Gmail, lewat SMTP) dan memberi tiket sementara 10 menit.
+3. Admin mengisi kode, lalu baru mendapat akses ke panel admin.
+
+Perlindungan pada alur ini:
+- Kode disimpan sebagai hash, hanya berlaku 10 menit dan sekali pakai.
+- Kode hangus setelah 5 kali salah.
+- Kirim ulang dibatasi jeda 60 detik dan maksimal 5 kode per jam.
+- Isian kode dibatasi 10 kali gagal per 15 menit per IP.
+- Tiket sementara ditandatangani dengan kunci tersendiri, sehingga tidak bisa dipakai sebagai token login. Tiket juga batal bila kata sandi diganti atau akun diblokir.
+- Email kode berisi peringatan: bila admin tidak sedang masuk, berarti kata sandinya diketahui orang lain dan harus segera diganti.
+- Log mencatat `[security] admin-2fa kode dikirim` dan `kode salah`.
+- Server production **menolak menyala** bila 2FA aktif tetapi email belum disiapkan (`OTP_EMAIL_MODE=smtp`), supaya admin tidak terkunci diam-diam.
+- Pelanggan dan driver tidak terpengaruh dan tetap masuk dengan email + kata sandi.
+
+Syarat:
+- Email akun admin harus Gmail atau email aktif yang dipegang admin.
+- SMTP harus diisi. Untuk Gmail pakai App Password: Akun Google → Keamanan → Verifikasi 2 Langkah → Sandi aplikasi.
+
+**Darurat** (SMTP mati dan admin tidak bisa masuk):
+1. Isi `ADMIN_2FA=off` di `.env`, lalu jalankan `docker compose up -d`.
+2. Perbaiki SMTP.
+3. Kembalikan ke `ADMIN_2FA=email`.
+
+Selama mati, log server menampilkan peringatan.
 
 ## 2. Hak akses per peran (RBAC)
 
@@ -88,5 +118,4 @@ Cari di `docker compose logs app | grep "\[security\]"`:
 ## 8. Batasan yang diketahui
 
 - Token login disimpan di browser (localStorage). Bila ada celah XSS, token bisa dicuri. Risikonya ditekan oleh Content-Security-Policy ketat dan React yang meng-escape semua teks. Pindah ke cookie httpOnly bisa dipertimbangkan nanti, tetapi butuh perubahan di seluruh client.
-- Belum ada verifikasi dua langkah (2FA) untuk admin. Disarankan sebagai pengembangan berikutnya.
 - Batas percobaan disimpan di memori server, jadi ter-reset saat server restart. Cukup untuk satu server. Bila nanti memakai banyak server, pindahkan ke Redis.

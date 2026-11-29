@@ -12,7 +12,9 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | GET | `/site` | publik | info website dari `.env`: `{ name, whatsapp, email, address, hours }` |
 | POST | `/auth/register` | publik | daftar pelanggan |
 | POST | `/auth/register-driver` | publik | daftar driver (status PENDING) |
-| POST | `/auth/login` | publik | `{ email, password }` → `{ token, user }` |
+| POST | `/auth/login` | publik | `{ email, password }` → `{ token, user }`. **Admin (2FA):** → `{ twoFactor: true, challenge, sentTo, resendInSec }`, kode 6 angka dikirim ke email admin |
+| POST | `/auth/login/verify` | publik | `{ challenge, code }` → `{ token, user }` (langkah kedua login admin) |
+| POST | `/auth/login/resend` | publik | `{ challenge }` kirim ulang kode 2FA (jeda 60 detik, maks. 5/jam) |
 | GET/PATCH | `/auth/me` | login | profil sendiri |
 | GET | `/cars/cities` | publik | kota yang punya unit aktif |
 | GET | `/cars/types`, `/cars/types/:id` | publik | tipe mobil aktif + harga |

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MailCheck, ShieldCheck } from 'lucide-react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -28,14 +29,24 @@ export function LoginPage() {
   const [alreadyIn] = useState(() => Boolean(user)); // hanya alihkan jika sudah login sebelum membuka halaman ini
   const [form, setForm] = useState({ email: '', password: '' });
   const next = params.get('next');
+  // Admin: langkah kedua (kode dikirim ke email). Berisi { challenge, sentTo, resendInSec, devCode? }.
+  const [twoFactor, setTwoFactor] = useState(null);
+  const finish = ({ token, user: u }) => {
+    login(token, u);
+    navigate(next && u.role === 'CUSTOMER' ? next : homeFor(u.role), { replace: true });
+  };
   const m = useMutation({
     mutationFn: () => api('/auth/login', { method: 'POST', body: form }),
-    onSuccess: ({ data: { token, user: u } }) => {
-      login(token, u);
-      navigate(next && u.role === 'CUSTOMER' ? next : homeFor(u.role), { replace: true });
-    },
+    onSuccess: ({ data }) => (data.twoFactor ? setTwoFactor(data) : finish(data)),
   });
   if (alreadyIn && user) return <Navigate to={homeFor(user.role)} replace />;
+  if (twoFactor) {
+    return (
+      <AuthShell title={t('auth.twoFactor.title')} subtitle={t('auth.twoFactor.subtitle')}>
+        <TwoFactorStep info={twoFactor} onInfo={setTwoFactor} onDone={finish} onBack={() => { setTwoFactor(null); setForm((f) => ({ ...f, password: '' })); }} />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -58,6 +69,71 @@ export function LoginPage() {
       </form>
       <p className="mt-4 text-center text-xs text-slate-500">{t('auth.roleHint')}</p>
     </AuthShell>
+  );
+}
+
+/** Langkah kedua login admin: isi 6 angka dari email, bisa kirim ulang setelah jeda. */
+function TwoFactorStep({ info, onInfo, onDone, onBack }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(info.resendInSec || 0);
+  useEffect(() => {
+    setWait(info.resendInSec || 0);
+  }, [info]);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
+  const verify = useMutation({
+    mutationFn: () => api('/auth/login/verify', { method: 'POST', body: { challenge: info.challenge, code } }),
+    onSuccess: ({ data }) => onDone(data),
+    onError: (e) => e.status === 401 && onBack(), // tiket kedaluwarsa: kembali ke langkah 1
+  });
+  const resend = useMutation({
+    mutationFn: () => api('/auth/login/resend', { method: 'POST', body: { challenge: info.challenge } }),
+    onSuccess: ({ data }) => {
+      setCode('');
+      onInfo(data);
+    },
+  });
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        verify.mutate();
+      }}
+    >
+      <div className="flex gap-3 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 dark:bg-brand-950/50 dark:text-brand-100">
+        <MailCheck className="mt-0.5 h-5 w-5 shrink-0" />
+        <p>{t('auth.twoFactor.sent', { to: info.sentTo })}</p>
+      </div>
+      <Field label={t('auth.twoFactor.codeLabel')} hint={t('auth.twoFactor.codeHint')}>
+        <input
+          className="input text-center text-2xl font-bold tracking-[0.5em] tabular-nums"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          required
+          pattern="\d{6}"
+          maxLength={6}
+          data-guard-pattern={t('auth.twoFactor.codeFormat')}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        />
+      </Field>
+      {info.devCode && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('auth.twoFactor.devCode', { code: info.devCode })}</p>}
+      <ErrorNote error={verify.error || resend.error} />
+      <Button type="submit" size="lg" className="w-full" loading={verify.isPending}><ShieldCheck className="h-5 w-5" />{t('auth.twoFactor.verify')}</Button>
+      <div className="flex items-center justify-between text-sm">
+        <button type="button" onClick={onBack} className="font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white">{t('auth.twoFactor.back')}</button>
+        <button type="button" disabled={wait > 0 || resend.isPending} onClick={() => resend.mutate()} className="font-semibold text-brand-700 disabled:text-slate-400 dark:text-brand-400">
+          {wait > 0 ? t('auth.twoFactor.resendIn', { s: wait }) : t('auth.twoFactor.resend')}
+        </button>
+      </div>
+    </form>
   );
 }
 

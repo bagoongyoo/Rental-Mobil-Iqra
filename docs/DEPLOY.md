@@ -56,7 +56,7 @@ Server **menolak menyala** bila konfigurasi tidak aman, mis. `JWT_SECRET` kosong
 
 ## 3. Cek setelah online
 
-- [ ] Masuk sebagai admin di `/masuk`. Setelah berhasil, hapus `SEED_ADMIN_PASSWORD` dari `.env`.
+- [ ] Masuk sebagai admin di `/masuk`. Kode verifikasi (2FA) dikirim ke `SEED_ADMIN_EMAIL`, jadi pastikan email itu masuk ke kotak Gmail admin. Setelah berhasil, hapus `SEED_ADMIN_PASSWORD` dari `.env`.
 - [ ] Panel admin: tambah tipe mobil (foto, harga) dan unit (plat nomor).
 - [ ] Daftar akun pelanggan baru dan pastikan email kode verifikasi masuk (fitur lupa kata sandi).
 - [ ] Buat pesanan percobaan dan pastikan halaman pesanan menampilkan rekening dan tombol WhatsApp. Di panel admin, buka pesanan itu, tekan **Konfirmasi pembayaran**, lalu tugaskan unit dan driver.
@@ -154,4 +154,5 @@ Server otomatis melayani `client/dist`. Reverse proxy cukup meneruskan semua req
 | HTTPS tidak jalan | DNS belum mengarah ke IP server (cek `dig +short DOMAIN`), atau port 80/443 tertutup. Lihat `docker compose logs caddy`. |
 | GPS tidak muncul di HP | Situs harus dibuka lewat `https://`. Izin lokasi di browser HP harus diizinkan. |
 | Email tidak terkirim | Cek SMTP di `.env`. Untuk Gmail wajib App Password dan verifikasi 2 langkah aktif. Peringatan muncul di log saat start. |
+| Admin tidak menerima kode masuk | Cek folder spam Gmail dan SMTP di `.env` (`docker compose logs app | grep OTP`). Darurat: `ADMIN_2FA=off`, lalu `docker compose up -d`. Nyalakan lagi setelah SMTP beres. |
 | "Terlalu banyak permintaan" | Batas percobaan tercapai. Tunggu 15 menit. Bila banyak pengguna berbagi satu IP kantor, naikkan `API_RATE_LIMIT`. |
