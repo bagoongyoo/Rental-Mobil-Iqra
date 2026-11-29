@@ -23,7 +23,10 @@
   },
   "footer": {
     "tagline": "Sewa mobil di Palu, mudah dan harga jelas.",
-    "becomeDriver": "Gabung jadi driver Iqra"
+    "becomeDriver": "Gabung jadi driver Iqra",
+    "privacy": "Kebijakan Privasi",
+    "terms": "Syarat & Ketentuan",
+    "contact": "Kontak"
   },
   "prefs": {
     "title": "Tampilan & bahasa",
@@ -285,7 +288,17 @@
     "simPay": "Bayar {{amount}}",
     "simText": "Server sedang memakai mode simulasi untuk development, jadi tidak ada uang sungguhan yang ditarik. Setelah Midtrans diaktifkan, tombol ini membuka halaman pembayaran Midtrans.",
     "paidToast": "Pembayaran berhasil",
-    "rent": "Sewa"
+    "rent": "Sewa",
+    "manualText": "Transfer sesuai total ke rekening di bawah, lalu kirim bukti transfer ke WhatsApp admin. Pesanan diproses setelah admin memeriksa pembayaran.",
+    "manualBank": "Rekening tujuan",
+    "manualCopy": "Salin",
+    "manualCopied": "Disalin",
+    "manualHolder": "a.n. {{name}}",
+    "manualAmount": "Jumlah transfer:",
+    "manualSendProof": "Kirim bukti transfer",
+    "manualContact": "Hubungi admin untuk membayar",
+    "manualProofMessage": "Halo admin Iqra, saya sudah membayar pesanan {{code}} sebesar {{amount}}. Berikut bukti pembayarannya.",
+    "manualNoInfo": "Admin akan menghubungi Anda untuk cara pembayaran."
   },
   "account": {
     "title": "Akun saya",
@@ -806,7 +819,22 @@
     "accountDeleted": "Akun {{name}} dihapus",
     "deletedHint": "Akun yang dihapus pemiliknya atau admin. Data tetap disimpan untuk riwayat dan sengketa sewa.",
     "deletedByAdmin": "Dihapus admin",
-    "deletedBySelf": "Dihapus pemilik"
+    "deletedBySelf": "Dihapus pemilik",
+    "paymentConfirmed": "Pembayaran dikonfirmasi",
+    "payMethod": {
+      "TRANSFER": "Transfer bank",
+      "CASH": "Tunai",
+      "QRIS": "QRIS",
+      "OTHER": "Lainnya"
+    },
+    "confirmPaymentAsk": "Tandai pesanan ini sudah dibayar {{amount}}? Pastikan uangnya benar-benar sudah diterima.",
+    "confirmPaymentTitle": "Konfirmasi pembayaran",
+    "confirmPaymentText": "Pakai ini bila pelanggan membayar lewat transfer, tunai, atau QRIS langsung ke Iqra. Setelah dikonfirmasi, pesanan siap ditugaskan dan pemasukan tercatat di keuangan.",
+    "payMethodLabel": "Metode pembayaran",
+    "choosePayMethod": "Pilih metode",
+    "payReference": "No. referensi / catatan (opsional)",
+    "payReferenceHint": "mis. 4 digit akhir rekening pengirim",
+    "confirmPaymentButton": "Tandai lunas {{amount}}"
   },
   "security": {
     "sendVia": "Kirim kode verifikasi lewat",
@@ -879,5 +907,148 @@
     "country": "Kode negara: {{country}}",
     "search": "Cari negara atau kode",
     "noResult": "Negara tidak ditemukan"
+  },
+  "notFound": {
+    "title": "Halaman tidak ditemukan",
+    "text": "Alamat yang Anda buka tidak ada atau sudah dipindahkan.",
+    "home": "Kembali ke beranda"
+  },
+  "legal": {
+    "updated": "Terakhir diperbarui: {{date}}",
+    "agreeAccount": "Saya menyetujui <terms>Syarat & Ketentuan</terms> dan <privacy>Kebijakan Privasi</privacy>.",
+    "agreeDriver": "Saya menyetujui <terms>Syarat & Ketentuan</terms> dan <privacy>Kebijakan Privasi</privacy>, termasuk berbagi lokasi GPS selama siap jalan atau bertugas.",
+    "agreeBooking": "Saya sudah membaca <terms>Syarat & Ketentuan sewa</terms>, termasuk pembatalan dan biaya di luar paket.",
+    "mustAgree": "Centang persetujuan ini untuk melanjutkan.",
+    "contactTitle": "Hubungi kami",
+    "contactWhatsApp": "WhatsApp",
+    "contactEmail": "Email",
+    "contactAddress": "Alamat",
+    "privacy": {
+      "title": "Kebijakan Privasi",
+      "intro": "Kebijakan ini menjelaskan data pribadi apa yang dikumpulkan {{name}}, untuk apa, dan apa hak Anda, sesuai Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.",
+      "sections": [
+        {
+          "h": "1. Data yang kami kumpulkan",
+          "p": [
+            "Data akun: nama, email, nomor telepon, dan kata sandi (disimpan dalam bentuk terenkripsi, tidak bisa dibaca siapa pun).",
+            "Data pesanan: jadwal sewa, mobil, alamat dan titik jemput atau antar, serta catatan yang Anda tulis.",
+            "Dokumen identitas: foto KTP dan SIM untuk sewa lepas kunci, serta foto SIM dan foto profil untuk mitra driver.",
+            "Lokasi: titik GPS pelanggan saat memilih lokasi jemput (hanya jika Anda mengizinkan), dan lokasi GPS driver selama siap jalan atau bertugas.",
+            "Foto kondisi mobil yang diambil driver saat serah terima.",
+            "Data teknis: alamat IP dan waktu akses yang tercatat di log server untuk keamanan."
+          ]
+        },
+        {
+          "h": "2. Untuk apa data dipakai",
+          "p": [
+            "Memproses pesanan, menyiapkan unit dan driver, serta mengirim kabar status pesanan dan kode verifikasi.",
+            "Memverifikasi identitas penyewa lepas kunci dan mitra driver.",
+            "Menampilkan posisi driver kepada pelanggan pesanan terkait selama perjalanan, dan kepada admin untuk koordinasi.",
+            "Pembukuan, penanganan keluhan, sengketa sewa, dan keamanan akun."
+          ]
+        },
+        {
+          "h": "3. Lokasi GPS",
+          "p": [
+            "Pelanggan: lokasi hanya dibaca ketika Anda menekan tombol untuk memakai lokasi saat ini di halaman pemesanan.",
+            "Driver: lokasi dikirim ketika status \"siap jalan\" aktif (sekitar tiap 5 menit) dan selama tugas berjalan (sekitar tiap 10 detik). Pengiriman berhenti saat status siap dimatikan, tugas selesai, atau driver keluar dari akun.",
+            "Izin lokasi bisa dicabut kapan saja lewat pengaturan browser atau HP."
+          ]
+        },
+        {
+          "h": "4. Pihak lain yang terlibat",
+          "p": [
+            "Mitra pembayaran (mis. Midtrans) memproses pembayaran online. Kami tidak menyimpan nomor kartu atau data rekening Anda.",
+            "OpenStreetMap menyediakan peta. Koordinat titik jemput dikirim ke layanan Nominatim untuk mencari nama alamat.",
+            "Penyedia email dan WhatsApp dipakai untuk mengirim kabar pesanan dan kode verifikasi.",
+            "Penyedia server (hosting) tempat website dan data disimpan.",
+            "Kami tidak menjual data pribadi Anda kepada siapa pun."
+          ]
+        },
+        {
+          "h": "5. Keamanan dan penyimpanan",
+          "p": [
+            "Website memakai koneksi terenkripsi (HTTPS). Foto KTP, SIM, dan foto kondisi mobil disimpan privat dan hanya bisa dibuka pemiliknya dan admin.",
+            "Data disimpan selama akun aktif. Saat akun dihapus, akun tidak bisa dipakai lagi, tetapi catatan pesanan, transaksi, dan dokumen identitas tetap disimpan untuk kewajiban pembukuan, keamanan, dan penyelesaian sengketa sewa."
+          ]
+        },
+        {
+          "h": "6. Hak Anda",
+          "p": [
+            "Melihat dan memperbarui data akun, mengganti kata sandi, serta menghapus akun lewat halaman Akun.",
+            "Meminta salinan, perbaikan, atau penghapusan data, menarik persetujuan, atau mengajukan keberatan dengan menghubungi kami di kontak di bawah."
+          ]
+        },
+        {
+          "h": "7. Perubahan kebijakan",
+          "p": [
+            "Kebijakan ini bisa diperbarui. Perubahan penting akan kami umumkan di website, dan tanggal di atas ikut diperbarui."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Syarat & Ketentuan",
+      "intro": "Dengan membuat akun atau memesan di website {{name}}, Anda menyetujui ketentuan berikut.",
+      "sections": [
+        {
+          "h": "1. Akun",
+          "p": [
+            "Data yang Anda isi harus benar dan milik Anda sendiri. Satu akun untuk satu orang.",
+            "Jaga kerahasiaan kata sandi dan kode verifikasi. Admin tidak pernah meminta kode verifikasi Anda."
+          ]
+        },
+        {
+          "h": "2. Pemesanan dan harga",
+          "p": [
+            "Harga yang tampil saat pemesanan sudah termasuk sewa mobil (dan driver untuk paket dengan driver), ditambah biaya layanan atau antar bila ada.",
+            "BBM, tol, dan parkir ditanggung penyewa, kecuali disepakati lain dengan admin.",
+            "Paket dengan driver berlaku sesuai jumlah jam per hari yang dipilih (4 atau 12 jam). Pemakaian di luar paket dibicarakan langsung dengan admin atau driver."
+          ]
+        },
+        {
+          "h": "3. Pembayaran",
+          "p": [
+            "Pesanan harus dibayar sebelum batas waktu yang tampil di halaman pesanan. Lewat dari batas itu, pesanan otomatis batal dan unit dilepas untuk pelanggan lain.",
+            "Pesanan dikonfirmasi setelah pembayaran diterima dan admin menyiapkan unit serta driver."
+          ]
+        },
+        {
+          "h": "4. Sewa lepas kunci",
+          "p": [
+            "Penyewa wajib memiliki KTP dan SIM A yang masih berlaku, dan keduanya sudah disetujui admin sebelum memesan.",
+            "Selama masa sewa, penyewa bertanggung jawab atas mobil, termasuk kerusakan, kehilangan, dan pelanggaran lalu lintas, sesuai berita acara serah terima.",
+            "Mobil tidak boleh disewakan ulang, dipakai untuk kegiatan melanggar hukum, atau dibawa ke luar wilayah yang disepakati tanpa izin admin."
+          ]
+        },
+        {
+          "h": "5. Pembatalan dan pengembalian dana",
+          "p": [
+            "Pesanan yang belum berjalan bisa dibatalkan dari halaman pesanan.",
+            "Bila pesanan sudah dibayar, admin memproses pengembalian dana dalam 1–3 hari kerja. Ketentuan potongan, bila ada, diinformasikan admin sebelum pembatalan diproses.",
+            "Iqra dapat membatalkan pesanan bila unit tidak dapat disediakan karena keadaan di luar kendali. Dalam hal ini, dana dikembalikan penuh."
+          ]
+        },
+        {
+          "h": "6. Mitra driver",
+          "p": [
+            "Mitra driver wajib memakai data dan SIM yang sah, mengaktifkan berbagi lokasi selama siap jalan atau bertugas, dan mengunggah foto kondisi mobil saat serah terima.",
+            "Akun driver aktif setelah disetujui admin, dan dapat dinonaktifkan bila melanggar ketentuan."
+          ]
+        },
+        {
+          "h": "7. Batas tanggung jawab",
+          "p": [
+            "Iqra tidak bertanggung jawab atas keterlambatan atau kegagalan layanan akibat keadaan kahar (force majeure) seperti bencana alam, kerusuhan, atau gangguan jaringan di luar kendali kami."
+          ]
+        },
+        {
+          "h": "8. Hukum yang berlaku",
+          "p": [
+            "Ketentuan ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan lebih dulu secara musyawarah."
+          ]
+        }
+      ]
+    }
   }
 }

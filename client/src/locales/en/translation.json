@@ -23,7 +23,10 @@
   },
   "footer": {
     "tagline": "Car rental in Palu, easy and clearly priced.",
-    "becomeDriver": "Become an Iqra driver"
+    "becomeDriver": "Become an Iqra driver",
+    "privacy": "Privacy Policy",
+    "terms": "Terms & Conditions",
+    "contact": "Contact"
   },
   "prefs": {
     "title": "Display & language",
@@ -291,7 +294,17 @@
     "simPay": "Pay {{amount}}",
     "simText": "The server is in simulation mode for development, so no real money is charged. Once Midtrans is enabled, this button opens the Midtrans payment page.",
     "paidToast": "Payment successful",
-    "rent": "Rental"
+    "rent": "Rental",
+    "manualText": "Transfer the total to the account below, then send the transfer receipt to the admin on WhatsApp. Your booking is processed once the admin has checked the payment.",
+    "manualBank": "Bank account",
+    "manualCopy": "Copy",
+    "manualCopied": "Copied",
+    "manualHolder": "Account holder: {{name}}",
+    "manualAmount": "Amount:",
+    "manualSendProof": "Send transfer receipt",
+    "manualContact": "Contact the admin to pay",
+    "manualProofMessage": "Hello Iqra admin, I have paid booking {{code}} for {{amount}}. Here is the payment receipt.",
+    "manualNoInfo": "The admin will contact you about how to pay."
   },
   "account": {
     "title": "My account",
@@ -820,7 +833,22 @@
     "accountDeleted": "{{name}}'s account was deleted",
     "deletedHint": "Accounts deleted by their owner or by an admin. Data is kept for history and rental disputes.",
     "deletedByAdmin": "Deleted by admin",
-    "deletedBySelf": "Deleted by owner"
+    "deletedBySelf": "Deleted by owner",
+    "paymentConfirmed": "Payment confirmed",
+    "payMethod": {
+      "TRANSFER": "Bank transfer",
+      "CASH": "Cash",
+      "QRIS": "QRIS",
+      "OTHER": "Other"
+    },
+    "confirmPaymentAsk": "Mark this booking as paid ({{amount}})? Make sure the money has actually been received.",
+    "confirmPaymentTitle": "Confirm payment",
+    "confirmPaymentText": "Use this when the customer pays by transfer, cash, or QRIS directly to Iqra. Once confirmed, the booking is ready to assign and the income is recorded in finance.",
+    "payMethodLabel": "Payment method",
+    "choosePayMethod": "Choose method",
+    "payReference": "Reference no. / note (optional)",
+    "payReferenceHint": "e.g. last 4 digits of the sender account",
+    "confirmPaymentButton": "Mark paid {{amount}}"
   },
   "security": {
     "sendVia": "Send verification code via",
@@ -893,5 +921,148 @@
     "country": "Country code: {{country}}",
     "search": "Search country or code",
     "noResult": "No country found"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "The address you opened does not exist or has moved.",
+    "home": "Back to home"
+  },
+  "legal": {
+    "updated": "Last updated: {{date}}",
+    "agreeAccount": "I agree to the <terms>Terms & Conditions</terms> and the <privacy>Privacy Policy</privacy>.",
+    "agreeDriver": "I agree to the <terms>Terms & Conditions</terms> and the <privacy>Privacy Policy</privacy>, including sharing my GPS location while ready or on duty.",
+    "agreeBooking": "I have read the rental <terms>Terms & Conditions</terms>, including cancellation and costs outside the package.",
+    "mustAgree": "Tick this box to continue.",
+    "contactTitle": "Contact us",
+    "contactWhatsApp": "WhatsApp",
+    "contactEmail": "Email",
+    "contactAddress": "Address",
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "This policy explains what personal data {{name}} collects, why, and what your rights are, in line with Indonesian Law No. 27 of 2022 on Personal Data Protection.",
+      "sections": [
+        {
+          "h": "1. Data we collect",
+          "p": [
+            "Account data: name, email, phone number, and password (stored encrypted, unreadable by anyone).",
+            "Booking data: rental schedule, car, pickup or delivery address and point, and any notes you write.",
+            "Identity documents: photos of your ID card (KTP) and driving licence for self-drive rentals, and licence and profile photos for driver partners.",
+            "Location: the customer GPS point when choosing a pickup location (only if you allow it), and the driver GPS location while ready or on duty.",
+            "Car condition photos taken by the driver at handover.",
+            "Technical data: IP address and access time recorded in server logs for security."
+          ]
+        },
+        {
+          "h": "2. How we use data",
+          "p": [
+            "To process bookings, prepare cars and drivers, and send booking updates and verification codes.",
+            "To verify the identity of self-drive renters and driver partners.",
+            "To show the driver position to the customer of the related booking during the trip, and to the admin for coordination.",
+            "For bookkeeping, handling complaints, rental disputes, and account security."
+          ]
+        },
+        {
+          "h": "3. GPS location",
+          "p": [
+            "Customers: your location is only read when you tap the button to use your current location on the booking page.",
+            "Drivers: location is sent while \"ready\" status is on (about every 5 minutes) and during an active trip (about every 10 seconds). Sending stops when ready status is turned off, the trip ends, or the driver logs out.",
+            "You can revoke location permission at any time in your browser or phone settings."
+          ]
+        },
+        {
+          "h": "4. Other parties involved",
+          "p": [
+            "Payment partners (e.g. Midtrans) process online payments. We do not store your card number or bank details.",
+            "OpenStreetMap provides the maps. Pickup coordinates are sent to the Nominatim service to look up the address name.",
+            "Email and WhatsApp providers are used to send booking updates and verification codes.",
+            "The server (hosting) provider where the website and data are stored.",
+            "We do not sell your personal data to anyone."
+          ]
+        },
+        {
+          "h": "5. Security and retention",
+          "p": [
+            "The website uses an encrypted connection (HTTPS). ID card, licence, and car condition photos are stored privately and can only be opened by their owner and the admin.",
+            "Data is kept while your account is active. When an account is deleted it can no longer be used, but booking, transaction, and identity document records are kept for bookkeeping, security, and rental dispute obligations."
+          ]
+        },
+        {
+          "h": "6. Your rights",
+          "p": [
+            "View and update your account data, change your password, and delete your account on the Account page.",
+            "Request a copy, correction, or deletion of your data, withdraw consent, or object by contacting us using the details below."
+          ]
+        },
+        {
+          "h": "7. Changes to this policy",
+          "p": [
+            "This policy may be updated. We will announce important changes on the website and update the date above."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms & Conditions",
+      "intro": "By creating an account or booking on the {{name}} website, you agree to the following terms.",
+      "sections": [
+        {
+          "h": "1. Account",
+          "p": [
+            "The data you enter must be true and your own. One account per person.",
+            "Keep your password and verification codes secret. The admin will never ask for your verification code."
+          ]
+        },
+        {
+          "h": "2. Bookings and prices",
+          "p": [
+            "The price shown when booking includes the car rental (and driver for packages with a driver), plus any service or delivery fee.",
+            "Fuel, tolls, and parking are paid by the renter unless agreed otherwise with the admin.",
+            "Packages with a driver cover the chosen hours per day (4 or 12 hours). Use beyond the package is arranged directly with the admin or driver."
+          ]
+        },
+        {
+          "h": "3. Payment",
+          "p": [
+            "Bookings must be paid before the deadline shown on the booking page. After that, the booking is cancelled automatically and the car is released to other customers.",
+            "A booking is confirmed once payment is received and the admin has prepared the car and driver."
+          ]
+        },
+        {
+          "h": "4. Self-drive rental",
+          "p": [
+            "Renters must hold a valid ID card (KTP) and car driving licence (SIM A), both approved by the admin before booking.",
+            "During the rental, the renter is responsible for the car, including damage, loss, and traffic violations, according to the handover report.",
+            "The car may not be sublet, used for illegal activities, or taken outside the agreed area without admin permission."
+          ]
+        },
+        {
+          "h": "5. Cancellation and refunds",
+          "p": [
+            "Bookings that have not started can be cancelled from the booking page.",
+            "If the booking has been paid, the admin processes the refund within 1–3 working days. Any deduction is communicated by the admin before the cancellation is processed.",
+            "Iqra may cancel a booking if a car cannot be provided due to circumstances beyond its control. In that case the payment is refunded in full."
+          ]
+        },
+        {
+          "h": "6. Driver partners",
+          "p": [
+            "Driver partners must use valid data and a valid licence, share their location while ready or on duty, and upload car condition photos at handover.",
+            "Driver accounts become active after admin approval and may be deactivated for violating these terms."
+          ]
+        },
+        {
+          "h": "7. Limitation of liability",
+          "p": [
+            "Iqra is not liable for delays or service failures caused by force majeure, such as natural disasters, riots, or network outages beyond our control."
+          ]
+        },
+        {
+          "h": "8. Governing law",
+          "p": [
+            "These terms are governed by the laws of the Republic of Indonesia. Disputes are first settled by mutual discussion."
+          ]
+        }
+      ]
+    }
   }
 }

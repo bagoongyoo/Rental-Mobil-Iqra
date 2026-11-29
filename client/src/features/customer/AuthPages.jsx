@@ -4,7 +4,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { homeFor, useAuth } from '../../lib/auth';
-import { Button, ErrorNote, Field, PhoneInput } from '../../components/ui';
+import { Button, Consent, ErrorNote, Field } from '../../components/ui';
+import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 
 function AuthShell({ title, subtitle, children, footer }) {
@@ -65,6 +66,7 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const login = useAuth((s) => s.login);
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [agree, setAgree] = useState(false);
   const m = useMutation({
     mutationFn: () => api('/auth/register', { method: 'POST', body: form }),
     onSuccess: ({ data: { token, user } }) => {
@@ -123,6 +125,7 @@ export function RegisterPage() {
           {err.phone ? <span className="mt-1 block text-xs text-red-600">{err.phone}</span> : <span className="mt-1 block text-xs text-slate-500">{t('auth.phoneHint')}</span>}
         </div>
         <Field label={t('auth.password')} error={err.password} hint={t('auth.passwordHint')}><input className="input" type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={set('password')} /></Field>
+        <Consent i18nKey="legal.agreeAccount" checked={agree} onChange={setAgree} className="pt-1" />
         <ErrorNote error={m.error?.details ? null : m.error} />
         <Button type="submit" size="lg" className="w-full" loading={m.isPending}>{t('auth.registerButton')}</Button>
       </form>

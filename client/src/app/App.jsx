@@ -6,13 +6,20 @@ import { RequireRole } from './RequireRole';
 import { CustomerLayout } from './CustomerLayout';
 import { HomePage } from '../features/customer/HomePage';
 import { SearchPage } from '../features/customer/SearchPage';
-import { CheckoutPage } from '../features/customer/CheckoutPage';
-import { BookingsPage } from '../features/customer/BookingsPage';
-import { BookingDetailPage } from '../features/customer/BookingDetailPage';
-import { AccountPage } from '../features/customer/AccountPage';
-import { DashboardPage } from '../features/customer/DashboardPage';
-import { PhotoCreditsPage } from '../features/customer/PhotoCreditsPage';
-import { LoginPage, RegisterPage } from '../features/customer/AuthPages';
+
+// Halaman pelanggan selain Beranda & Cari dimuat saat dibuka, supaya kunjungan pertama ringan.
+const named = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
+const CheckoutPage = named(() => import('../features/customer/CheckoutPage'), 'CheckoutPage');
+const BookingsPage = named(() => import('../features/customer/BookingsPage'), 'BookingsPage');
+const BookingDetailPage = named(() => import('../features/customer/BookingDetailPage'), 'BookingDetailPage');
+const AccountPage = named(() => import('../features/customer/AccountPage'), 'AccountPage');
+const DashboardPage = named(() => import('../features/customer/DashboardPage'), 'DashboardPage');
+const PhotoCreditsPage = named(() => import('../features/customer/PhotoCreditsPage'), 'PhotoCreditsPage');
+const LoginPage = named(() => import('../features/customer/AuthPages'), 'LoginPage');
+const RegisterPage = named(() => import('../features/customer/AuthPages'), 'RegisterPage');
+const PrivacyPage = named(() => import('../features/customer/LegalPages'), 'PrivacyPage');
+const TermsPage = named(() => import('../features/customer/LegalPages'), 'TermsPage');
+const NotFoundPage = named(() => import('../features/customer/LegalPages'), 'NotFoundPage');
 
 // Halaman driver dari Dev 3, dimuat terpisah supaya halaman pelanggan tetap ringan.
 const DriverDashboardPage = lazy(() => import('../features/driver').then((m) => ({ default: m.DriverDashboardPage })));
@@ -39,6 +46,8 @@ export function App() {
               <Route index element={<HomePage />} />
               <Route path="cari" element={<SearchPage />} />
               <Route path="kredit-foto" element={<PhotoCreditsPage />} />
+              <Route path="kebijakan-privasi" element={<PrivacyPage />} />
+              <Route path="syarat-ketentuan" element={<TermsPage />} />
               <Route path="masuk" element={<LoginPage />} />
               <Route path="daftar" element={<RegisterPage />} />
               <Route path="lupa-sandi" element={<ForgotPasswordPage />} />
@@ -47,6 +56,7 @@ export function App() {
               <Route path="pesanan" element={<RequireRole role="CUSTOMER"><BookingsPage /></RequireRole>} />
               <Route path="pesanan/:id" element={<RequireRole role="CUSTOMER"><BookingDetailPage /></RequireRole>} />
               <Route path="akun" element={<RequireRole role="CUSTOMER"><AccountPage /></RequireRole>} />
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route path="driver" element={<DriverLayout />}>
               <Route index element={<RequireRole role="DRIVER"><DriverDashboardPage /></RequireRole>} />
@@ -54,7 +64,6 @@ export function App() {
               <Route path="*" element={<Navigate to="/driver" replace />} />
             </Route>
             <Route path="admin/*" element={<RequireRole role="ADMIN"><AdminApp /></RequireRole>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

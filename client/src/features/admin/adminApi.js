@@ -25,6 +25,8 @@ export const listOrders = (query) => data(api('/orders', { query }));
 export const getOrder = (id) => data(api(`/orders/${id}`));
 export const setOrderStatus = (id, status, notes) => data(api(`/orders/${id}/status`, { method: 'PATCH', body: { status, notes } }));
 export const assignOrder = (id, body) => data(api(`/orders/${id}/assign`, { method: 'PATCH', body }));
+// Pembayaran di luar payment gateway (transfer/tunai/QRIS) dikonfirmasi admin.
+export const confirmPayment = (id, body) => data(api(`/payments/${id}/confirm-manual`, { method: 'POST', body }));
 export const getResources = (order) =>
   data(api('/availability/resources', { query: { carTypeId: order.carTypeId, startTime: order.startTime, endTime: order.endTime, excludeOrderId: order.id } }));
 

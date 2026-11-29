@@ -14,7 +14,8 @@ import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
 import { Badge, Button, CarImage, ErrorNote, Spinner, StatusBadge } from '../../components/ui';
 import { toSearchParams } from './HomePage';
-import { ADMIN_WHATSAPP, DEFAULT_CITY, REGION_LABEL, waLink } from './palu';
+import { DEFAULT_CITY, REGION_LABEL, waLink } from './palu';
+import { useSite } from '../../lib/site';
 
 /** Jam sekarang, diperbarui tiap `ms` (untuk hitung mundur dan progres sewa). */
 function useNow(ms = 1000) {
@@ -394,11 +395,13 @@ function ProfileCard({ user, complete, memberSince }) {
 
 function HelpCard({ name }) {
   const { t } = useTranslation();
+  const site = useSite();
+  if (!site.whatsapp) return null;
   return (
     <section className="rounded-2xl bg-slate-900 p-4 text-white dark:bg-slate-800">
       <p className="font-bold">{t('dashboard.helpTitle')}</p>
       <p className="mt-1 text-sm text-slate-300">{t('dashboard.helpText')}</p>
-      <Button as="a" href={waLink(ADMIN_WHATSAPP, t('dashboard.helpMessage', { name }))} target="_blank" rel="noreferrer" size="sm" className="mt-3 w-full !bg-[#25D366] !text-slate-950 hover:!bg-[#1ebe5b]">
+      <Button as="a" href={waLink(site.whatsapp, t('dashboard.helpMessage', { name }))} target="_blank" rel="noreferrer" size="sm" className="mt-3 w-full !bg-[#25D366] !text-slate-950 hover:!bg-[#1ebe5b]">
         <MessageCircle className="h-4 w-4" /> {t('dashboard.helpButton')}
       </Button>
     </section>
