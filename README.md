@@ -3,8 +3,7 @@
 Website manajemen rental mobil dengan 3 peran: **admin**, **user (pelanggan)**, dan **driver**.
 Mobile-first, ringan, dan UI/UX sederhana. Situs acuan: TRAC Astra (car rental).
 
-> Status: kerangka awal (struktur folder + pembagian tugas). Kode aplikasi belum ada.
-> Langkah pertama tim ada di bagian [Sprint 0](#sprint-0-urutan-kerja-pertama).
+> Status: aplikasi siap publish. Panduan memasang di server ada di [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
@@ -181,9 +180,7 @@ Supaya tidak bentrok di file konfigurasi, setup awal dibagi begini (langkah 1 da
 
 Setelah Sprint 0, ketiga branch berjalan paralel sesuai daftar tugas masing-masing.
 
-## Menjalankan proyek (akan diisi saat Sprint 0)
-
-Rencana perintah setelah kerangka aplikasi ada:
+## Menjalankan proyek di komputer sendiri
 
 ```bash
 # backend
@@ -191,6 +188,7 @@ cd server
 cp .env.example .env      # isi DATABASE_URL MySQL, JWT_SECRET, dll.
 npm install
 npx prisma migrate dev
+npm run seed              # akun admin & driver contoh (admin12345 / driver12345)
 npm run dev
 
 # frontend (terminal lain)
@@ -199,4 +197,13 @@ npm install
 npm run dev
 ```
 
-Kebutuhan: Node.js 20 LTS atau lebih baru, MySQL 8, Git.
+Kebutuhan: Node.js 22 LTS atau lebih baru, MySQL 8, Git.
+
+Di komputer sendiri pembayaran memakai mode simulasi (tombol bayar palsu) dan kode verifikasi
+dicetak di terminal server.
+
+## Publish ke server
+
+Lihat [docs/DEPLOY.md](docs/DEPLOY.md): Docker Compose (MySQL + aplikasi + Caddy untuk HTTPS otomatis),
+template `.env.production.example`, backup harian (`scripts/backup.sh`), pemantauan, dan cara beralih
+dari pembayaran manual ke Midtrans.
