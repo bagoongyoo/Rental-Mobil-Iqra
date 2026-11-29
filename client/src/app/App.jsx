@@ -20,6 +20,7 @@ const DriverRegisterPage = lazy(() => import('../features/driver').then((m) => (
 
 // Panel admin dari Dev 1 (features/admin), juga dimuat terpisah.
 const AdminApp = lazy(() => import('../features/admin'));
+const ForgotPasswordPage = lazy(() => import('../features/account/AccountSecurity').then((m) => ({ default: m.ForgotPasswordPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
@@ -38,6 +39,7 @@ export function App() {
               <Route path="kredit-foto" element={<PhotoCreditsPage />} />
               <Route path="masuk" element={<LoginPage />} />
               <Route path="daftar" element={<RegisterPage />} />
+              <Route path="lupa-sandi" element={<ForgotPasswordPage />} />
               <Route path="dasbor" element={<RequireRole role="CUSTOMER"><DashboardPage /></RequireRole>} />
               <Route path="pesan" element={<RequireRole role="CUSTOMER"><CheckoutPage /></RequireRole>} />
               <Route path="pesanan" element={<RequireRole role="CUSTOMER"><BookingsPage /></RequireRole>} />

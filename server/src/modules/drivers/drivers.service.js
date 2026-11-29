@@ -202,7 +202,7 @@ async function loginDriver({ email, password }) {
     include: { driverProfile: true },
   });
 
-  if (!user || user.role !== 'DRIVER') {
+  if (!user || user.role !== 'DRIVER' || user.deletedAt) {
     const err = new Error('Email atau password driver tidak valid.');
     err.statusCode = 401;
     throw err;
@@ -253,6 +253,8 @@ async function loginDriver({ email, password }) {
       email: user.email,
       role: user.role,
       name: user.name,
+      // Versi kata sandi (lihat auth.middleware): token lama ditolak setelah kata sandi diganti.
+      pwd: user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : 0,
     },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
@@ -272,7 +274,8 @@ async function loginDriver({ email, password }) {
  * Daftar semua driver (untuk panel Admin melakukan verifikasi pendaftaran driver)
  */
 async function listAllDrivers(filters = {}) {
-  const where = { role: 'DRIVER' };
+  // Akun yang sudah dihapus tampil di tab "Akun terhapus" admin (GET /api/users?deleted=1), bukan di sini.
+  const where = { role: 'DRIVER', deletedAt: null };
   if (filters.approvalStatus) {
     where.driverProfile = { approvalStatus: filters.approvalStatus };
   }
