@@ -11,7 +11,13 @@ paymentsService.startExpiryJob();
 // GET /api/payments/config — client perlu tahu mode bayar dan client key Midtrans
 router.get('/config', (req, res) => {
   const { mode, clientKey, isProduction } = paymentsService.config();
-  res.json({ success: true, data: { mode, clientKey, isProduction } });
+  const manual = mode === 'manual' ? paymentsService.manualInfo() : undefined;
+  res.json({ success: true, data: { mode, clientKey, isProduction, manual } });
+});
+
+// POST /api/payments/:orderId/confirm-manual  (ADMIN) { method: TRANSFER|CASH|QRIS|OTHER, reference? }
+router.post('/:orderId/confirm-manual', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  res.json({ success: true, data: await paymentsService.confirmManual(req.user, req.params.orderId, req.body || {}) });
 });
 
 // POST /api/payments/:orderId/pay

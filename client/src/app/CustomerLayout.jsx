@@ -1,8 +1,10 @@
 import { NavLink, Outlet, Link, useLocation } from 'react-router';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Home, LayoutDashboard, ReceiptText, UserRound, LogIn } from 'lucide-react';
-import { Logo, ThemeToggle, LangToggle } from '../components/ui';
+import { Logo, ThemeToggle, LangToggle, Spinner } from '../components/ui';
+import { useSite } from '../lib/site';
+import { waLink } from '../features/customer/palu';
 import { homeFor, useAuth } from '../lib/auth';
 
 export function CustomerLayout() {
@@ -13,6 +15,7 @@ export function CustomerLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
   const isCustomer = user?.role === 'CUSTOMER';
+  const site = useSite();
 
   // Pelanggan yang sudah masuk mendapat menu Dasbor. Item terakhir (Akun/Masuk) hanya tampil di navigasi bawah HP.
   const nav = [
@@ -51,14 +54,26 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      <main className="flex-1 pb-20 md:pb-0">
-        <Outlet />
+      <main className="flex-1">
+        <Suspense fallback={<Spinner className="min-h-[50dvh] items-center" />}>
+          <Outlet />
+        </Suspense>
       </main>
 
-      <footer className="hidden border-t border-slate-200 bg-white py-8 text-sm text-slate-500 md:block dark:border-slate-800 dark:bg-slate-950">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4">
+      {/* Di HP ada ruang bawah untuk navigasi bawah (pb-24). */}
+      <footer className="border-t border-slate-200 bg-white pt-8 pb-24 text-sm text-slate-500 md:pb-8 dark:border-slate-800 dark:bg-slate-950">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <Logo small />
-          <p>© {new Date().getFullYear()} Rental Mobil Iqra · {t('footer.tagline')} · <Link to="/kredit-foto" className="hover:underline">{t('credits.link')}</Link></p>
+          <div className="space-y-1">
+            <p>© {new Date().getFullYear()} {site.name} · {t('footer.tagline')}</p>
+            <nav className="flex flex-wrap gap-x-4 gap-y-1">
+              <Link to="/syarat-ketentuan" className="hover:underline">{t('footer.terms')}</Link>
+              <Link to="/kebijakan-privasi" className="hover:underline">{t('footer.privacy')}</Link>
+              <Link to="/kredit-foto" className="hover:underline">{t('credits.link')}</Link>
+              {site.whatsapp && <a href={waLink(site.whatsapp)} target="_blank" rel="noreferrer" className="hover:underline">WhatsApp</a>}
+              {site.email && <a href={`mailto:${site.email}`} className="hover:underline">{site.email}</a>}
+            </nav>
+          </div>
           <Link to="/driver/daftar" className="font-semibold text-brand-700 hover:underline dark:text-brand-400">{t('footer.becomeDriver')}</Link>
         </div>
       </footer>

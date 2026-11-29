@@ -1,5 +1,6 @@
 const prisma = require('../../config/db');
 const { getIO } = require('../../sockets');
+const { ownedDriverOrderId, isValidCoord } = require('../../utils/orderAccess');
 
 /**
  * Simpan lokasi terakhir per driver (DriverProfile) dan riwayat ringkas per order (DriverLocationLog)
@@ -8,14 +9,15 @@ async function recordDriverLocation(driverUserId, { orderId, lat, lng }) {
   const parsedLat = Number(lat);
   const parsedLng = Number(lng);
 
-  if (Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
+  if (!isValidCoord(parsedLat, parsedLng)) {
     const err = new Error('Koordinat latitude dan longitude wajib berupa angka yang valid.');
     err.statusCode = 400;
     throw err;
   }
 
   const now = new Date();
-  const parsedOrderId = orderId ? Number(orderId) : null;
+  // Lokasi hanya dikaitkan & disiarkan ke pesanan yang memang ditugaskan ke driver ini.
+  const parsedOrderId = await ownedDriverOrderId(driverUserId, orderId);
 
   const [profile, logEntry] = await Promise.all([
     prisma.driverProfile.upsert({
@@ -36,7 +38,7 @@ async function recordDriverLocation(driverUserId, { orderId, lat, lng }) {
     prisma.driverLocationLog.create({
       data: {
         driverId: Number(driverUserId),
-        orderId: parsedOrderId && !Number.isNaN(parsedOrderId) ? parsedOrderId : null,
+        orderId: parsedOrderId,
         lat: parsedLat,
         lng: parsedLng,
         recordedAt: now,
@@ -149,7 +151,10 @@ async function getOrderTracking(orderId, requesterUser = null) {
     throw err;
   }
 
-  if (requesterUser?.role === 'CUSTOMER' && order.customerId !== requesterUser.id) {
+  const notOwner =
+    (requesterUser?.role === 'CUSTOMER' && order.customerId !== requesterUser.id) ||
+    (requesterUser?.role === 'DRIVER' && order.driverId !== requesterUser.id);
+  if (notOwner) {
     const err = new Error('Anda tidak memiliki izin melihat lokasi order ini.');
     err.statusCode = 403;
     throw err;

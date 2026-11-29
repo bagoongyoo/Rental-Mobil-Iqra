@@ -15,7 +15,8 @@ const PACKAGES = {
   YEARLY: { serviceType: 'SELF_DRIVE', priceField: 'priceYearlySelfDrive' },
 };
 
-const PAYMENT_TIMEOUT_MINUTES = Number(process.env.PAYMENT_TIMEOUT_MINUTES || 60);
+// Mode bayar manual butuh waktu lebih lama (transfer lalu dicek admin), default 3 jam.
+const PAYMENT_TIMEOUT_MINUTES = Number(process.env.PAYMENT_TIMEOUT_MINUTES || (require('../../config/env').paymentMode() === 'manual' ? 180 : 60));
 const CANCELLABLE = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED'];
 
 // Rencana pemesanan dibatasi paling jauh 3 bulan dari hari ini (sama dengan kalender di client).

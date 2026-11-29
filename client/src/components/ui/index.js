@@ -13,4 +13,6 @@ export * from './DatePicker';
 export * from './TimePicker';
 export * from './Select';
 export * from './FormGuard';
-export * from './PhoneInput';
+// PhoneInput sengaja tidak diekspor di sini: datanya besar (semua negara + bendera), jadi diimpor
+// langsung dari './PhoneInput' oleh halaman yang memakainya supaya tidak ikut termuat di halaman lain.
+export * from './Consent';
