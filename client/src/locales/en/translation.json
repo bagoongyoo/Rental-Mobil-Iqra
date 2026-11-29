@@ -337,7 +337,20 @@
     "registerButton": "Sign up",
     "roleHint": "New drivers can sign in once an admin approves their registration.",
     "nameHint": "Letters and spaces only.",
-    "phoneHint": "Without the leading 0, e.g. +62 812 2941 9850."
+    "phoneHint": "Without the leading 0, e.g. +62 812 2941 9850.",
+    "twoFactor": {
+      "title": "Two-step verification",
+      "subtitle": "To protect the admin panel, enter the code sent to your email.",
+      "sent": "A 6-digit code was sent to {{to}}. Check your Gmail inbox or spam folder. The code is valid for 10 minutes.",
+      "codeLabel": "Verification code",
+      "codeHint": "Never share this code with anyone.",
+      "codeFormat": "The code has 6 digits.",
+      "verify": "Verify & sign in",
+      "resend": "Resend code",
+      "resendIn": "Resend ({{s}} s)",
+      "back": "← Back",
+      "devCode": "Development mode: code = {{code}} (on the real server the code is only sent by email)."
+    }
   },
   "driver": {
     "nav": {

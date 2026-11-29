@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../../config/db');
 const { passwordVersion } = require('../../middleware/auth.middleware');
 const { passwordProblem, compareWithTiming } = require('../../utils/password');
+const twoFactor = require('./twoFactor');
 
 const SALT_ROUNDS = 10;
 
@@ -76,8 +77,27 @@ async function login({ email, password }) {
     throw httpError(403, 'Akun driver Anda masih menunggu persetujuan admin.');
   }
 
+  // Admin: verifikasi dua langkah, kode dikirim ke email (modules/auth/twoFactor.js).
+  if (user.role === 'ADMIN' && twoFactor.enabled()) {
+    return { twoFactor: await twoFactor.startChallenge(user) };
+  }
+
+  return sessionFor(user);
+}
+
+/** Data akun aman untuk browser + token login. */
+function sessionFor(user) {
   const { password: _omit, passwordChangedAt: _pc, deletedAt: _d, deletedEmail: _de, deleteReason: _dr, deletedBy: _db, ...safeUser } = user;
   return { user: safeUser, token: signToken(user) };
+}
+
+/** Langkah kedua login admin: kode email benar → token. */
+async function verifyAdminLogin({ challenge, code }) {
+  return sessionFor(await twoFactor.verifyChallenge(challenge, code));
+}
+
+async function resendAdminCode({ challenge }) {
+  return twoFactor.resendChallenge(challenge);
 }
 
 async function getMe(userId) {
@@ -94,4 +114,4 @@ async function getMe(userId) {
   return user;
 }
 
-module.exports = { register, login, getMe, signToken, publicUserSelect };
+module.exports = { register, login, verifyAdminLogin, resendAdminCode, getMe, signToken, publicUserSelect };

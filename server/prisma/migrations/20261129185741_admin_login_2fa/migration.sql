@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `otp_codes` MODIFY `purpose` ENUM('CHANGE_PASSWORD', 'RESET_PASSWORD', 'ADMIN_LOGIN') NOT NULL;

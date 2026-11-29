@@ -131,9 +131,10 @@ enum OtpChannel {
 enum OtpPurpose {
   CHANGE_PASSWORD
   RESET_PASSWORD
+  ADMIN_LOGIN // verifikasi dua langkah (2FA) saat admin masuk, kode dikirim ke email admin
 }
 
-/// Kode verifikasi 6 angka untuk ganti / lupa kata sandi. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
+/// Kode verifikasi 6 angka untuk ganti / lupa kata sandi dan 2FA login admin. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
 model OtpCode {
   id          Int        @id @default(autoincrement())
   userId      Int
