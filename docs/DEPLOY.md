@@ -123,18 +123,16 @@ Mode `simulate` (tombol bayar palsu) **tidak pernah aktif di production**, meski
 3. Jalankan `docker compose up -d`.
 4. Uji satu transaksi kecil. Admin tetap bisa memakai **Konfirmasi pembayaran** untuk pelanggan yang membayar tunai.
 
-## 8. Keamanan yang sudah aktif
+## 8. Keamanan
 
-- HTTPS + HSTS, header keamanan (Content-Security-Policy, X-Frame-Options, dll.) lewat `helmet`.
-- Batas percobaan:
-  - login: 10 kali gagal per 15 menit per IP + email;
-  - pendaftaran: 10 per jam per IP;
-  - kode verifikasi (dari modul akun);
-  - seluruh API: 1000 per 15 menit per IP.
-- Hak akses per peran dicek di server untuk setiap endpoint. Pelanggan dan driver hanya bisa melihat pesanan miliknya, termasuk lokasi live lewat Socket.IO.
-- Pesan error server di production tidak menampilkan detail teknis.
-- Database tidak dibuka ke internet. Foto KTP/SIM hanya bisa dibuka pemiliknya dan admin.
-- Token login otomatis tidak berlaku setelah kata sandi diganti atau akun dihapus.
+Rincian lengkap perlindungan yang aktif dan hal yang harus dijaga tim ada di [SECURITY.md](SECURITY.md).
+Ringkasnya:
+- HTTPS + header keamanan;
+- batas tebak kata sandi per IP dan per akun;
+- aturan kata sandi kuat;
+- hak akses per peran dicek di server (termasuk realtime);
+- error disamarkan;
+- server menolak menyala bila konfigurasi tidak aman.
 
 ## 9. Tanpa Docker (opsional)
 

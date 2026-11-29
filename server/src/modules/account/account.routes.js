@@ -15,12 +15,20 @@ const { requireAuth } = require('../../middleware/auth.middleware');
 const { signToken, publicUserSelect } = require('../auth/auth.service');
 const { otpModes } = require('./notify');
 const svc = require('./account.service');
+const { zPassword, passwordProblem } = require('../../utils/password');
 
 const router = Router();
 const { httpError } = svc;
 
 const channel = z.enum(['EMAIL', 'WHATSAPP'], { message: 'Pilih email atau WhatsApp' });
-const newPassword = z.string().min(8, 'Kata sandi minimal 8 karakter').max(100);
+// Min. 8 karakter, huruf + angka, bukan kata sandi umum (utils/password).
+const newPassword = zPassword;
+
+/** Tolak kata sandi baru yang memuat email pemilik akun. */
+function assertPasswordForEmail(pw, userEmail) {
+  const weak = passwordProblem(pw, { email: userEmail });
+  if (weak) throw httpError(400, weak, { newPassword: weak });
+}
 const code = z.string().trim().regex(/^\d{6}$/, 'Kode berisi 6 angka');
 const email = z.string().trim().toLowerCase().email('Email tidak valid');
 
@@ -72,6 +80,7 @@ router.post('/forgot-password/otp', async (req, res) => {
 router.post('/forgot-password/reset', async (req, res) => {
   limitIp(req, 30);
   const data = parse(z.object({ email, code, newPassword }), req.body);
+  assertPasswordForEmail(data.newPassword, data.email);
   const user = await prisma.user.findUnique({ where: { email: data.email } });
   if (!user || !user.isActive || user.deletedAt) throw httpError(400, 'Kode tidak berlaku atau sudah kedaluwarsa. Minta kode baru.', { code: 'Kode kedaluwarsa' });
   await svc.consumeOtp(user.id, 'RESET_PASSWORD', data.code);
@@ -88,6 +97,7 @@ router.post('/password/otp', requireAuth, async (req, res) => {
 
 router.post('/password', requireAuth, async (req, res) => {
   const data = parse(z.object({ code, newPassword }), req.body);
+  assertPasswordForEmail(data.newPassword, req.user.email);
   const current = await prisma.user.findUnique({ where: { id: req.user.id }, select: { password: true } });
   if (await bcrypt.compare(data.newPassword, current.password)) {
     throw httpError(400, 'Kata sandi baru tidak boleh sama dengan yang lama.', { newPassword: 'Sama dengan kata sandi lama' });
