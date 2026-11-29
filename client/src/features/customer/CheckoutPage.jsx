@@ -8,7 +8,7 @@ import { myDocuments, searchCars } from '../../lib/adapters';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime, formatIDR, wibToISO } from '../../lib/format';
 import { PACKAGE_PRICE_FIELD } from '../../lib/constants';
-import { Button, CarImage, ErrorNote, Field, Spinner } from '../../components/ui';
+import { Button, CarImage, Consent, ErrorNote, Field, Spinner } from '../../components/ui';
 import { searchFromParams } from './SearchForm';
 import { emptyLocation, PickupLocation } from './PickupLocation';
 
@@ -21,6 +21,7 @@ export function CheckoutPage() {
   const user = useAuth((st) => st.user);
   const [form, setForm] = useState({ notes: '' });
   const [loc, setLoc] = useState(emptyLocation);
+  const [agree, setAgree] = useState(false);
 
   const typeQ = useQuery({
     queryKey: ['type', carTypeId, s],
@@ -89,6 +90,7 @@ export function CheckoutPage() {
               <textarea className="input" rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </Field>
           </section>
+          <Consent i18nKey="legal.agreeBooking" checked={agree} onChange={setAgree} className="px-1" />
           <ErrorNote error={create.error} />
         </form>
 
