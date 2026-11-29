@@ -1,0 +1,10 @@
+# Halaman publik boleh diindeks; panel admin, driver, dan halaman akun tidak.
+User-agent: *
+Disallow: /admin
+Disallow: /driver
+Disallow: /api/
+Disallow: /dasbor
+Disallow: /pesan
+Disallow: /pesanan
+Disallow: /akun
+Disallow: /lupa-sandi

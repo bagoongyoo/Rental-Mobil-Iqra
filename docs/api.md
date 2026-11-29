@@ -2,10 +2,14 @@
 
 Base URL: `/api`. Auth memakai header `Authorization: Bearer <token>` (dari `/auth/login`).
 Error selalu berbentuk `{ "message": "...", "details": { "field": "pesan" } }`.
+Di production, error 5xx hanya berisi pesan umum (detail dicatat di log server).
+
+Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam per IP, seluruh API 1000 per 15 menit per IP (`429`).
 
 | Method | Path | Peran | Keterangan |
 |---|---|---|---|
-| GET | `/health` | publik | cek koneksi (dipakai panel driver) |
+| GET | `/health` | publik | cek server + database (200 sehat, 503 database putus); dipakai panel driver & pemantau uptime |
+| GET | `/site` | publik | info website dari `.env`: `{ name, whatsapp, email, address, hours }` |
 | POST | `/auth/register` | publik | daftar pelanggan |
 | POST | `/auth/register-driver` | publik | daftar driver (status PENDING) |
 | POST | `/auth/login` | publik | `{ email, password }` → `{ token, user }` |
@@ -18,8 +22,10 @@ Error selalu berbentuk `{ "message": "...", "details": { "field": "pesan" } }`.
 | GET | `/bookings`, `/bookings/:id` | pelanggan | pesanan sendiri |
 | GET | `/bookings/dashboard` | pelanggan | ringkasan dashboard: sewa berjalan, jadwal terdekat, tagihan, dokumen, statistik |
 | POST | `/bookings/:id/cancel` | pelanggan | batalkan |
-| POST | `/payments/:bookingId/pay` | pelanggan | simulasi atau token Midtrans Snap |
-| POST | `/payments/:bookingId/simulate-success` | pelanggan | hanya `PAYMENT_MODE=simulate` |
+| GET | `/payments/config` | publik | `{ mode: simulate|manual|midtrans, clientKey, isProduction, manual? }`; `manual` berisi rekening & WhatsApp untuk mode manual |
+| POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, atau token Midtrans Snap |
+| POST | `/payments/:bookingId/confirm-manual` | admin | `{ method: TRANSFER|CASH|QRIS|OTHER, reference? }` tandai lunas pembayaran di luar gateway, catat pemasukan |
+| POST | `/payments/:bookingId/simulate-success` | pelanggan | hanya `PAYMENT_MODE=simulate` (tidak pernah aktif di production) |
 | POST | `/payments/midtrans/notify` | Midtrans | webhook (cek signature SHA512) |
 | GET | `/documents/mine` | login | status KTP/SIM sendiri |
 | POST | `/documents` | login | multipart `type`, `file` → WebP privat |
@@ -59,7 +65,10 @@ Error selalu berbentuk `{ "message": "...", "details": { "field": "pesan" } }`.
 
 ## Socket.IO
 
-Koneksi: `io(URL, { auth: { token } })`.
+Koneksi: `io(URL, { auth: { token } })`. Token yang dibuat sebelum kata sandi diganti, atau milik akun terhapus, ditolak.
+
+`order:join` (dengan ack `{ success }`) hanya diterima untuk pemilik pesanan, driver yang ditugaskan, atau admin.
+Lokasi driver hanya disiarkan ke room pesanan yang memang ditugaskan kepadanya.
 
 | Event | Arah | Isi |
 |---|---|---|

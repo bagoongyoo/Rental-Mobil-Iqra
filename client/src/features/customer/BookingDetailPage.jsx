@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, Clock3, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink, Copy, Landmark, MessageCircle } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { myBooking } from '../../lib/adapters';
@@ -10,8 +10,50 @@ import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { CustomerDriverMap } from '../driver';
 import { Button, CarImage, ErrorNote, Modal, Spinner, StatusBadge, toast } from '../../components/ui';
 import { mapsLink } from '../../lib/maps';
+import { waLink } from './palu';
 
 const FLOW = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'];
+
+/** Instruksi bayar manual: rekening tujuan + kirim bukti ke WhatsApp admin. Admin lalu mengonfirmasi di panel. */
+function ManualPayment({ info = {}, booking }) {
+  const { t } = useTranslation();
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t('detail.manualCopied'));
+    } catch {
+      /* clipboard diblokir: pelanggan bisa menyalin manual */
+    }
+  };
+  const message = t('detail.manualProofMessage', { code: booking.code, amount: formatIDR(booking.totalPrice) });
+  return (
+    <div className="mt-4 space-y-3 border-t border-amber-200 pt-4 dark:border-amber-900">
+      <p className="text-sm text-amber-900 dark:text-amber-100">{t('detail.manualText')}</p>
+      {info.accountNumber && (
+        <div className="rounded-xl bg-white p-3 dark:bg-slate-900">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Landmark className="h-3.5 w-3.5" />{info.bankName || t('detail.manualBank')}</p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="text-lg font-extrabold tracking-wide text-slate-900 tabular-nums dark:text-white">{info.accountNumber}</p>
+            <Button size="sm" variant="secondary" onClick={() => copy(info.accountNumber.replace(/\s/g, ''))}><Copy className="h-4 w-4" />{t('detail.manualCopy')}</Button>
+          </div>
+          {info.accountHolder && <p className="text-sm text-slate-600 dark:text-slate-300">{t('detail.manualHolder', { name: info.accountHolder })}</p>}
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+            <p className="text-sm text-slate-600 dark:text-slate-300">{t('detail.manualAmount')} <strong className="text-slate-900 dark:text-white">{formatIDR(booking.totalPrice)}</strong></p>
+            <Button size="sm" variant="ghost" onClick={() => copy(String(booking.totalPrice))}><Copy className="h-4 w-4" />{t('detail.manualCopy')}</Button>
+          </div>
+        </div>
+      )}
+      {info.note && <p className="text-sm text-amber-900 dark:text-amber-100">{info.note}</p>}
+      {info.whatsapp ? (
+        <Button as="a" href={waLink(info.whatsapp, message)} target="_blank" rel="noreferrer" className="w-full !bg-[#25D366] !text-slate-950 hover:!bg-[#1ebe5b]">
+          <MessageCircle className="h-4 w-4" /> {info.accountNumber ? t('detail.manualSendProof') : t('detail.manualContact')}
+        </Button>
+      ) : (
+        !info.accountNumber && <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">{t('detail.manualNoInfo')}</p>
+      )}
+    </div>
+  );
+}
 
 function useCountdown(to) {
   const [now, setNow] = useState(Date.now());
@@ -22,7 +64,10 @@ function useCountdown(to) {
   }, [to]);
   if (!to) return null;
   const s = Math.max(0, Math.floor((new Date(to).getTime() - now) / 1000));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const pad = (n) => String(n).padStart(2, '0');
+  // Batas bayar mode manual bisa beberapa jam: tampilkan J:MM:SS bila ≥ 1 jam.
+  if (s >= 3600) return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 }
 
 /** Muat Snap.js Midtrans sekali saja. */
@@ -45,6 +90,9 @@ export function BookingDetailPage() {
   const [simOpen, setSimOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['booking', id], queryFn: () => myBooking(id) });
+  // Mode bayar: simulate (development), manual (transfer/tunai dikonfirmasi admin), midtrans.
+  const payConfig = useQuery({ queryKey: ['payment-config'], queryFn: () => api('/payments/config').then((r) => r.data), staleTime: 5 * 60_000 });
+  const isManual = payConfig.data?.mode === 'manual';
   const b = data?.booking;
   const hasPin = b?.pickupLat != null && b?.pickupLng != null;
   const countdown = useCountdown(b?.status === 'PENDING_PAYMENT' ? b.expiresAt : null);
@@ -121,10 +169,13 @@ export function BookingDetailPage() {
               <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">{t('detail.payBefore')}</p>
               <p className="flex items-center gap-1.5 text-2xl font-extrabold text-amber-900 tabular-nums dark:text-amber-100"><Clock3 className="h-5 w-5" />{countdown}</p>
             </div>
-            <Button size="lg" onClick={() => pay.mutate()} loading={pay.isPending}>
-              <CreditCard className="h-5 w-5" /> {t('detail.payNow')}
-            </Button>
+            {!isManual && (
+              <Button size="lg" onClick={() => pay.mutate()} loading={pay.isPending || payConfig.isPending}>
+                <CreditCard className="h-5 w-5" /> {t('detail.payNow')}
+              </Button>
+            )}
           </div>
+          {isManual && <ManualPayment info={payConfig.data.manual} booking={b} />}
           <ErrorNote className="mt-3" error={pay.error} />
         </section>
       )}

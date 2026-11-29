@@ -1,8 +1,9 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env?.VITE_API_BASE_URL
-  ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '')
-  : 'http://localhost:5000';
+// Default: domain yang sama dengan website (production: satu server; development: proxy /socket.io di Vite).
+// Isi VITE_API_URL hanya jika backend ada di domain lain.
+const API_ORIGIN = import.meta.env?.VITE_API_URL || import.meta.env?.VITE_API_BASE_URL || '';
+const SOCKET_URL = API_ORIGIN ? API_ORIGIN.replace(/\/api\/?$/, '') : undefined;
 
 let socket = null;
 

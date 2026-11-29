@@ -14,8 +14,7 @@ export const PICKUP_POINTS = [
   'Universitas Tadulako, Palu',
 ];
 
-/** Kontak admin untuk pelanggan. Ganti dengan nomor WhatsApp resmi Iqra (format 62...). */
-export const ADMIN_WHATSAPP = '6281200000001';
+// Nomor WhatsApp admin diatur di server/.env (SITE_WHATSAPP), dibaca lewat useSite() di lib/site.js.
 
 export const waLink = (phone, text = '') => {
   const digits = String(phone || '').replace(/\D/g, '').replace(/^0/, '62');

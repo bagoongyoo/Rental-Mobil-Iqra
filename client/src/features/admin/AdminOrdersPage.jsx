@@ -164,6 +164,7 @@ function OrderDetail({ id, onClose }) {
             <span className="text-lg font-extrabold">{formatIDR(o.totalPrice)}</span>
           </div>
 
+          {o.status === 'WAITING_PAYMENT' && <ConfirmPaymentForm order={o} onDone={refresh} />}
           {['PAID', 'CONFIRMED'].includes(o.status) && <AssignForm order={o} onDone={refresh} />}
 
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
@@ -195,6 +196,44 @@ function Info({ icon: Icon, label, children }) {
         <dd className="break-words">{children}</dd>
       </div>
     </div>
+  );
+}
+
+/** Pembayaran yang diterima di luar payment gateway (transfer, tunai, QRIS): admin menandai lunas. */
+function ConfirmPaymentForm({ order, onDone }) {
+  const { t } = useTranslation();
+  const [method, setMethod] = useState('');
+  const [reference, setReference] = useState('');
+  const confirm = useMutation({
+    mutationFn: () => A.confirmPayment(order.id, { method, reference }),
+    onSuccess: () => {
+      onDone();
+      toast(t('admin.paymentConfirmed'));
+    },
+  });
+  const methods = ['TRANSFER', 'CASH', 'QRIS', 'OTHER'].map((m) => ({ value: m, label: t(`admin.payMethod.${m}`) }));
+
+  return (
+    <form
+      className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (method && window.confirm(t('admin.confirmPaymentAsk', { amount: formatIDR(order.totalPrice) }))) confirm.mutate();
+      }}
+    >
+      <h3 className="font-bold text-slate-900 dark:text-white">{t('admin.confirmPaymentTitle')}</h3>
+      <p className="mt-1 mb-3 text-sm text-slate-600 dark:text-slate-300">{t('admin.confirmPaymentText')}</p>
+      <ErrorNote error={confirm.error} className="mb-3" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Group label={t('admin.payMethodLabel')}>
+          <Select required value={method} onChange={setMethod} options={[{ value: '', label: t('admin.choosePayMethod') }, ...methods]} aria-label={t('admin.payMethodLabel')} />
+        </Group>
+        <Group label={t('admin.payReference')}>
+          <input className="input" value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} placeholder={t('admin.payReferenceHint')} />
+        </Group>
+      </div>
+      <Button type="submit" className="mt-3 w-full" loading={confirm.isPending}>{t('admin.confirmPaymentButton', { amount: formatIDR(order.totalPrice) })}</Button>
+    </form>
   );
 }
 

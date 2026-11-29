@@ -1,0 +1,66 @@
+# Production: MySQL + aplikasi (website & API) + Caddy (HTTPS otomatis dari Let's Encrypt).
+# Siapkan file .env dari .env.production.example, lalu: docker compose up -d --build
+# Panduan lengkap: docs/DEPLOY.md
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: rental_mobil_iqra
+      MYSQL_USER: iqra
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Isi MYSQL_PASSWORD di file .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di file .env}
+      TZ: Asia/Makassar
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # Database tidak dibuka ke internet; hanya bisa diakses container lain.
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: mysql://iqra:${MYSQL_PASSWORD}@db:3306/rental_mobil_iqra
+      CLIENT_URL: https://${DOMAIN:?Isi DOMAIN di file .env}
+      # Satu proxy (Caddy) di depan aplikasi.
+      TRUST_PROXY: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - storage:/app/server/storage
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  db-data:
+  storage:
+  caddy-data:
+  caddy-config:

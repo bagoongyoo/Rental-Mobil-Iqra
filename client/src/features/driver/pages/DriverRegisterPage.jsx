@@ -26,7 +26,8 @@ import {
   getDriverTasksApi,
 } from '../api/driverApi';
 import { useAuth } from '../../../lib/auth';
-import { Badge, Button, Field, PhoneInput, Segmented, Spinner } from '../../../components/ui';
+import { Badge, Button, Consent, Field, Segmented, Spinner } from '../../../components/ui';
+import { PhoneInput } from '../../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
 import { useDriverLogout } from '../DriverLayout';
 
@@ -85,6 +86,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
   profilePhotoUrlRef.current = profilePhotoUrl;
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [agree, setAgree] = useState(false);
   const [simPhoto, setSimPhoto] = useState(null);
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [compressingField, setCompressingField] = useState(null);
@@ -212,6 +214,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
       await registerDriverApi(formData);
       setSuccessMsg(t('driver.account.registered'));
       setForm(EMPTY_FORM);
+      setAgree(false);
       setSimPhoto(null);
       setProfilePhoto(null);
       setMode('login');
@@ -620,6 +623,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
                 onPick={(e) => handlePickRegisterPhoto('profilePhoto', setProfilePhoto, e)}
               />
             </div>
+            <Consent i18nKey="legal.agreeDriver" checked={agree} onChange={setAgree} />
             <Button type="submit" size="lg" className="w-full" loading={loading} disabled={Boolean(compressingField)}>
               {loading ? t('driver.account.submitting') : t('driver.account.submit')}
             </Button>
