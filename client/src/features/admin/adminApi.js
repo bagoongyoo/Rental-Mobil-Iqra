@@ -53,6 +53,8 @@ export const maintenanceAction = (id, action, body) => data(api(`/maintenance/${
 // Pengguna, dokumen, driver
 export const listUsers = (query) => data(api('/users', { query }));
 export const setUserActive = (id, isActive) => data(api(`/users/${id}/status`, { method: 'PATCH', body: { isActive } }));
+export const deleteUser = (id, reason) => data(api(`/users/${id}`, { method: 'DELETE', body: { reason: reason || undefined } }));
+export const listDeletedUsers = (q) => data(api('/users', { query: { deleted: 1, q } }));
 export const createDriver = (body) => data(api('/users/drivers', { method: 'POST', body }));
 export const listDocuments = (status = 'PENDING') => data(api('/documents', { query: { status } }));
 export const reviewDocument = (id, body) => data(api(`/documents/${id}/review`, { method: 'PATCH', body }));

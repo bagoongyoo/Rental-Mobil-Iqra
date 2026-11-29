@@ -27,8 +27,10 @@ Error selalu berbentuk `{ "message": "...", "details": { "field": "pesan" } }`.
 | GET | `/documents?status=PENDING` | admin | antrian verifikasi |
 | PATCH | `/documents/:id/review` | admin | `{ status: APPROVED/REJECTED, rejectReason }` |
 | GET | `/dashboard` | admin | ringkasan: `todo` (perlu ditugaskan, dokumen, driver), `stats`, `month` (pemasukan/pengeluaran/laba), `latestOrders`, `serviceReminders` |
-| GET | `/users?role=CUSTOMER\|DRIVER&q` | admin | daftar pengguna + status dokumen + jumlah pesanan |
-| PATCH | `/users/:id/status` | admin | `{ isActive }` blokir/aktifkan (admin tidak bisa diblokir) |
+| GET | `/users?role=CUSTOMER\|DRIVER&q` | admin | daftar pengguna (tanpa akun terhapus) + status dokumen + jumlah pesanan + `previouslyDeleted` |
+| GET | `/users?deleted=1&role&q` | admin | daftar akun terhapus (pelanggan + driver jika `role` kosong): `deletedEmail`, `deletedAt`, `deletedBy` (`SELF`/`ADMIN`), `deleteReason` |
+| PATCH | `/users/:id/status` | admin | `{ isActive }` blokir/aktifkan (admin & akun terhapus ditolak) |
+| DELETE | `/users/:id` | admin | `{ reason? }` hapus akun pelanggan/driver (soft delete). 409 + `details.blocking` jika ada pesanan aktif |
 | POST/PUT/DELETE | `/cars/types[/:id]` | admin | CRUD tipe + harga per paket (hapus ditolak jika masih punya unit/riwayat pesanan) |
 | POST/DELETE | `/cars/types/:id/photo` | admin | multipart `photo` → WebP, menggantikan foto lama / hapus foto |
 | GET/POST/PUT/DELETE | `/cars/units[/:id]` | admin | CRUD unit (plat `DN 1234 AB`), `?carTypeId&status&q` |
@@ -80,7 +82,7 @@ Semua perubahan status lewat `server/src/modules/orders/orders.service.js`.
 
 Keuangan otomatis: pembayaran lunas → pemasukan "Sewa Mobil"; status `REFUNDED` → pengeluaran "Refund" (sekali per pesanan); perawatan selesai → pengeluaran "Perawatan".
 
-## Akun pelanggan (`/api/account`, Dev 2)
+## Keamanan akun (`/api/account`, semua peran; rancangan Dev 2, dipasang ulang Dev 1)
 
 | Metode | Path | Akses | Keterangan |
 |---|---|---|---|
@@ -92,5 +94,9 @@ Keuangan otomatis: pembayaran lunas → pemasukan "Sewa Mobil"; status `REFUNDED
 | GET | `/account/delete-check` | pelanggan | `{ canDelete, blocking[], pendingPayment }` |
 | DELETE | `/account` | pelanggan | `{ password, confirm: "HAPUS", reason? }`, soft delete |
 
-Admin: `GET /api/users?role=CUSTOMER&deleted=1` daftar akun terhapus; daftar biasa berisi `previousDeletedId` jika email/HP sama dengan akun yang pernah dihapus.
+Kata sandi baru minimal 8 karakter (sama dengan pendaftaran).
+
+Admin menghapus akun pelanggan/driver lewat `DELETE /api/users/:id`; daftar akun terhapus di `GET /api/users?deleted=1`.
+Token JWT membawa klaim `pwd` (versi kata sandi). Setiap request dicek ulang ke database: akun terhapus, diblokir, atau token sebelum ganti kata sandi langsung ditolak.
+Saluran kode diatur di `server/.env`: `OTP_EMAIL_MODE=simulate|smtp`, `OTP_WHATSAPP_MODE=simulate|fonnte` (+ `FONNTE_TOKEN`). Mode simulasi mencetak kode di terminal server.
 Kode: 6 angka, berlaku 10 menit, maks. 5x salah, kirim ulang tiap 60 detik, maks. 5 kode per jam. Saat mode simulasi (di luar production) respons berisi `devCode`.

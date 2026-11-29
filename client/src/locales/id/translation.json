@@ -534,7 +534,8 @@
       "users": "Pengguna",
       "finance": "Keuangan",
       "maintenance": "Perawatan",
-      "more": "Lainnya"
+      "more": "Lainnya",
+      "account": "Akun saya"
     },
     "newPaidOrder": "Pesanan {{code}} sudah dibayar",
     "todoAssign": "{{count}} pesanan perlu unit & driver",
@@ -697,7 +698,8 @@
     "menu": {
       "maintenanceSub": "Jadwal servis berkala per unit",
       "usersSub": "Verifikasi KTP/SIM, driver, pelanggan",
-      "mapSub": "Posisi driver secara langsung"
+      "mapSub": "Posisi driver secara langsung",
+      "accountSub": "Profil dan ganti kata sandi"
     },
     "greet": {
       "morning": "Selamat pagi",
@@ -790,7 +792,21 @@
     "driverPasswordHint": "Minimal 8 karakter. Bagikan ke driver, minta diganti setelah masuk.",
     "driverCreated": "Akun driver dibuat",
     "driverCreatedHint": "{{name}} sudah bisa masuk di aplikasi driver dengan data berikut. Simpan atau bagikan sekarang, kata sandi tidak ditampilkan lagi.",
-    "platePattern": "Plat belum lengkap: minimal 1 huruf wilayah dan 1 angka (contoh: DN 1234 AB)."
+    "platePattern": "Plat belum lengkap: minimal 1 huruf wilayah dan 1 angka (contoh: DN 1234 AB).",
+    "accountSub": "Kelola kata sandi akun admin",
+    "noPhone": "Nomor HP belum diisi",
+    "forgotHint": "Lupa kata sandi admin? Atur ulang dari halaman masuk:",
+    "adminNotDeletable": "Akun admin tidak bisa dihapus dari aplikasi agar panel tidak terkunci.",
+    "customer": "Pelanggan",
+    "deleteAccount": "Hapus akun",
+    "deleteEffect1": "Pengguna langsung keluar dan tidak bisa masuk lagi dengan akun ini.",
+    "deleteEffect2": "Riwayat pesanan, dokumen, dan catatan keuangan tetap tersimpan dan bisa dilihat di tab Akun terhapus.",
+    "deleteEffect3": "Tagihan yang belum dibayar dibatalkan. Akun dengan pesanan dibayar atau berjalan tidak bisa dihapus.",
+    "deleteReasonPlaceholder": "mis. Permintaan pengguna lewat WhatsApp",
+    "accountDeleted": "Akun {{name}} dihapus",
+    "deletedHint": "Akun yang dihapus pemiliknya atau admin. Data tetap disimpan untuk riwayat dan sengketa sewa.",
+    "deletedByAdmin": "Dihapus admin",
+    "deletedBySelf": "Dihapus pemilik"
   },
   "security": {
     "sendVia": "Kirim kode verifikasi lewat",
@@ -826,7 +842,8 @@
     "forgotLink": "Lupa kata sandi?",
     "forgotTitle": "Lupa kata sandi",
     "forgotText": "Masukkan email akun, lalu pilih kirim kode lewat email atau WhatsApp yang terdaftar.",
-    "backToLogin": "Kembali ke halaman masuk"
+    "backToLogin": "Kembali ke halaman masuk",
+    "passwordHint": "Minimal 8 karakter"
   },
   "datePicker": {
     "choose": "Pilih tanggal",

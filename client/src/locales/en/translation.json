@@ -540,7 +540,8 @@
       "users": "Users",
       "finance": "Finance",
       "maintenance": "Maintenance",
-      "more": "More"
+      "more": "More",
+      "account": "My account"
     },
     "newPaidOrder": "Booking {{code}} has been paid",
     "todoAssign_one": "{{count}} booking needs a car & driver",
@@ -708,7 +709,8 @@
     "menu": {
       "maintenanceSub": "Regular service schedule per unit",
       "usersSub": "ID/licence checks, drivers, customers",
-      "mapSub": "Live driver positions"
+      "mapSub": "Live driver positions",
+      "accountSub": "Profile and change password"
     },
     "greet": {
       "morning": "Good morning",
@@ -804,7 +806,21 @@
     "driverPasswordHint": "At least 8 characters. Share it with the driver and ask them to change it after signing in.",
     "driverCreated": "Driver account created",
     "driverCreatedHint": "{{name}} can now sign in to the driver app with these details. Save or share them now, the password will not be shown again.",
-    "platePattern": "Plate is incomplete: at least 1 region letter and 1 digit (e.g. DN 1234 AB)."
+    "platePattern": "Plate is incomplete: at least 1 region letter and 1 digit (e.g. DN 1234 AB).",
+    "accountSub": "Manage the admin account password",
+    "noPhone": "No phone number yet",
+    "forgotHint": "Forgot the admin password? Reset it from the sign-in page:",
+    "adminNotDeletable": "Admin accounts cannot be deleted from the app, so the panel never gets locked out.",
+    "customer": "Customer",
+    "deleteAccount": "Delete account",
+    "deleteEffect1": "The user is signed out right away and can no longer sign in with this account.",
+    "deleteEffect2": "Order history, documents and finance records are kept and shown in the Deleted accounts tab.",
+    "deleteEffect3": "Unpaid bills are cancelled. Accounts with paid or ongoing orders cannot be deleted.",
+    "deleteReasonPlaceholder": "e.g. User asked via WhatsApp",
+    "accountDeleted": "{{name}}'s account was deleted",
+    "deletedHint": "Accounts deleted by their owner or by an admin. Data is kept for history and rental disputes.",
+    "deletedByAdmin": "Deleted by admin",
+    "deletedBySelf": "Deleted by owner"
   },
   "security": {
     "sendVia": "Send verification code via",
@@ -840,7 +856,8 @@
     "forgotLink": "Forgot password?",
     "forgotTitle": "Forgot password",
     "forgotText": "Enter your account email, then send a code to the registered email or WhatsApp.",
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "passwordHint": "At least 8 characters"
   },
   "datePicker": {
     "choose": "Choose a date",
