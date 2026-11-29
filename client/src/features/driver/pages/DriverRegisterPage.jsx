@@ -29,6 +29,7 @@ import { useAuth } from '../../../lib/auth';
 import { Badge, Button, Consent, Field, Segmented, Spinner } from '../../../components/ui';
 import { PhoneInput } from '../../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
+import { PASSWORD_PATTERN } from '../../../lib/password';
 import { useDriverLogout } from '../DriverLayout';
 
 function getInitials(name) {
@@ -597,7 +598,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               </div>
             </div>
             <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
-              <input id="reg-password" className="input" type="password" name="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={handleChange} />
+              <input id="reg-password" className="input" type="password" name="password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} autoComplete="new-password" value={form.password} onChange={handleChange} />
             </Field>
             <Field label={t('driver.account.license')}>
               <input id="reg-license" className="input tabular-nums" type="text" name="licenseNumber" required minLength={5} maxLength={30} value={form.licenseNumber} onChange={handleChange} placeholder={t('driver.account.licensePlaceholder')} />

@@ -9,6 +9,7 @@ import { KeyRound, Mail, MessageCircle, FlaskConical } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { Button, ErrorNote, Field, Segmented, toast } from '../../components/ui';
+import { PASSWORD_PATTERN } from '../../lib/password';
 
 /** Hitung mundur detik (untuk tombol "kirim ulang"). */
 function useCountdown() {
@@ -146,7 +147,7 @@ export function ChangePasswordCard() {
             <input {...codeInputProps} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
           </Field>
           <Field label={t('security.newPassword')} error={err.newPassword} hint={t('security.passwordHint')}>
-            <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
+            <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
           </Field>
           <Field label={t('security.confirmPassword')} error={mismatch ? t('security.mismatch') : null}>
             <input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
@@ -208,7 +209,7 @@ export function ForgotPasswordPage() {
               <input {...codeInputProps} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label={t('security.newPassword')} error={err.newPassword} hint={t('security.passwordHint')}>
-              <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
+              <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
             </Field>
             <Field label={t('security.confirmPassword')} error={mismatch ? t('security.mismatch') : null}>
               <input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />

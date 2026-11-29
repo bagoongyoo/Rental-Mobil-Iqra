@@ -324,7 +324,7 @@
     "name": "Nama lengkap",
     "phone": "No. HP / WhatsApp",
     "password": "Kata sandi",
-    "passwordHint": "Minimal 8 karakter",
+    "passwordHint": "Minimal 8 karakter, berisi huruf dan angka",
     "noAccount": "Belum punya akun?",
     "registerLink": "Daftar",
     "haveAccount": "Sudah punya akun?",
@@ -802,7 +802,7 @@
     "record": "Catat",
     "addDriver": "Tambah driver",
     "addDriverHint": "Akun driver yang ditambahkan admin langsung disetujui dan bisa masuk.",
-    "driverPasswordHint": "Minimal 8 karakter. Bagikan ke driver, minta diganti setelah masuk.",
+    "driverPasswordHint": "Minimal 8 karakter, berisi huruf dan angka. Bagikan ke driver, minta diganti setelah masuk.",
     "driverCreated": "Akun driver dibuat",
     "driverCreatedHint": "{{name}} sudah bisa masuk di aplikasi driver dengan data berikut. Simpan atau bagikan sekarang, kata sandi tidak ditampilkan lagi.",
     "platePattern": "Plat belum lengkap: minimal 1 huruf wilayah dan 1 angka (contoh: DN 1234 AB).",
@@ -871,7 +871,7 @@
     "forgotTitle": "Lupa kata sandi",
     "forgotText": "Masukkan email akun, lalu pilih kirim kode lewat email atau WhatsApp yang terdaftar.",
     "backToLogin": "Kembali ke halaman masuk",
-    "passwordHint": "Minimal 8 karakter"
+    "passwordHint": "Minimal 8 karakter, berisi huruf dan angka"
   },
   "datePicker": {
     "choose": "Pilih tanggal",
@@ -901,7 +901,8 @@
     "photoTooBig": "Foto {{name}} melebihi 1 MB, kompres dulu.",
     "name": "Nama hanya boleh berisi huruf dan spasi.",
     "emailFull": "Email belum lengkap (contoh: nama@email.com).",
-    "phone": "Nomor belum valid untuk {{country}}. Contoh: {{example}}"
+    "phone": "Nomor belum valid untuk {{country}}. Contoh: {{example}}",
+    "password": "Kata sandi minimal 8 karakter dan harus berisi huruf serta angka."
   },
   "phone": {
     "country": "Kode negara: {{country}}",

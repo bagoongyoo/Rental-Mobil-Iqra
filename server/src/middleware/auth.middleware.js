@@ -21,7 +21,8 @@ async function requireAuth(req, res, next) {
 
   let decoded;
   try {
-    decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+    // Hanya HS256 yang diterima (mencegah token dengan algoritma lain/"none").
+    decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     return deny(res, 401, 'Token tidak valid atau sudah kedaluwarsa.');
   }

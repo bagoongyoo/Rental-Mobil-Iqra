@@ -7,6 +7,7 @@ import { FileCheck2, History, Search, Trash2, UserPlus, UserRound, UserX, Users 
 import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
+import { PASSWORD_PATTERN } from '../../lib/password';
 import { formatDate, timeAgo } from '../../lib/format';
 import * as A from './adminApi';
 import { Chips, DocImage, PageHeader, statusKey } from './ui';
@@ -285,7 +286,7 @@ function AddDriverDialog({ onClose }) {
           <input className="input font-mono" value={form.licenseNumber} onChange={set('licenseNumber')} autoComplete="off" required minLength={5} maxLength={30} />
         </Field>
         <Field label={t('auth.password')} hint={t('admin.driverPasswordHint')}>
-          <input className="input" type="text" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={8} maxLength={100} />
+          <input className="input" type="text" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} />
         </Field>
         <ErrorNote error={save.error} />
       </form>
