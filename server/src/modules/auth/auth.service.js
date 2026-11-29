@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../../config/db');
+const { passwordVersion } = require('../../middleware/auth.middleware');
 
 const SALT_ROUNDS = 10;
 
@@ -23,9 +24,10 @@ function httpError(statusCode, message) {
   return err;
 }
 
+// pwd = versi kata sandi. Setelah kata sandi diganti, token lama otomatis ditolak middleware.
 function signToken(user) {
   return jwt.sign(
-    { id: user.id, email: user.email, role: user.role },
+    { id: user.id, email: user.email, role: user.role, pwd: passwordVersion(user) },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
@@ -59,7 +61,7 @@ async function login({ email, password }) {
   const user = await prisma.user.findUnique({ where: { email } });
 
   // Pesan sama untuk email salah & password salah, supaya email terdaftar tidak bisa ditebak.
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user || user.deletedAt || !(await bcrypt.compare(password, user.password))) {
     throw httpError(401, 'Email atau password salah.');
   }
   if (!user.isActive) {
@@ -69,7 +71,7 @@ async function login({ email, password }) {
     throw httpError(403, 'Akun driver Anda masih menunggu persetujuan admin.');
   }
 
-  const { password: _omit, ...safeUser } = user;
+  const { password: _omit, passwordChangedAt: _pc, deletedAt: _d, deletedEmail: _de, deleteReason: _dr, deletedBy: _db, ...safeUser } = user;
   return { user: safeUser, token: signToken(user) };
 }
 
@@ -87,4 +89,4 @@ async function getMe(userId) {
   return user;
 }
 
-module.exports = { register, login, getMe };
+module.exports = { register, login, getMe, signToken, publicUserSelect };

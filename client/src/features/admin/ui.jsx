@@ -1,5 +1,5 @@
 // Komponen kecil yang dipakai bersama oleh halaman admin.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { Spinner } from '../../components/ui';
@@ -47,8 +47,19 @@ export function StatTile({ icon: Icon, label, value, tone = 'slate', hint }) {
 
 /** Baris tombol filter yang bisa digeser di HP. */
 export function Chips({ value, onChange, options }) {
+  // Di HP chip bisa digeser; chip yang aktif selalu digeser ke layar (mis. saat dibuka lewat ?tab=).
+  const rowRef = useRef(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const active = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !active) return;
+    const left = active.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + active.offsetWidth > row.scrollLeft + row.clientWidth) {
+      row.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
+    }
+  }, [value]);
   return (
-    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    <div ref={rowRef} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
       {options.map((o) => (
         <button
           key={o.value}

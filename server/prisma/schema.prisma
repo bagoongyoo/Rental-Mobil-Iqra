@@ -101,14 +101,55 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // Keamanan akun
+  /// Token yang dibuat sebelum kata sandi diganti otomatis ditolak (perangkat lain keluar).
+  passwordChangedAt DateTime?
+  /// Hapus akun = soft delete: email diganti placeholder (bisa dipakai daftar ulang), email asli disimpan di sini.
+  deletedAt         DateTime?
+  deletedEmail      String?   @db.VarChar(191)
+  deleteReason      String?   @db.VarChar(255)
+  /// Siapa yang menghapus: SELF (pemilik akun) atau ADMIN.
+  deletedBy         String?   @db.VarChar(10)
+
   // Relasi
   documents      UserDocument[]
   driverProfile  DriverProfile?
   customerOrders Order[]             @relation("CustomerOrders")
   driverOrders   Order[]             @relation("DriverOrders")
   locationLogs   DriverLocationLog[]
+  otpCodes       OtpCode[]
 
+  @@index([deletedEmail])
   @@map("users")
+}
+
+enum OtpChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum OtpPurpose {
+  CHANGE_PASSWORD
+  RESET_PASSWORD
+}
+
+/// Kode verifikasi 6 angka untuk ganti / lupa kata sandi. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
+model OtpCode {
+  id          Int        @id @default(autoincrement())
+  userId      Int
+  purpose     OtpPurpose
+  channel     OtpChannel
+  destination String     @db.VarChar(191)
+  codeHash    String     @db.VarChar(64)
+  attempts    Int        @default(0)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@map("otp_codes")
 }
 
 model CarType {

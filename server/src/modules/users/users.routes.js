@@ -1,12 +1,15 @@
 // Manajemen pengguna (Dev 1), khusus admin.
-// GET   /api/users?role=CUSTOMER|DRIVER&q=   daftar pelanggan / driver
-// PATCH /api/users/:id/status { isActive }   blokir / aktifkan akun
-// POST  /api/users/drivers                   admin membuat akun driver (langsung disetujui)
+// GET    /api/users?role=CUSTOMER|DRIVER&q=   daftar pelanggan / driver (tanpa akun terhapus)
+// GET    /api/users?deleted=1&role=&q=        daftar akun terhapus (pelanggan + driver jika role kosong)
+// PATCH  /api/users/:id/status { isActive }   blokir / aktifkan akun
+// DELETE /api/users/:id { reason? }           hapus akun pelanggan / driver (soft delete)
+// POST   /api/users/drivers                   admin membuat akun driver (langsung disetujui)
 const { Router } = require('express');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const prisma = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
+const { softDeleteUser } = require('../account/account.service');
 const { zName, zEmail, zPhone } = require('../../utils/identity');
 
 const router = Router();
@@ -19,19 +22,31 @@ function httpError(statusCode, message) {
 }
 
 const listSchema = z.object({
-  role: z.enum(['CUSTOMER', 'DRIVER']).default('CUSTOMER'),
+  role: z.enum(['CUSTOMER', 'DRIVER']).optional(),
   q: z.string().trim().max(100).optional(),
+  deleted: z.enum(['0', '1']).default('0'),
 });
 
 router.get('/', async (req, res) => {
   const parsed = listSchema.safeParse(req.query || {});
   if (!parsed.success) throw httpError(400, 'Filter tidak valid.');
-  const { role, q } = parsed.data;
+  const { q } = parsed.data;
+  const deleted = parsed.data.deleted === '1';
+  // Daftar aktif selalu per peran; daftar terhapus boleh gabungan pelanggan + driver.
+  const role = parsed.data.role || (deleted ? undefined : 'CUSTOMER');
 
   const users = await prisma.user.findMany({
     where: {
-      role,
-      ...(q && { OR: [{ name: { contains: q } }, { email: { contains: q } }, { phone: { contains: q } }] }),
+      ...(role ? { role } : { role: { in: ['CUSTOMER', 'DRIVER'] } }),
+      deletedAt: deleted ? { not: null } : null,
+      ...(q && {
+        OR: [
+          { name: { contains: q } },
+          { email: { contains: q } },
+          { phone: { contains: q } },
+          ...(deleted ? [{ deletedEmail: { contains: q } }] : []),
+        ],
+      }),
     },
     select: {
       id: true,
@@ -43,19 +58,38 @@ router.get('/', async (req, res) => {
       isActive: true,
       isApproved: true,
       createdAt: true,
+      deletedAt: true,
+      deletedEmail: true,
+      deleteReason: true,
+      deletedBy: true,
       documents: { where: { type: { in: ['KTP', 'SIM'] } }, select: { id: true, type: true, status: true } },
       driverProfile: { select: { approvalStatus: true, isReady: true, licenseNumber: true, lastLocationAt: true } },
       _count: { select: { customerOrders: true, driverOrders: true } },
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: deleted ? { deletedAt: 'desc' } : { createdAt: 'desc' },
     take: 200,
   });
+
+  // Tandai akun aktif yang email/HP-nya sama dengan akun yang pernah dihapus (mis. daftar ulang).
+  let isPreviouslyDeleted = () => false;
+  if (!deleted && users.length) {
+    const emails = users.map((u) => u.email);
+    const phones = users.map((u) => u.phone).filter(Boolean);
+    const past = await prisma.user.findMany({
+      where: { deletedAt: { not: null }, OR: [{ deletedEmail: { in: emails } }, ...(phones.length ? [{ phone: { in: phones } }] : [])] },
+      select: { deletedEmail: true, phone: true },
+    });
+    const pastEmails = new Set(past.map((p) => p.deletedEmail));
+    const pastPhones = new Set(past.map((p) => p.phone).filter(Boolean));
+    isPreviouslyDeleted = (u) => pastEmails.has(u.email) || (u.phone && pastPhones.has(u.phone));
+  }
 
   res.json({
     success: true,
     data: users.map(({ _count, ...u }) => ({
       ...u,
-      orderCount: role === 'DRIVER' ? _count.driverOrders : _count.customerOrders,
+      orderCount: u.role === 'DRIVER' ? _count.driverOrders : _count.customerOrders,
+      ...(deleted ? {} : { previouslyDeleted: isPreviouslyDeleted(u) }),
     })),
   });
 });
@@ -118,9 +152,10 @@ router.patch('/:id/status', async (req, res) => {
   if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID pengguna tidak valid.');
   if (!parsed.success) throw httpError(400, 'isActive wajib bernilai true/false.');
 
-  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+  const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, deletedAt: true } });
   if (!user) throw httpError(404, 'Pengguna tidak ditemukan.');
   if (user.role === 'ADMIN') throw httpError(403, 'Akun admin tidak bisa diblokir dari sini.');
+  if (user.deletedAt) throw httpError(409, 'Akun ini sudah dihapus dan tidak bisa diaktifkan lagi.');
 
   const updated = await prisma.user.update({
     where: { id },
@@ -133,6 +168,20 @@ router.patch('/:id/status', async (req, res) => {
   }
 
   res.json({ success: true, message: updated.isActive ? 'Akun diaktifkan.' : 'Akun diblokir.', data: updated });
+});
+
+// Hapus akun pelanggan / driver. Ditolak jika masih ada pesanan aktif; tagihan belum dibayar dibatalkan.
+router.delete('/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID pengguna tidak valid.');
+  const parsed = z.object({ reason: z.string().trim().max(255).optional() }).safeParse(req.body || {});
+  if (!parsed.success) throw httpError(400, 'Alasan maksimal 255 karakter.');
+
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) throw httpError(404, 'Pengguna tidak ditemukan.');
+  const result = await softDeleteUser(user, { reason: parsed.data.reason, by: 'ADMIN' });
+
+  res.json({ success: true, message: 'Akun dihapus. Data dan riwayatnya tetap tersimpan.', data: result });
 });
 
 module.exports = router;
