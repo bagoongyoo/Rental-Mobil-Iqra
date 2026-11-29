@@ -1,13 +1,13 @@
-// Pengguna: verifikasi KTP/SIM pelanggan, persetujuan driver, daftar pelanggan (blokir/aktifkan).
+// Pengguna: verifikasi KTP/SIM pelanggan, persetujuan driver, daftar pelanggan (blokir/aktifkan/hapus), akun terhapus.
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileCheck2, Search, UserPlus, UserRound, Users } from 'lucide-react';
+import { FileCheck2, History, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
 import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast } from '../../components/ui';
 import { formatDate, timeAgo } from '../../lib/format';
 import * as A from './adminApi';
-import { Chips, DocImage, PageHeader } from './ui';
+import { Chips, DocImage, PageHeader, statusKey } from './ui';
 
 const DOC_TONE = { PENDING: 'amber', APPROVED: 'brand', REJECTED: 'red' };
 
@@ -28,10 +28,11 @@ export function AdminUsersPage() {
             { value: 'docs', label: t('admin.verifyDocs'), count: todo.pendingDocs },
             { value: 'drivers', label: t('admin.drivers'), count: todo.pendingDrivers },
             { value: 'customers', label: t('admin.customers') },
+            { value: 'deleted', label: t('admin.deletedAccounts') },
           ]}
         />
       </div>
-      {tab === 'docs' ? <DocsTab /> : tab === 'drivers' ? <DriversTab /> : <CustomersTab />}
+      {tab === 'docs' ? <DocsTab /> : tab === 'drivers' ? <DriversTab /> : tab === 'deleted' ? <DeletedTab /> : <CustomersTab />}
     </div>
   );
 }
@@ -324,6 +325,7 @@ function DriverCard({ driver: d }) {
           <Button size="sm" variant="secondary" className="flex-1 text-red-600" onClick={() => setRejecting(true)}>{t('admin.reject')}</Button>
         )}
         {status === 'APPROVED' && <BlockButton user={d} block={block} />}
+        <DeleteUserButton user={d} />
       </div>
       {rejecting && (
         <RejectDialog title={`${t('admin.reject')} · ${d.name}`} loading={review.isPending} onClose={() => setRejecting(false)} onSubmit={(rejectionReason) => review.mutate({ status: 'REJECTED', rejectionReason })} />
@@ -403,6 +405,12 @@ function CustomerRow({ user: u }) {
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
           {u.name} {!u.isActive && <Badge tone="red">{t('admin.blocked')}</Badge>}
         </p>
+        {u.previouslyDeleted && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-300" title={t('admin.previouslyDeletedHint')}>
+            <History className="h-3.5 w-3.5" />
+            {t('admin.previouslyDeleted')}
+          </p>
+        )}
         <p className="truncate text-xs text-slate-500">{u.email}{u.phone && ` · ${u.phone}`}</p>
         <div className="mt-1 flex flex-wrap gap-1">
           <Badge>{t('admin.orderCount', { count: u.orderCount })}</Badge>
@@ -411,9 +419,147 @@ function CustomerRow({ user: u }) {
           ))}
         </div>
       </div>
-      <div className="w-28">
-        <BlockButton user={u} block={block} />
+      <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex flex-1 sm:w-28 sm:flex-none">
+          <BlockButton user={u} block={block} />
+        </div>
+        <DeleteUserButton user={u} />
       </div>
     </li>
+  );
+}
+
+// ---------------- Hapus akun ----------------
+
+/** Tombol hapus akun pelanggan / driver. Hapus = soft delete: akun tidak bisa dipakai, riwayat tetap ada. */
+function DeleteUserButton({ user }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="ghost" className="shrink-0 text-red-600" onClick={() => setOpen(true)} aria-label={`${t('admin.deleteAccount')} ${user.name}`} title={t('admin.deleteAccount')}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
+      {open && <DeleteUserDialog user={user} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function DeleteUserDialog({ user, onClose }) {
+  const { t } = useTranslation();
+  const refresh = useRefresh();
+  const [reason, setReason] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const del = useMutation({
+    mutationFn: () => A.deleteUser(user.id, reason.trim()),
+    onSuccess: () => {
+      refresh();
+      onClose();
+      toast(t('admin.accountDeleted', { name: user.name }));
+    },
+  });
+  const ready = confirm.trim().toUpperCase() === 'HAPUS';
+  const blocking = del.error?.details?.blocking;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`${t('admin.deleteAccount')} · ${user.name}`}
+      footer={
+        <>
+          <Button variant="secondary" className="flex-1" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" form="delete-user-form" variant="danger" className="flex-1" loading={del.isPending} disabled={!ready}>
+            {t('admin.deleteAccount')}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="delete-user-form"
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) del.mutate();
+        }}
+      >
+        <ul className="list-disc space-y-1 rounded-xl bg-slate-50 p-3 pl-7 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+          <li>{t('admin.deleteEffect1')}</li>
+          <li>{t('admin.deleteEffect2')}</li>
+          <li>{t('admin.deleteEffect3')}</li>
+        </ul>
+        <Field label={t('security.reason')}>
+          <input className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('admin.deleteReasonPlaceholder')} />
+        </Field>
+        <Field label={t('security.typeDelete')}>
+          <input className="input uppercase" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="HAPUS" autoCapitalize="characters" autoComplete="off" />
+        </Field>
+        <ErrorNote error={del.error} />
+        {blocking?.length > 0 && (
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-700">
+            {blocking.map((o) => (
+              <li key={o.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{o.carType?.name}</span>
+                  <span className="text-xs text-slate-500">{o.orderCode} · {formatDate(o.startTime)}</span>
+                </span>
+                <Badge tone="amber">{t(`status.${statusKey(o.status)}`)}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+// ---------------- Akun terhapus ----------------
+
+function DeletedTab() {
+  const { t } = useTranslation();
+  const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'users', 'deleted', search], queryFn: () => A.listDeletedUsers(search || undefined) });
+
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate-500">{t('admin.deletedHint')}</p>
+      <form
+        className="relative mb-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSearch(q.trim());
+        }}
+      >
+        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input className="input pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setSearch(q.trim())} placeholder={t('admin.searchUser')} aria-label={t('admin.searchUser')} />
+      </form>
+      {isLoading ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorNote error={error} />
+      ) : data.length === 0 ? (
+        <div className="card"><EmptyState icon={UserX} title={t('admin.noDeleted')} /></div>
+      ) : (
+        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+          {data.map((u) => (
+            <li key={u.id} className="flex items-start gap-3 px-4 py-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">{u.name[0]}</span>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                  <span className="truncate">{u.name}</span>
+                  <Badge>{u.role === 'DRIVER' ? t('admin.driver') : t('admin.customer')}</Badge>
+                </p>
+                <p className="truncate text-xs text-slate-500">{u.deletedEmail}{u.phone && ` · ${u.phone}`}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {u.deletedBy === 'ADMIN' ? t('admin.deletedByAdmin') : t('admin.deletedBySelf')} · {formatDate(u.deletedAt)} · {t('admin.orderCount', { count: u.orderCount })}
+                </p>
+                {u.deleteReason && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t('admin.deleteReason')}: {u.deleteReason}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

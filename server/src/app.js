@@ -31,6 +31,7 @@ app.get('/api/health', (req, res) => {
 // ==========================================
 // Dev 1: auth, users, cars, finance, maintenance
 app.use('/api/auth', require('./modules/auth/auth.routes'));
+app.use('/api/account', require('./modules/account/account.routes'));
 app.use('/api/users', require('./modules/users/users.routes'));
 app.use('/api/cars', require('./modules/cars/cars.routes'));
 app.use('/api/finance', require('./modules/finance/finance.routes'));
@@ -64,6 +65,7 @@ app.use((err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message: err.message || 'Terjadi kesalahan pada server',
+    ...(err.details ? { details: err.details } : {}),
   });
 });
 

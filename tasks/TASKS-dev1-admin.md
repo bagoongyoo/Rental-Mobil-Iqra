@@ -36,6 +36,13 @@ Centang `[x]` saat selesai dan ikutkan perubahan file ini di commit kamu.
 - [x] Servis berkala: saat selesai, admin bisa langsung menjadwalkan servis berikutnya (1/3/6/12 bulan)
 - [x] Refund pesanan tercatat otomatis sebagai pengeluaran
 
+## Keamanan akun (dipasang ulang dari rancangan Dev 2 yang hilang saat merge `bc5e560`)
+- [x] Migrasi `account_security`: kolom keamanan di `users` + tabel `otp_codes`
+- [x] Lupa kata sandi di halaman masuk (`/lupa-sandi`), berlaku untuk semua peran
+- [x] Ganti kata sandi admin dengan kode verifikasi (menu Lainnya → Akun saya); perangkat lain otomatis keluar
+- [x] Admin hapus akun pelanggan/driver (soft delete) + tab Akun terhapus + tanda "Pernah hapus akun"
+- [ ] Tampilan pelanggan (ganti sandi & hapus akun sendiri di halaman Akun) — bagian Dev 2, API-nya sudah siap
+
 ## Bergantung pada tim lain
 - Verifikasi KTP/SIM dan persetujuan driver: halaman admin-nya kamu, API dokumen dari Dev 2, API driver dari Dev 3
 - Peta live driver di admin: komponen dari Dev 3, ditempel di dashboard admin
