@@ -40,8 +40,10 @@ function normalizePhone(phone) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 async function sendOtp({ channel, to, code, purpose, name, ttlMin }) {
-  const what = purpose === 'RESET_PASSWORD' ? 'atur ulang kata sandi' : 'ganti kata sandi';
-  const text = `Halo ${name || ''}, kode verifikasi Rental Mobil Iqra untuk ${what}: ${code}. Berlaku ${ttlMin} menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku admin.`;
+  const what = purpose === 'RESET_PASSWORD' ? 'atur ulang kata sandi' : purpose === 'ADMIN_LOGIN' ? 'masuk ke panel admin' : 'ganti kata sandi';
+  // Untuk login admin: peringatan bila bukan pemilik akun yang mencoba masuk.
+  const warn = purpose === 'ADMIN_LOGIN' ? ' Jika Anda tidak sedang masuk, kata sandi admin Anda mungkin diketahui orang lain: segera ganti kata sandi.' : '';
+  const text = `Halo ${name || ''}, kode verifikasi Rental Mobil Iqra untuk ${what}: ${code}. Berlaku ${ttlMin} menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku admin.${warn}`;
   const mode = otpModes()[channel];
 
   if (mode === 'simulate') {
@@ -52,9 +54,9 @@ async function sendOtp({ channel, to, code, purpose, name, ttlMin }) {
     await smtp().sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to,
-      subject: `Kode verifikasi ${code} - Rental Mobil Iqra`,
+      subject: purpose === 'ADMIN_LOGIN' ? `Kode masuk admin ${code} - Rental Mobil Iqra` : `Kode verifikasi ${code} - Rental Mobil Iqra`,
       text,
-      html: `<p>Halo ${escapeHtml(name || '')},</p><p>Kode verifikasi untuk ${what}:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Berlaku ${ttlMin} menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku admin.</p><p>Rental Mobil Iqra, Palu</p>`,
+      html: `<p>Halo ${escapeHtml(name || '')},</p><p>Kode verifikasi untuk ${what}:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Berlaku ${ttlMin} menit. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku admin.</p>${warn ? `<p style="color:#b91c1c"><strong>${escapeHtml(warn.trim())}</strong></p>` : ''}<p>Rental Mobil Iqra, Palu</p>`,
     });
     return;
   }

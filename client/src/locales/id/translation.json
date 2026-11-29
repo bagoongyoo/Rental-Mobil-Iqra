@@ -331,7 +331,20 @@
     "registerButton": "Daftar",
     "roleHint": "Driver baru bisa masuk setelah pendaftarannya disetujui admin.",
     "nameHint": "Hanya huruf dan spasi.",
-    "phoneHint": "Tanpa angka 0 di depan, mis. +62 812 2941 9850."
+    "phoneHint": "Tanpa angka 0 di depan, mis. +62 812 2941 9850.",
+    "twoFactor": {
+      "title": "Verifikasi dua langkah",
+      "subtitle": "Demi keamanan panel admin, masukkan kode yang dikirim ke email Anda.",
+      "sent": "Kode 6 angka dikirim ke {{to}}. Cek kotak masuk atau folder spam Gmail Anda. Kode berlaku 10 menit.",
+      "codeLabel": "Kode verifikasi",
+      "codeHint": "Jangan berikan kode ini kepada siapa pun.",
+      "codeFormat": "Kode berisi 6 angka.",
+      "verify": "Verifikasi & masuk",
+      "resend": "Kirim ulang kode",
+      "resendIn": "Kirim ulang ({{s}} dtk)",
+      "back": "← Kembali",
+      "devCode": "Mode pengembangan: kode = {{code}} (di server asli kode hanya dikirim ke email)."
+    }
   },
   "driver": {
     "nav": {

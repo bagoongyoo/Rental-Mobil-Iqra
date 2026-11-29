@@ -56,6 +56,11 @@ function checkEnv({ exitOnError = true } = {}) {
     if ((env.OTP_EMAIL_MODE || 'simulate') === 'simulate' && (env.OTP_WHATSAPP_MODE || 'simulate') === 'simulate') {
       warnings.push('OTP_EMAIL_MODE dan OTP_WHATSAPP_MODE masih "simulate": pengguna tidak bisa menerima kode lupa kata sandi. Isi OTP_EMAIL_MODE=smtp.');
     }
+    const twoFactorOn = String(env.ADMIN_2FA || 'email').toLowerCase() !== 'off';
+    if (twoFactorOn && (env.OTP_EMAIL_MODE || 'simulate') !== 'smtp') {
+      errors.push('2FA admin aktif (kode masuk dikirim ke email admin) tetapi OTP_EMAIL_MODE bukan "smtp": admin tidak akan bisa masuk. Isi SMTP_* dan OTP_EMAIL_MODE=smtp.');
+    }
+    if (!twoFactorOn) warnings.push('ADMIN_2FA=off: verifikasi dua langkah admin MATI. Nyalakan lagi setelah keadaan darurat selesai.');
     if (!env.SITE_WHATSAPP) warnings.push('SITE_WHATSAPP belum diisi: tombol WhatsApp admin disembunyikan.');
   }
 
