@@ -1,4 +1,6 @@
 // Seed akun awal (Dev 1): admin pertama + satu akun driver contoh untuk pengembangan modul driver (Dev 3).
+// Production (NODE_ENV=production): SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD (min. 10 karakter) wajib diisi,
+// dan driver contoh TIDAK dibuat kecuali SEED_DEMO_DRIVER=true.
 // Jalankan: npm run seed (atau npx prisma db seed)
 // Kredensial bisa diatur lewat .env:
 //   SEED_ADMIN_NAME, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
@@ -8,8 +10,15 @@ const bcrypt = require('bcryptjs');
 const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
+const isProd = process.env.NODE_ENV === 'production';
 
 async function seedAdmin() {
+  if (isProd) {
+    const pw = process.env.SEED_ADMIN_PASSWORD || '';
+    if (!process.env.SEED_ADMIN_EMAIL || pw.length < 10 || pw === 'admin12345') {
+      throw new Error('Production: isi SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD (min. 10 karakter, bukan password contoh) di .env.');
+    }
+  }
   const name = process.env.SEED_ADMIN_NAME || 'Admin Iqra';
   const email = (process.env.SEED_ADMIN_EMAIL || 'admin@rentalmobiliqra.com').toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD || 'admin12345';
@@ -82,6 +91,10 @@ async function seedDriver() {
 
 async function main() {
   await seedAdmin();
+  if (isProd && process.env.SEED_DEMO_DRIVER !== 'true') {
+    console.log('• Production: driver contoh tidak dibuat (driver mendaftar sendiri di /driver/daftar).');
+    return;
+  }
   await seedDriver();
 }
 
