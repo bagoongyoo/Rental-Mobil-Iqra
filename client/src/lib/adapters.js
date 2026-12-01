@@ -47,7 +47,6 @@ export function toCarType(ct) {
 /** Order (server) → booking (UI). Status WAITING_PAYMENT ditampilkan sebagai PENDING_PAYMENT. */
 export function toBooking(o) {
   if (!o) return null;
-  const tracking = (o.notes || '').match(/https:\/\/maps\.google\.com\/\?q=(-?[\d.]+),(-?[\d.]+)/);
   return {
     ...o,
     code: o.orderCode,
@@ -63,9 +62,11 @@ export function toBooking(o) {
     serviceFee: 0,
     deliveryFee: 0,
     paidAt: o.payment?.paidAt || null,
-    pickupLat: tracking ? Number(tracking[1]) : null,
-    pickupLng: tracking ? Number(tracking[2]) : null,
-    notes: (o.notes || '').replace(/\n?Titik lokasi: \S+/, '').trim() || null,
+    // Titik jemput & alasan batal punya kolom sendiri di server (pickupLat, pickupLng, cancelReason).
+    pickupLat: o.pickupLat ?? null,
+    pickupLng: o.pickupLng ?? null,
+    notes: o.notes || null,
+    cancelReason: o.cancelReason || null,
     carType: toCarType(o.carType),
     unit: o.carUnit ? { ...o.carUnit, plate: o.carUnit.plateNumber } : null,
   };

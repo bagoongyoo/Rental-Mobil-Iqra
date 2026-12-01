@@ -292,6 +292,11 @@ model Order {
   duration         Int         @default(1)
   totalPrice       Int
   notes            String?     @db.Text
+  /// Titik jemput/antar akurat dari peta (opsional). Sebelumnya disimpan sebagai teks di `notes`.
+  pickupLat        Float?
+  pickupLng        Float?
+  /// Alasan batal (pelanggan / admin / sistem, mis. dibayar setelah kedaluwarsa → perlu refund).
+  cancelReason     String?     @db.VarChar(255)
   status           OrderStatus @default(WAITING_PAYMENT)
   paymentExpiresAt DateTime?
   createdAt        DateTime    @default(now())

@@ -106,13 +106,9 @@ async function createBooking(customerId, data) {
 
   const endTime = computeEndTime(data.packageType, data.startTime, data.duration);
 
-  // Titik GPS / pin peta (opsional) disimpan sebagai tautan peta di catatan,
-  // supaya skema bersama tidak perlu kolom baru.
-  const notes = [data.notes, data.pickupLat != null && data.pickupLng != null
-    ? `Titik lokasi: https://maps.google.com/?q=${data.pickupLat},${data.pickupLng}`
-    : null]
-    .filter(Boolean)
-    .join('\n') || null;
+  // Titik GPS / pin peta (opsional) disimpan di kolom pickupLat & pickupLng.
+  const hasPin = data.pickupLat != null && data.pickupLng != null;
+  const notes = data.notes || null;
 
   // Cek stok + simpan pesanan dalam satu transaksi yang mengunci baris tipe mobil ini, supaya
   // dua pelanggan yang memesan bersamaan tidak sama-sama lolos saat stok tinggal satu (utils/locks.js).
@@ -136,6 +132,8 @@ async function createBooking(customerId, data) {
       duration: data.duration,
       totalPrice: unitPrice * data.duration,
       notes,
+      pickupLat: hasPin ? data.pickupLat : null,
+      pickupLng: hasPin ? data.pickupLng : null,
       paymentExpiresAt: new Date(Date.now() + PAYMENT_TIMEOUT_MINUTES * 60000),
     },
     include: { carType: true, payment: true },
@@ -163,8 +161,10 @@ async function cancelMyBooking(customerId, id, reason) {
   if (order.status !== 'WAITING_PAYMENT' && order.startTime.getTime() - Date.now() < 24 * 3600000) {
     throw httpError(400, 'Pembatalan pesanan yang sudah dibayar paling lambat 24 jam sebelum mulai. Hubungi admin.');
   }
-  const notes = reason ? [order.notes, `Alasan batal: ${reason}`].filter(Boolean).join('\n') : undefined;
-  return ordersService.updateOrderStatus(order.id, 'CANCELLED', { notes });
+  return ordersService.updateOrderStatus(order.id, 'CANCELLED', {
+    cancelReason: reason || 'Dibatalkan pelanggan',
+    expectedStatus: order.status,
+  });
 }
 
 /** Ringkasan untuk dashboard pelanggan. */

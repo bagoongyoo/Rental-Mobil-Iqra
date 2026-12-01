@@ -223,7 +223,20 @@ function emitOrderStatusUpdate(order) {
     carUnitId: order.carUnitId || null,
     driverId: order.driverId || null,
     updatedAt: order.updatedAt || new Date().toISOString(),
-    order,
+    // Hanya data ringkas; client memuat ulang detail lewat API. Data internal seperti
+    // driverProfile (nomor SIM, path file foto) dan email tidak ikut disiarkan.
+    order: {
+      id: order.id,
+      orderCode: order.orderCode,
+      status: order.status,
+      startTime: order.startTime,
+      endTime: order.endTime,
+      cancelReason: order.cancelReason || null,
+      carType: order.carType ? { id: order.carType.id, name: order.carType.name } : null,
+      carUnit: order.carUnit ? { id: order.carUnit.id, plateNumber: order.carUnit.plateNumber, color: order.carUnit.color } : null,
+      driver: order.driver ? { id: order.driver.id, name: order.driver.name, phone: order.driver.phone } : null,
+      paymentStatus: order.payment?.status || null,
+    },
   };
 
   ioInstance.to(`order:${order.id}`).emit('order:status:update', payload);

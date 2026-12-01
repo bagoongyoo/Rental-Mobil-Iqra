@@ -578,7 +578,12 @@ async function completeTask(driverUserId, orderId, { lat, lng, notes } = {}) {
     });
   }
 
-  return ordersService.updateOrderStatus(order.id, 'COMPLETED', { notes });
+  // Catatan driver ditambahkan di bawah catatan pelanggan, tidak menimpanya.
+  const driverNote = typeof notes === 'string' ? notes.trim().slice(0, 500) : '';
+  return ordersService.updateOrderStatus(order.id, 'COMPLETED', {
+    expectedStatus: 'ONGOING',
+    notes: driverNote ? [order.notes, `Catatan driver: ${driverNote}`].filter(Boolean).join('\n') : undefined,
+  });
 }
 
 /**

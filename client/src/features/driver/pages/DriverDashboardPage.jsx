@@ -84,31 +84,11 @@ function sanitizeUiError(message, fallback) {
 
 function extractPickupMeta(task) {
   if (!task) return { hasPin: false, lat: null, lng: null, cleanNotes: '' };
-  const notesText = task.notes || '';
-  const urlMatch = notesText.match(/https:\/\/maps\.google\.com\/\?q=(-?[\d.]+),(-?[\d.]+)/);
-  const pinMatch = notesText.match(/Pin Akurat:\s*(-?[\d.]+),\s*(-?[\d.]+)/i);
-  const lat =
-    task.pickupLat != null
-      ? Number(task.pickupLat)
-      : urlMatch
-        ? Number(urlMatch[1])
-        : pinMatch
-          ? Number(pinMatch[1])
-          : null;
-  const lng =
-    task.pickupLng != null
-      ? Number(task.pickupLng)
-      : urlMatch
-        ? Number(urlMatch[2])
-        : pinMatch
-          ? Number(pinMatch[2])
-          : null;
+  // Titik jemput tersimpan di kolom pickupLat/pickupLng (bukan lagi teks di catatan).
+  const lat = task.pickupLat != null ? Number(task.pickupLat) : null;
+  const lng = task.pickupLng != null ? Number(task.pickupLng) : null;
   const hasPin = lat != null && lng != null && !Number.isNaN(lat) && !Number.isNaN(lng);
-  const cleanNotes = notesText
-    .replace(/\n?Titik lokasi: \S+/g, '')
-    .replace(/\s*\|\s*Pin Akurat:\s*-?[\d.]+,\s*-?[\d.]+/gi, '')
-    .trim();
-  return { hasPin, lat, lng, cleanNotes };
+  return { hasPin, lat, lng, cleanNotes: (task.notes || '').trim() };
 }
 
 function buildPickupMapsUrl(task) {
