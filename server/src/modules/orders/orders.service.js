@@ -1,4 +1,5 @@
 const prisma = require('../../config/db');
+const { withRowLocks } = require('../../utils/locks');
 const { emitOrderStatusUpdate } = require('../../sockets');
 const { sendOrderStatusEmail } = require('../../utils/mailer');
 const { getFreeUnitsByCarType, getFreeDrivers } = require('../availability/availability.service');
@@ -175,12 +176,29 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     throw err;
   }
 
+  // Cek & simpan dalam satu transaksi yang mengunci pesanan, unit, dan driver terkait (utils/locks.js),
+  // supaya dua admin tidak bisa memberi plat atau driver yang sama ke jadwal yang bentrok secara bersamaan.
+  const updatedOrder = await withRowLocks(
+    [
+      { table: 'orders', id: order.id },
+      { table: 'car_units', id: Number(carUnitId) },
+      { table: 'users', id: driverId ? Number(driverId) : null },
+    ],
+    async (tx) => {
+  const current = await tx.order.findUnique({ where: { id: order.id }, select: { status: true } });
+  if (!['PAID', 'CONFIRMED'].includes(current?.status)) {
+    const err = new Error('Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
+    err.statusCode = 409;
+    throw err;
+  }
+
   // Validasi ketersediaan unit mobil pada rentang waktu order
   const freeUnits = await getFreeUnitsByCarType(
     order.carTypeId,
     order.startTime,
     order.endTime,
-    order.id
+    order.id,
+    tx
   );
   const isUnitFree = freeUnits.some((u) => u.id === Number(carUnitId));
   if (!isUnitFree) {
@@ -191,7 +209,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
 
   // Jika menggunakan driver, validasi driver sudah disetujui dan tidak bentrok jadwal
   if (driverId) {
-    const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id);
+    const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id, tx);
     const isDriverFree = freeDrivers.some((d) => d.id === Number(driverId));
     if (!isDriverFree) {
       const err = new Error('Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');
@@ -200,7 +218,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     }
   }
 
-  const updatedOrder = await prisma.order.update({
+  return tx.order.update({
     where: { id: order.id },
     data: {
       carUnitId: Number(carUnitId),
@@ -209,6 +227,8 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     },
     include: ORDER_INCLUDE,
   });
+    }
+  );
 
   // Broadcast perubahan status & penugasan ke pelanggan, driver terkait, dan admin
   emitOrderStatusUpdate(updatedOrder);

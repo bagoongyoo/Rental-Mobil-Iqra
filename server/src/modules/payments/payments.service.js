@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const cron = require('node-cron');
 const prisma = require('../../config/db');
+const { withRowLocks } = require('../../utils/locks');
 const ordersService = require('../orders/orders.service');
 const { paymentMode } = require('../../config/env');
 const { waNumber } = require('../site/site.routes');
@@ -112,7 +113,11 @@ async function markPaid(orderId, { paymentType = null, reference = null, note = 
   if (order.status !== 'WAITING_PAYMENT') return ordersService.getOrderById(order.id);
 
   const paidAt = new Date();
-  await prisma.$transaction(async (tx) => {
+  // Kunci baris pesanan: webhook Midtrans dan admin yang mengonfirmasi bersamaan tidak boleh
+  // sama-sama mencatat pemasukan. Yang kedua melihat pembayaran sudah PAID lalu berhenti.
+  const handled = await withRowLocks([{ table: 'orders', id: order.id }], async (tx) => {
+    const fresh = await tx.order.findUnique({ where: { id: order.id }, include: { payment: true } });
+    if (fresh.status !== 'WAITING_PAYMENT' || fresh.payment?.status === 'PAID') return false;
     await tx.payment.upsert({
       where: { orderId: order.id },
       create: {
@@ -140,8 +145,10 @@ async function markPaid(orderId, { paymentType = null, reference = null, note = 
         },
       });
     }
+    return true;
   });
 
+  if (!handled) return ordersService.getOrderById(order.id);
   return ordersService.updateOrderStatus(order.id, 'PAID');
 }
 

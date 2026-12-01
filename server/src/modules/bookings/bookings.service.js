@@ -3,6 +3,7 @@
 // supaya Socket.IO, email, dan sinkronisasi unit tetap berjalan di satu tempat.
 const crypto = require('crypto');
 const prisma = require('../../config/db');
+const { withRowLocks } = require('../../utils/locks');
 const ordersService = require('../orders/orders.service');
 const { searchAvailableCarTypes } = require('../availability/availability.service');
 
@@ -105,16 +106,6 @@ async function createBooking(customerId, data) {
 
   const endTime = computeEndTime(data.packageType, data.startTime, data.duration);
 
-  // Stok dihitung oleh engine ketersediaan Dev 3.
-  const [availability] = await searchAvailableCarTypes({
-    startTime: data.startTime,
-    endTime,
-    carTypeId: carType.id,
-  });
-  if (!availability || availability.availableStock <= 0) {
-    throw httpError(409, 'Maaf, mobil ini sudah habis untuk jadwal tersebut.');
-  }
-
   // Titik GPS / pin peta (opsional) disimpan sebagai tautan peta di catatan,
   // supaya skema bersama tidak perlu kolom baru.
   const notes = [data.notes, data.pickupLat != null && data.pickupLng != null
@@ -123,7 +114,15 @@ async function createBooking(customerId, data) {
     .filter(Boolean)
     .join('\n') || null;
 
-  return prisma.order.create({
+  // Cek stok + simpan pesanan dalam satu transaksi yang mengunci baris tipe mobil ini, supaya
+  // dua pelanggan yang memesan bersamaan tidak sama-sama lolos saat stok tinggal satu (utils/locks.js).
+  return withRowLocks([{ table: 'car_types', id: carType.id }], async (tx) => {
+    // Stok dihitung oleh engine ketersediaan Dev 3, dari data terbaru di dalam kunci.
+    const [availability] = await searchAvailableCarTypes({ startTime: data.startTime, endTime, carTypeId: carType.id }, tx);
+    if (!availability || availability.availableStock <= 0) {
+      throw httpError(409, 'Maaf, mobil ini sudah habis untuk jadwal tersebut.');
+    }
+    return tx.order.create({
     data: {
       orderCode: generateOrderCode(),
       customerId,
@@ -140,6 +139,7 @@ async function createBooking(customerId, data) {
       paymentExpiresAt: new Date(Date.now() + PAYMENT_TIMEOUT_MINUTES * 60000),
     },
     include: { carType: true, payment: true },
+    });
   });
 }
 
