@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CarFront, MapPin, MessageCircle, Phone, ReceiptText, Search, UserRound } from 'lucide-react';
 import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, StatusBadge, errorText, toast } from '../../components/ui';
 import { formatDateTime, formatIDR } from '../../lib/format';
+import { mapsLink } from '../../lib/maps';
 import * as A from './adminApi';
 import { Chips, Group, PageHeader, statusKey } from './ui';
 
@@ -155,9 +156,17 @@ function OrderDetail({ id, onClose }) {
             <Info icon={MapPin} label={t('admin.pickup')}>
               <p className="font-semibold">{o.pickupCity}</p>
               <p className="text-slate-500">{o.pickupAddress}</p>
+              <a href={mapsLink({ pickupLat: o.pickupLat, pickupLng: o.pickupLng, pickupAddress: o.pickupAddress, city: o.pickupCity })} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-400">
+                <MapPin className="h-3.5 w-3.5" />{o.pickupLat != null ? t('pickup.pinSaved') : t('pickup.openMaps')}
+              </a>
             </Info>
           </dl>
           {o.notes && <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm whitespace-pre-line dark:bg-slate-800/60">{o.notes}</p>}
+          {o.cancelReason && (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
+              <span className="font-semibold">{t('admin.cancelReasonLabel')}</span> {o.cancelReason}
+            </p>
+          )}
 
           <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60">
             <span className="text-sm text-slate-500">{t('admin.col.total')}</span>

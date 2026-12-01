@@ -4,6 +4,7 @@ const prisma = require('../../config/db');
 const { passwordVersion } = require('../../middleware/auth.middleware');
 const { passwordProblem, compareWithTiming } = require('../../utils/password');
 const twoFactor = require('./twoFactor');
+const { httpError } = require('../../utils/httpError');
 
 const SALT_ROUNDS = 10;
 
@@ -20,11 +21,6 @@ const publicUserSelect = {
   createdAt: true,
 };
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 // pwd = versi kata sandi. Setelah kata sandi diganti, token lama otomatis ditolak middleware.
 function signToken(user) {

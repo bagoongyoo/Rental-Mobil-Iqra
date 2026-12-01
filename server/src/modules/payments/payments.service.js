@@ -7,9 +7,11 @@
 const crypto = require('crypto');
 const cron = require('node-cron');
 const prisma = require('../../config/db');
+const { withRowLocks } = require('../../utils/locks');
 const ordersService = require('../orders/orders.service');
 const { paymentMode } = require('../../config/env');
-const { waNumber } = require('../site/site.routes');
+const { waNumber } = require('../site/site.service');
+const { httpError } = require('../../utils/httpError');
 
 /** Rekening / cara bayar untuk mode manual (ditampilkan ke pelanggan). */
 const manualInfo = () => ({
@@ -29,11 +31,6 @@ const config = () => ({
 
 const snapBase = () => (config().isProduction ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com');
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 /** Order milik pelanggan yang masih menunggu pembayaran dan belum lewat batas waktu. */
 async function getPayableOrder(customerId, orderId) {
@@ -102,17 +99,30 @@ async function startPayment(customerId, orderId) {
   return { mode, token: body.token, redirectUrl: body.redirect_url, clientKey, isProduction };
 }
 
+/** Alasan yang tampil ke admin & pelanggan saat uang masuk setelah pesanan tidak berlaku lagi. */
+const LATE_PAYMENT_REASON = 'Pembayaran diterima setelah pesanan kedaluwarsa/dibatalkan. Dana perlu dikembalikan (refund) oleh admin.';
+
 /**
- * Tandai order lunas: status order → PAID (lewat Dev 3, ikut kirim Socket.IO + email),
- * simpan data Payment, dan catat pemasukan di keuangan (Dev 1). Aman dipanggil berulang.
+ * Tandai order lunas: Payment = PAID, pemasukan tercatat di keuangan (Dev 1), dan status order
+ * berubah — semuanya di dalam SATU transaksi yang mengunci baris order (utils/locks.js), sehingga:
+ * - cron kedaluwarsa tidak bisa menyelip di antara pencatatan uang dan perubahan status;
+ * - webhook Midtrans + konfirmasi admin bersamaan hanya mencatat pemasukan sekali.
+ *
+ * Uang yang masuk setelah order EXPIRED/CANCELLED (mis. transfer VA telat) TIDAK diabaikan:
+ * pembayaran & pemasukan tetap dicatat, order menjadi CANCELLED dengan alasan "perlu refund",
+ * dan muncul tombol "Tandai refund" di panel admin.
+ * Aman dipanggil berulang.
  */
 async function markPaid(orderId, { paymentType = null, reference = null, note = null } = {}) {
-  const order = await prisma.order.findUnique({ where: { id: orderId }, include: { payment: true } });
+  const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) throw httpError(404, 'Pesanan tidak ditemukan.');
-  if (order.status !== 'WAITING_PAYMENT') return ordersService.getOrderById(order.id);
 
   const paidAt = new Date();
-  await prisma.$transaction(async (tx) => {
+  const outcome = await withRowLocks([{ table: 'orders', id: order.id }], async (tx) => {
+    const fresh = await tx.order.findUnique({ where: { id: order.id }, include: { payment: true } });
+    if (fresh.payment?.status === 'PAID') return { result: 'already' };
+    if (!['WAITING_PAYMENT', 'EXPIRED', 'CANCELLED'].includes(fresh.status)) return { result: 'already' };
+
     await tx.payment.upsert({
       where: { orderId: order.id },
       create: {
@@ -140,9 +150,21 @@ async function markPaid(orderId, { paymentType = null, reference = null, note = 
         },
       });
     }
+
+    if (fresh.status === 'WAITING_PAYMENT') {
+      await tx.order.update({ where: { id: order.id }, data: { status: 'PAID' } });
+      return { result: 'paid' };
+    }
+    await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED', cancelReason: LATE_PAYMENT_REASON } });
+    return { result: 'late', previous: fresh.status };
   });
 
-  return ordersService.updateOrderStatus(order.id, 'PAID');
+  const updated = await ordersService.getOrderById(order.id);
+  if (outcome.result !== 'already') ordersService.announceOrder(updated);
+  if (outcome.result === 'late') {
+    console.warn(`[payment] ${order.orderCode} dibayar setelah ${outcome.previous}: dicatat, order dibatalkan, perlu refund`);
+  }
+  return updated;
 }
 
 async function markExpired(orderId) {
@@ -218,6 +240,7 @@ function startExpiryJob() {
 }
 
 module.exports = {
+  LATE_PAYMENT_REASON,
   config,
   manualInfo,
   startPayment,

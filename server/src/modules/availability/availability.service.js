@@ -1,4 +1,5 @@
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 const ACTIVE_ORDER_STATUSES = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING'];
 const ACTIVE_MAINTENANCE_STATUSES = ['SCHEDULED', 'IN_PROGRESS'];
@@ -11,15 +12,11 @@ function parseDateRange(startTime, endTime) {
   const end = endTime ? new Date(endTime) : new Date(start.getTime() + 24 * 60 * 60 * 1000);
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    const err = new Error('Format tanggal startTime atau endTime tidak valid.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Format tanggal startTime atau endTime tidak valid.');
   }
 
   if (end <= start) {
-    const err = new Error('Waktu selesai (endTime) harus lebih besar dari waktu mulai (startTime).');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Waktu selesai (endTime) harus lebih besar dari waktu mulai (startTime).');
   }
 
   return { start, end };
@@ -29,7 +26,9 @@ function parseDateRange(startTime, endTime) {
  * Engine Ketersediaan (Dev 3):
  * Stok = jumlah unit tipe X yang bebas di rentang tanggal (tidak sedang disewa & tidak sedang perawatan)
  */
-async function searchAvailableCarTypes(filters = {}) {
+// Parameter `db` (opsional): klien transaksi Prisma, supaya cek stok bisa dijalankan di dalam
+// transaksi yang sama dengan penguncian baris (utils/locks.js) dan tidak terjadi pemesanan ganda.
+async function searchAvailableCarTypes(filters = {}, db = prisma) {
   const { start, end } = parseDateRange(filters.startTime, filters.endTime);
 
   const whereCarType = {};
@@ -44,7 +43,7 @@ async function searchAvailableCarTypes(filters = {}) {
   }
 
   // Ambil semua tipe mobil beserta unit, jadwal maintenance di rentang tanggal, dan order aktif yang beririsan
-  const carTypes = await prisma.carType.findMany({
+  const carTypes = await db.carType.findMany({
     where: whereCarType,
     include: {
       units: {
@@ -131,10 +130,10 @@ async function searchAvailableCarTypes(filters = {}) {
  * Mengambil daftar unit (plat nomor) yang bebas untuk tipe mobil tertentu di rentang waktu order
  * (Dipakai Admin saat menugaskan plat nomor ke order yang sudah PAID)
  */
-async function getFreeUnitsByCarType(carTypeId, startTime, endTime, excludeOrderId = null) {
+async function getFreeUnitsByCarType(carTypeId, startTime, endTime, excludeOrderId = null, db = prisma) {
   const { start, end } = parseDateRange(startTime, endTime);
 
-  const units = await prisma.carUnit.findMany({
+  const units = await db.carUnit.findMany({
     where: {
       carTypeId: Number(carTypeId),
       status: { not: 'MAINTENANCE' },
@@ -176,10 +175,10 @@ async function getFreeUnitsByCarType(carTypeId, startTime, endTime, excludeOrder
 /**
  * Mengambil daftar driver aktif & sudah disetujui yang tidak bentrok jadwal di rentang tanggal order
  */
-async function getFreeDrivers(startTime, endTime, excludeOrderId = null) {
+async function getFreeDrivers(startTime, endTime, excludeOrderId = null, db = prisma) {
   const { start, end } = parseDateRange(startTime, endTime);
 
-  const drivers = await prisma.user.findMany({
+  const drivers = await db.user.findMany({
     where: {
       role: 'DRIVER',
       isActive: true,

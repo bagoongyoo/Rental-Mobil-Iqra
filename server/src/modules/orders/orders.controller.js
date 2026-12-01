@@ -73,18 +73,12 @@ async function updateStatus(req, res, next) {
     const role = req.user?.role;
 
     if (role === 'CUSTOMER') {
-      if (order.customerId !== req.user.id) {
-        return res.status(403).json({
-          success: false,
-          message: 'Anda tidak memiliki akses ke pesanan ini.',
-        });
-      }
-      if (status !== 'CANCELLED') {
-        return res.status(403).json({
-          success: false,
-          message: 'Pelanggan hanya diizinkan membatalkan pesanan miliknya.',
-        });
-      }
+      // Pembatalan oleh pelanggan wajib lewat POST /api/bookings/:id/cancel supaya aturan
+      // "paling lambat 24 jam sebelum mulai" dan alasan batal selalu berlaku.
+      return res.status(403).json({
+        success: false,
+        message: 'Pembatalan pesanan dilakukan dari halaman pesanan Anda (POST /api/bookings/:id/cancel).',
+      });
     } else if (role === 'DRIVER') {
       if (order.driverId !== req.user.id) {
         return res.status(403).json({
@@ -105,7 +99,11 @@ async function updateStatus(req, res, next) {
       });
     }
 
-    const updated = await ordersService.updateOrderStatus(order.id, status, { notes });
+    // Catatan & alasan batal hanya dari admin; driver tidak bisa menimpa catatan pesanan.
+    const options = role === 'ADMIN'
+      ? { notes: notes || undefined, cancelReason: status === 'CANCELLED' ? req.body.reason : undefined, expectedStatus: order.status }
+      : { expectedStatus: order.status };
+    const updated = await ordersService.updateOrderStatus(order.id, status, options);
     return res.status(200).json({
       success: true,
       message: `Status order berhasil diubah menjadi ${updated.status}`,

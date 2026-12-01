@@ -4,16 +4,12 @@ const path = require('path');
 const fs = require('fs/promises');
 const sharp = require('sharp');
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 const DOC_DIR = path.join(__dirname, '../../../storage/documents');
 const DRIVER_DIR = path.join(__dirname, '../../../storage/drivers');
 const PUBLIC_FIELDS = { id: true, type: true, status: true, rejectionReason: true, verifiedAt: true, updatedAt: true };
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 function listMine(userId) {
   return prisma.userDocument.findMany({

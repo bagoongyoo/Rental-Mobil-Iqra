@@ -5,9 +5,6 @@ const paymentsService = require('./payments.service');
 
 const router = express.Router();
 
-// Order kedaluwarsa otomatis jalan begitu modul pembayaran aktif.
-paymentsService.startExpiryJob();
-
 // GET /api/payments/config — client perlu tahu mode bayar dan client key Midtrans
 router.get('/config', (req, res) => {
   const { mode, clientKey, isProduction } = paymentsService.config();

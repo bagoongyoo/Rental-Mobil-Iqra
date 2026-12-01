@@ -8,9 +8,7 @@
 // DELETE /api/account                           pelanggan  { password, confirm: "HAPUS", reason? }  soft delete
 // Admin menghapus akun pelanggan/driver lewat DELETE /api/users/:id (users.routes.js).
 const { Router } = require('express');
-const bcrypt = require('bcryptjs');
 const { z } = require('zod');
-const prisma = require('../../config/db');
 const { requireAuth } = require('../../middleware/auth.middleware');
 const { signToken, publicUserSelect } = require('../auth/auth.service');
 const { otpModes } = require('./notify');
@@ -63,9 +61,9 @@ const GENERIC_SENT = 'Jika email terdaftar, kode verifikasi sudah dikirim ke ema
 router.post('/forgot-password/otp', async (req, res) => {
   limitIp(req);
   const data = parse(z.object({ email, channel }), req.body);
-  const user = await prisma.user.findUnique({ where: { email: data.email } });
+  const user = await svc.findActiveUserByEmail(data.email);
   // Jawaban sama untuk email terdaftar / tidak, supaya daftar email pengguna tidak bisa ditebak.
-  if (!user || !user.isActive || user.deletedAt) {
+  if (!user) {
     return res.json({ success: true, message: GENERIC_SENT, data: { expiresInMin: svc.OTP_TTL_MIN, resendInSec: svc.OTP_RESEND_SEC } });
   }
   // WhatsApp dipilih tapi nomor kosong: tetap jawab umum agar tidak membocorkan isi profil.
@@ -81,8 +79,8 @@ router.post('/forgot-password/reset', async (req, res) => {
   limitIp(req, 30);
   const data = parse(z.object({ email, code, newPassword }), req.body);
   assertPasswordForEmail(data.newPassword, data.email);
-  const user = await prisma.user.findUnique({ where: { email: data.email } });
-  if (!user || !user.isActive || user.deletedAt) throw httpError(400, 'Kode tidak berlaku atau sudah kedaluwarsa. Minta kode baru.', { code: 'Kode kedaluwarsa' });
+  const user = await svc.findActiveUserByEmail(data.email);
+  if (!user) throw httpError(400, 'Kode tidak berlaku atau sudah kedaluwarsa. Minta kode baru.', { code: 'Kode kedaluwarsa' });
   await svc.consumeOtp(user.id, 'RESET_PASSWORD', data.code);
   await svc.setPassword(user.id, data.newPassword);
   res.json({ success: true, message: 'Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.' });
@@ -98,13 +96,10 @@ router.post('/password/otp', requireAuth, async (req, res) => {
 router.post('/password', requireAuth, async (req, res) => {
   const data = parse(z.object({ code, newPassword }), req.body);
   assertPasswordForEmail(data.newPassword, req.user.email);
-  const current = await prisma.user.findUnique({ where: { id: req.user.id }, select: { password: true } });
-  if (await bcrypt.compare(data.newPassword, current.password)) {
-    throw httpError(400, 'Kata sandi baru tidak boleh sama dengan yang lama.', { newPassword: 'Sama dengan kata sandi lama' });
-  }
+  await svc.assertNewPasswordDiffers(req.user.id, data.newPassword);
   await svc.consumeOtp(req.user.id, 'CHANGE_PASSWORD', data.code);
   const updated = await svc.setPassword(req.user.id, data.newPassword);
-  const user = await prisma.user.findUnique({ where: { id: updated.id }, select: publicUserSelect });
+  const user = await svc.findUser(updated.id, publicUserSelect);
   // Perangkat lain otomatis keluar; perangkat ini dapat token baru.
   res.json({ success: true, message: 'Kata sandi berhasil diganti.', data: { token: signToken(updated), user } });
 });
@@ -130,9 +125,7 @@ router.delete('/', requireAuth, async (req, res) => {
     }),
     req.body,
   );
-  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
-  // 400, bukan 401: 401 membuat aplikasi otomatis logout.
-  if (!(await bcrypt.compare(data.password, user.password))) throw httpError(400, 'Kata sandi salah.', { password: 'Kata sandi salah' });
+  const user = await svc.verifyOwnPassword(req.user.id, data.password);
   await svc.softDeleteUser(user, { reason: data.reason, by: 'SELF' });
   res.json({ success: true, message: 'Akun berhasil dihapus.' });
 });

@@ -1,18 +1,17 @@
 const prisma = require('../../config/db');
 const { getIO } = require('../../sockets');
 const { ownedDriverOrderId, isValidCoord } = require('../../utils/orderAccess');
+const { httpError } = require('../../utils/httpError');
 
 /**
  * Simpan lokasi terakhir per driver (DriverProfile) dan riwayat ringkas per order (DriverLocationLog)
  */
-async function recordDriverLocation(driverUserId, { orderId, lat, lng }) {
+async function recordDriverLocation(driverUserId, { orderId, lat, lng, accuracy = null, name = null }) {
   const parsedLat = Number(lat);
   const parsedLng = Number(lng);
 
   if (!isValidCoord(parsedLat, parsedLng)) {
-    const err = new Error('Koordinat latitude dan longitude wajib berupa angka yang valid.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Koordinat latitude dan longitude wajib berupa angka yang valid.');
   }
 
   const now = new Date();
@@ -46,11 +45,14 @@ async function recordDriverLocation(driverUserId, { orderId, lat, lng }) {
     }),
   ]);
 
+  const parsedAccuracy = accuracy != null && Number.isFinite(Number(accuracy)) ? Number(accuracy) : null;
   const locationUpdate = {
     driverId: Number(driverUserId),
+    name,
     orderId: parsedOrderId,
     lat: parsedLat,
     lng: parsedLng,
+    accuracy: parsedAccuracy,
     timestamp: now.toISOString(),
   };
 
@@ -146,18 +148,14 @@ async function getOrderTracking(orderId, requesterUser = null) {
   });
 
   if (!order) {
-    const err = new Error('Order tidak ditemukan.');
-    err.statusCode = 404;
-    throw err;
+    throw httpError(404, 'Order tidak ditemukan.');
   }
 
   const notOwner =
     (requesterUser?.role === 'CUSTOMER' && order.customerId !== requesterUser.id) ||
     (requesterUser?.role === 'DRIVER' && order.driverId !== requesterUser.id);
   if (notOwner) {
-    const err = new Error('Anda tidak memiliki izin melihat lokasi order ini.');
-    err.statusCode = 403;
-    throw err;
+    throw httpError(403, 'Anda tidak memiliki izin melihat lokasi order ini.');
   }
 
   return {

@@ -23,7 +23,7 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | POST | `/bookings` | pelanggan | buat pesanan (cek stok, cek KTP/SIM untuk lepas kunci). Opsional `pickupLat`/`pickupLng` (titik akurat, maks. 150 km dari Palu) |
 | GET | `/bookings`, `/bookings/:id` | pelanggan | pesanan sendiri |
 | GET | `/bookings/dashboard` | pelanggan | ringkasan dashboard: sewa berjalan, jadwal terdekat, tagihan, dokumen, statistik |
-| POST | `/bookings/:id/cancel` | pelanggan | batalkan |
+| POST | `/bookings/:id/cancel` | pelanggan | batalkan `{ reason? }`; yang sudah dibayar paling lambat 24 jam sebelum mulai. Alasan disimpan di `cancelReason` |
 | GET | `/payments/config` | publik | `{ mode: simulate|manual|midtrans, clientKey, isProduction, manual? }`; `manual` berisi rekening & WhatsApp untuk mode manual |
 | POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, atau token Midtrans Snap |
 | POST | `/payments/:bookingId/confirm-manual` | admin | `{ method: TRANSFER|CASH|QRIS|OTHER, reference? }` tandai lunas pembayaran di luar gateway, catat pemasukan |
@@ -64,6 +64,12 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | POST | `/drivers/me/tasks/:id/start` / `finish` | driver | mulai / selesai tugas |
 | GET | `/tracking/drivers` | admin | posisi terakhir semua driver |
 | GET | `/tracking/bookings/:id` | admin/pemilik | posisi driver + jejak order |
+
+## Catatan order
+
+- Kolom order: `pickupLat`, `pickupLng` (titik jemput akurat), `cancelReason` (alasan batal), selain `notes` dari pelanggan.
+- `PATCH /orders/:id/status`: hanya admin dan driver (driver: ONGOING/COMPLETED untuk tugasnya). Pelanggan ditolak 403 dan wajib memakai `POST /bookings/:id/cancel`. Perubahan status bersyarat (409 bila status baru saja berubah).
+- Pembayaran yang masuk setelah order EXPIRED/CANCELLED tetap dicatat; order menjadi CANCELLED dengan `cancelReason` "perlu refund".
 
 ## Socket.IO
 

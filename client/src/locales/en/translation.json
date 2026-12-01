@@ -250,7 +250,7 @@
     "customSearch": "Pick a schedule",
     "recentTitle": "Recent bookings",
     "docsTitle": "Identity check",
-    "docsReady": "ID card & licence approved. You can rent self-drive.",
+    "docsReady": "Your ID card & licence are approved and saved to your account. Future self-drive rentals need no re-verification.",
     "docsNeeded": "Upload your ID card (KTP) and driving licence (SIM) to rent self-drive.",
     "docsPending": "Our admin is reviewing your documents, usually the same day.",
     "docsRejected": "A document was rejected. Upload a clear, uncropped photo again.",
@@ -304,7 +304,8 @@
     "manualSendProof": "Send transfer receipt",
     "manualContact": "Contact the admin to pay",
     "manualProofMessage": "Hello Iqra admin, I have paid booking {{code}} for {{amount}}. Here is the payment receipt.",
-    "manualNoInfo": "The admin will contact you about how to pay."
+    "manualNoInfo": "The admin will contact you about how to pay.",
+    "cancelReason": "Cancellation reason:"
   },
   "account": {
     "title": "My account",
@@ -861,7 +862,8 @@
     "choosePayMethod": "Choose method",
     "payReference": "Reference no. / note (optional)",
     "payReferenceHint": "e.g. last 4 digits of the sender account",
-    "confirmPaymentButton": "Mark paid {{amount}}"
+    "confirmPaymentButton": "Mark paid {{amount}}",
+    "cancelReasonLabel": "Cancellation reason:"
   },
   "security": {
     "sendVia": "Send verification code via",

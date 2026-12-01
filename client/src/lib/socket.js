@@ -1,8 +1,9 @@
 import { io } from 'socket.io-client';
+import { useAuth } from './auth';
 
 // Default: domain yang sama dengan website (production: satu server; development: proxy /socket.io di Vite).
 // Isi VITE_API_URL hanya jika backend ada di domain lain.
-const API_ORIGIN = import.meta.env?.VITE_API_URL || import.meta.env?.VITE_API_BASE_URL || '';
+const API_ORIGIN = import.meta.env?.VITE_API_URL || '';
 const SOCKET_URL = API_ORIGIN ? API_ORIGIN.replace(/\/api\/?$/, '') : undefined;
 
 let socket = null;
@@ -12,7 +13,7 @@ let socket = null;
  * @param {string} token - JWT token user yang sedang login
  */
 export function connectSocket(token) {
-  const authToken = token || localStorage.getItem('token');
+  const authToken = token || useAuth.getState().token;
   if (!authToken) return null;
 
   if (socket && socket.connected) {
@@ -46,6 +47,11 @@ export function disconnectSocket() {
     socket = null;
   }
 }
+
+// Logout dari mana pun (tombol keluar, token kedaluwarsa) otomatis memutus koneksi realtime.
+useAuth.subscribe((state, prev) => {
+  if (prev.token && !state.token) disconnectSocket();
+});
 
 /**
  * Bergabung ke room order tertentu untuk menerima update status & lokasi driver live

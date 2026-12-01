@@ -1,75 +1,20 @@
-import { useAuth } from '../../../lib/auth';
-import { disconnectSocket } from '../../../lib/socket';
-
-const API_BASE_URL =
-  (typeof import.meta !== 'undefined' &&
-    (import.meta.env?.VITE_API_BASE_URL ||
-      (import.meta.env?.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : ''))) ||
-  '/api';
+// API modul driver (Dev 3). Semua permintaan lewat API client bersama (lib/api.js), jadi token,
+// alamat server (VITE_API_URL), pesan error, dan logout otomatis saat sesi habis sama dengan
+// bagian lain aplikasi. Nama fungsi dipertahankan supaya halaman driver tidak perlu berubah.
+import { API_BASE, ApiError, api, apiBlob } from '../../../lib/api';
 
 export const MAX_CONDITION_PHOTO_BYTES = 1048576; // 1 MB (1.048.576 bytes)
 
-function getStoredToken() {
+/** Pesan jaringan yang ramah untuk driver (api() memakai kode "network"). */
+async function call(path, options) {
   try {
-    const zustandToken = useAuth.getState()?.token;
-    if (zustandToken) return zustandToken;
-  } catch {
-    // Abaikan jika store belum siap
-  }
-  if (typeof window === 'undefined') return null;
-  try {
-    const direct = localStorage.getItem('token');
-    if (direct) return direct;
-    const persisted = JSON.parse(localStorage.getItem('iqra-auth') || '{}');
-    return persisted?.state?.token || null;
-  } catch {
-    return null;
-  }
-}
-
-function clearStoredSession() {
-  try {
-    disconnectSocket();
-  } catch {
-    // Abaikan jika socket tidak aktif
-  }
-  try {
-    useAuth.getState()?.logout?.();
-  } catch {
-    // Abaikan jika store tidak aktif
-  }
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-  } catch {
-    // Abaikan jika storage diblokir
-  }
-}
-
-function getAuthHeaders(isJson = true) {
-  const token = getStoredToken();
-  const headers = {};
-  if (isJson) {
-    headers['Content-Type'] = 'application/json';
-  }
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  return headers;
-}
-
-async function handleResponse(response, { clearOnUnauthorized = true } = {}) {
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401 && clearOnUnauthorized && getStoredToken()) {
-      clearStoredSession();
+    return await api(path, options);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 0) {
+      err.message = 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
     }
-    const err = new Error(data.message || `Request gagal dengan status ${response.status}`);
-    err.status = response.status;
     throw err;
   }
-  return data;
 }
 
 /**
@@ -87,7 +32,7 @@ export async function compressImageUnderLimit(file, maxBytes = MAX_CONDITION_PHO
 
     const maxDimensions = [1600, 1280, 1024, 800, 640];
     const qualities = [0.82, 0.72, 0.6, 0.48, 0.36];
-    let bestBlob = null;
+    const cleanName = (file.name || 'foto').replace(/\.\w+$/, '');
 
     for (const maxDim of maxDimensions) {
       const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
@@ -105,25 +50,10 @@ export async function compressImageUnderLimit(file, maxBytes = MAX_CONDITION_PHO
       for (const quality of qualities) {
         // eslint-disable-next-line no-await-in-loop
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-        if (blob) {
-          bestBlob = blob;
-          if (blob.size <= maxBytes) {
-            const cleanName = (file.name || 'foto').replace(/\.\w+$/, '');
-            return new File([blob], `${cleanName}-compressed.jpg`, {
-              type: 'image/jpeg',
-              lastModified: Date.now(),
-            });
-          }
+        if (blob && blob.size <= maxBytes) {
+          return new File([blob], `${cleanName}-compressed.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
         }
       }
-    }
-
-    if (bestBlob && bestBlob.size <= maxBytes) {
-      const cleanName = (file.name || 'foto').replace(/\.\w+$/, '');
-      return new File([bestBlob], `${cleanName}-compressed.jpg`, {
-        type: 'image/jpeg',
-        lastModified: Date.now(),
-      });
     }
 
     throw new Error('Gambar terlalu besar untuk dikompres di bawah batas ukuran. Silakan pilih foto lain.');
@@ -132,43 +62,23 @@ export async function compressImageUnderLimit(file, maxBytes = MAX_CONDITION_PHO
   }
 }
 
-/**
- * Mengambil gambar privat dari API menggunakan Authorization Bearer dan mengembalikan { previewUrl, blob }
- */
+/** Gambar privat dari API (dengan token) → { previewUrl, blob }, atau null bila gagal. */
 export async function fetchAuthorizedAsset(path) {
-  const token = getStoredToken();
-  if (!token) return null;
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return {
-      blob,
-      previewUrl: URL.createObjectURL(blob),
-    };
+    const blob = await apiBlob(path.replace(/^\/api/, ''));
+    return { blob, previewUrl: URL.createObjectURL(blob) };
   } catch {
     return null;
   }
 }
 
-/**
- * Cek koneksi internet ke server API sebelum driver memulai tugas
- */
+/** Cek koneksi internet ke server API sebelum driver memulai tugas. */
 export async function checkServerConnectivity() {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return false;
-  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(`${API_BASE_URL}/health`, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
+    const res = await fetch(`${API_BASE}/api/health`, { cache: 'no-store', signal: controller.signal });
     clearTimeout(timeout);
     return res.ok;
   } catch {
@@ -176,179 +86,52 @@ export async function checkServerConnectivity() {
   }
 }
 
-/**
- * Pendaftaran driver baru (FormData: name, email, password, phone, address, licenseNumber, simPhoto, profilePhoto)
- */
-export async function registerDriverApi(formData) {
-  const res = await fetch(`${API_BASE_URL}/drivers/register`, {
-    method: 'POST',
-    headers: getAuthHeaders(false),
-    body: formData,
-  });
-  return handleResponse(res, { clearOnUnauthorized: false });
-}
+/** Pendaftaran driver baru (FormData: name, email, password, phone, address, licenseNumber, simPhoto, profilePhoto). */
+export const registerDriverApi = (formData) => call('/drivers/register', { method: 'POST', body: formData, auth: false });
 
-/**
- * Login khusus driver (mendukung akun driver dari pendaftaran Dev 3, seed Dev 1, maupun tambah driver Dev 1)
- */
-export async function loginDriverApi({ email, password }) {
-  const res = await fetch(`${API_BASE_URL}/drivers/login`, {
-    method: 'POST',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({
-      email: String(email || '').trim().toLowerCase(),
-      password,
-    }),
-  });
-  return handleResponse(res, { clearOnUnauthorized: false });
-}
+/** Login khusus driver. Login gagal tidak mengeluarkan sesi lain yang sedang aktif. */
+export const loginDriverApi = ({ email, password }) =>
+  call('/drivers/login', { method: 'POST', body: { email: String(email || '').trim().toLowerCase(), password }, auth: false });
 
-/**
- * Ambil data akun aktif dari endpoint auth bersama (Dev 1: GET /api/auth/me)
- */
-export async function getAuthMeApi() {
-  const res = await fetch(`${API_BASE_URL}/auth/me`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+export const getAuthMeApi = () => call('/auth/me');
+export const getMyDriverProfileApi = () => call('/drivers/me');
 
-/**
- * Ambil profil driver yang sedang login
- */
-export async function getMyDriverProfileApi() {
-  const res = await fetch(`${API_BASE_URL}/drivers/me`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+/** Daftar tugas driver (filter: 'today' | 'active' | 'history'). */
+export const getDriverTasksApi = (filter = 'today') => call('/drivers/me/tasks', { query: { filter } });
 
-/**
- * Ambil daftar tugas driver (filter: 'today' | 'active' | 'history')
- */
-export async function getDriverTasksApi(filter = 'today') {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/tasks?filter=${encodeURIComponent(filter)}`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+/** Ubah status Siap Jalan driver (wajib gpsGranted = true & koordinat lat/lng). */
+export const setDriverReadyApi = ({ isReady, gpsGranted, lat, lng }) =>
+  call('/drivers/me/ready', { method: 'PATCH', body: { isReady, gpsGranted, lat, lng } });
 
-/**
- * Ubah status Siap Jalan driver (wajib gpsGranted = true & koordinat lat/lng)
- */
-export async function setDriverReadyApi({ isReady, gpsGranted, lat, lng }) {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/ready`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({ isReady, gpsGranted, lat, lng }),
-  });
-  return handleResponse(res);
-}
+/** Mulai tugas order (CONFIRMED -> ONGOING, wajib GPS aktif). */
+export const startDriverTaskApi = (orderId, { gpsGranted, lat, lng }) =>
+  call(`/drivers/me/tasks/${orderId}/start`, { method: 'PATCH', body: { gpsGranted, lat, lng } });
 
-/**
- * Mulai tugas order (CONFIRMED -> ONGOING, wajib GPS aktif)
- */
-export async function startDriverTaskApi(orderId, { gpsGranted, lat, lng }) {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/tasks/${orderId}/start`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({ gpsGranted, lat, lng }),
-  });
-  return handleResponse(res);
-}
+/** Selesaikan tugas order (ONGOING -> COMPLETED). */
+export const completeDriverTaskApi = (orderId, { lat, lng, notes } = {}) =>
+  call(`/drivers/me/tasks/${orderId}/complete`, { method: 'PATCH', body: { lat, lng, notes } });
 
-/**
- * Selesaikan tugas order (ONGOING -> COMPLETED)
- */
-export async function completeDriverTaskApi(orderId, { lat, lng, notes } = {}) {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/tasks/${orderId}/complete`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({ lat, lng, notes }),
-  });
-  return handleResponse(res);
-}
+/** Metadata 4 foto kondisi unit yang sudah tersimpan. */
+export const getDriverConditionPhotosApi = (orderId) => call(`/drivers/me/tasks/${orderId}/condition-photos`);
 
-/**
- * Ambil metadata 4 foto kondisi fisik unit mobil yang sudah tersimpan di server
- * GET ${API_BASE_URL}/drivers/me/tasks/${orderId}/condition-photos
- */
-export async function getDriverConditionPhotosApi(orderId) {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/tasks/${orderId}/condition-photos`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+/** Unggah 4 foto kondisi unit (maks 1 MB per foto). */
+export const uploadDriverConditionPhotosApi = (orderId, formData) =>
+  call(`/drivers/me/tasks/${orderId}/condition-photos`, { method: 'POST', body: formData });
 
-/**
- * Unggah 4 foto kondisi fisik unit mobil (maks 1 MB per foto) untuk order aktif
- * POST ${API_BASE_URL}/drivers/me/tasks/${orderId}/condition-photos
- */
-export async function uploadDriverConditionPhotosApi(orderId, formData) {
-  const res = await fetch(`${API_BASE_URL}/drivers/me/tasks/${orderId}/condition-photos`, {
-    method: 'POST',
-    headers: getAuthHeaders(false),
-    body: formData,
-  });
-  return handleResponse(res);
-}
+/** Kirim lokasi GPS driver via HTTP (cadangan selain Socket.IO). */
+export const sendDriverLocationHttpApi = ({ orderId, lat, lng }) =>
+  call('/tracking/location', { method: 'POST', body: { orderId, lat, lng } });
 
-/**
- * Kirim lokasi GPS driver via HTTP (sebagai fallback selain Socket.IO)
- */
-export async function sendDriverLocationHttpApi({ orderId, lat, lng }) {
-  const res = await fetch(`${API_BASE_URL}/tracking/location`, {
-    method: 'POST',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({ orderId, lat, lng }),
-  });
-  return handleResponse(res);
-}
+/** Lokasi semua driver aktif untuk peta admin. */
+export const getActiveDriversLocationsApi = () => call('/tracking/drivers');
 
-/**
- * Ambil semua lokasi driver aktif untuk peta Leaflet Admin
- */
-export async function getActiveDriversLocationsApi() {
-  const res = await fetch(`${API_BASE_URL}/tracking/drivers`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+/** Lokasi live driver & riwayat rute untuk 1 order (pelanggan / admin). */
+export const getOrderTrackingApi = (orderId) => call(`/tracking/orders/${orderId}`);
 
-/**
- * Ambil lokasi live driver & riwayat rute untuk 1 order (Pelanggan / Admin)
- */
-export async function getOrderTrackingApi(orderId) {
-  const res = await fetch(`${API_BASE_URL}/tracking/orders/${orderId}`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
+/** Unit (plat) & driver bebas untuk penugasan admin. */
+export const getAssignableResourcesApi = ({ carTypeId, startTime, endTime, excludeOrderId }) =>
+  call('/availability/resources', { query: { carTypeId, startTime, endTime, excludeOrderId } });
 
-/**
- * Ambil daftar unit (plat nomor) & driver bebas untuk penugasan Admin
- */
-export async function getAssignableResourcesApi({ carTypeId, startTime, endTime, excludeOrderId }) {
-  const params = new URLSearchParams({
-    carTypeId: String(carTypeId),
-    ...(startTime ? { startTime } : {}),
-    ...(endTime ? { endTime } : {}),
-    ...(excludeOrderId ? { excludeOrderId: String(excludeOrderId) } : {}),
-  });
-  const res = await fetch(`${API_BASE_URL}/availability/resources?${params.toString()}`, {
-    headers: getAuthHeaders(true),
-  });
-  return handleResponse(res);
-}
-
-/**
- * Admin menugaskan plat unit & driver ke order yang sudah PAID
- */
-export async function assignOrderUnitAndDriverApi(orderId, { carUnitId, driverId }) {
-  const res = await fetch(`${API_BASE_URL}/orders/${orderId}/assign`, {
-    method: 'PATCH',
-    headers: getAuthHeaders(true),
-    body: JSON.stringify({ carUnitId, driverId }),
-  });
-  return handleResponse(res);
-}
+/** Admin menugaskan plat unit & driver ke order yang sudah PAID. */
+export const assignOrderUnitAndDriverApi = (orderId, { carUnitId, driverId }) =>
+  call(`/orders/${orderId}/assign`, { method: 'PATCH', body: { carUnitId, driverId } });

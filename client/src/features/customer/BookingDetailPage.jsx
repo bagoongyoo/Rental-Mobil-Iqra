@@ -180,7 +180,12 @@ export function BookingDetailPage() {
         </section>
       )}
       {b.status === 'PAID' && <p className="card mb-4 p-4 text-sm text-slate-600 dark:text-slate-300">{t('detail.waitingAssign')}</p>}
-      {b.status === 'CANCELLED' && b.paidAt && <p className="card mb-4 p-4 text-sm text-slate-600 dark:text-slate-300">{t('detail.refundInfo')}</p>}
+      {b.status === 'CANCELLED' && (b.cancelReason || b.paidAt) && (
+        <div className="card mb-4 space-y-1 p-4 text-sm text-slate-600 dark:text-slate-300">
+          {b.cancelReason && <p><span className="font-semibold text-slate-900 dark:text-white">{t('detail.cancelReason')}</span> {b.cancelReason}</p>}
+          {b.paidAt && <p>{t('detail.refundInfo')}</p>}
+        </div>
+      )}
 
       {/* Posisi driver */}
       {b.status === 'ONGOING' && b.service === 'WITH_DRIVER' && (

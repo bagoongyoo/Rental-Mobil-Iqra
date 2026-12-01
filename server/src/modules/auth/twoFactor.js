@@ -15,6 +15,7 @@ const jwt = require('jsonwebtoken');
 const prisma = require('../../config/db');
 const { issueOtp, consumeOtp } = require('../account/account.service');
 const { passwordVersion } = require('../../middleware/auth.middleware');
+const { httpError } = require('../../utils/httpError');
 
 const PURPOSE = 'ADMIN_LOGIN';
 const CHALLENGE_TTL = '10m';
@@ -22,12 +23,6 @@ const CHALLENGE_TTL = '10m';
 const enabled = () => String(process.env.ADMIN_2FA || 'email').toLowerCase() !== 'off';
 const challengeSecret = () => `${process.env.JWT_SECRET}:admin-2fa-challenge`;
 
-function httpError(statusCode, message, details) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  if (details) err.details = details;
-  return err;
-}
 
 function signChallenge(user) {
   return jwt.sign({ uid: user.id, typ: 'admin-2fa', pwd: passwordVersion(user) }, challengeSecret(), {
