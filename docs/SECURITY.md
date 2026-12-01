@@ -66,6 +66,20 @@ Selama mati, log server menampilkan peringatan.
   - tombol bayar simulasi mati di production;
   - webhook Midtrans dicek tanda tangannya dan jumlahnya.
 
+## 2a. Pemesanan bersamaan (anti pemesanan ganda)
+
+Dua langkah yang harus konsisten selalu dijalankan dalam satu transaksi database yang lebih dulu mengunci baris terkait (`SELECT … FOR UPDATE`, `server/src/utils/locks.js`):
+
+| Aksi | Baris yang dikunci | Mencegah |
+|---|---|---|
+| Pelanggan membuat pesanan | tipe mobil | dua orang sama-sama mendapat mobil terakhir di jadwal yang sama |
+| Admin menugaskan unit & driver | pesanan, unit, driver | satu plat atau satu driver dipakai dua pesanan yang bentrok |
+| Pembayaran lunas (Midtrans / konfirmasi admin) | pesanan | pemasukan tercatat dua kali |
+
+Permintaan kedua menunggu beberapa milidetik, lalu menghitung dari data terbaru. Kunci ada di MySQL, jadi tetap berlaku walau server dijalankan lebih dari satu, dan lepas otomatis saat transaksi selesai.
+
+Teruji: 30 pemesanan serentak untuk stok 1 menghasilkan tepat 1 pesanan (sebelumnya 12 dari 12 lolos). Bila antrean terlalu lama (>10 detik), pengguna mendapat pesan "Sedang banyak pemesanan… coba lagi".
+
 ## 3. Data pribadi
 
 - Semua lalu lintas melalui HTTPS (Caddy). HSTS memaksa browser selalu memakai HTTPS.
