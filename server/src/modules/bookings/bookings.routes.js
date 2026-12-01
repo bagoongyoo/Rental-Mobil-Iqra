@@ -3,6 +3,7 @@ const express = require('express');
 const { z } = require('zod');
 const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
 const bookingsService = require('./bookings.service');
+const { httpError } = require('../../utils/httpError');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('CUSTOMER'));
@@ -24,9 +25,7 @@ const createSchema = z.object({
 function parse(schema, body) {
   const result = schema.safeParse(body || {});
   if (!result.success) {
-    const err = new Error(result.error.issues[0]?.message || 'Data tidak valid.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, result.error.issues[0]?.message || 'Data tidak valid.');
   }
   return result.data;
 }

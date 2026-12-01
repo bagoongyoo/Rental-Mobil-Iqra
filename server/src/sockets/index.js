@@ -1,7 +1,6 @@
 const { Server } = require('socket.io');
-const jwt = require('jsonwebtoken');
-const prisma = require('../config/db');
-const { userCanAccessOrder, ownedDriverOrderId, isValidCoord } = require('../utils/orderAccess');
+const { userCanAccessOrder } = require('../utils/orderAccess');
+const { authenticateToken } = require('../middleware/auth.middleware');
 
 let ioInstance = null;
 
@@ -50,20 +49,8 @@ function initSocket(httpServer) {
         return next(new Error('AUTH_REQUIRED: Token JWT diperlukan untuk koneksi Socket.IO'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-      const dbUser = await prisma.user.findUnique({
-        where: { id: Number(decoded.id) },
-        select: { id: true, email: true, role: true, name: true, isActive: true, isApproved: true, deletedAt: true, passwordChangedAt: true },
-      });
-
-      // Sama dengan requireAuth: akun terhapus atau token sebelum ganti kata sandi tidak berlaku.
-      const pwdVersion = dbUser?.passwordChangedAt ? new Date(dbUser.passwordChangedAt).getTime() : 0;
-      if (!dbUser || dbUser.deletedAt || (decoded.pwd || 0) !== pwdVersion) {
-        return next(new Error('AUTH_INVALID: Sesi tidak berlaku lagi, silakan masuk ulang'));
-      }
-      if (!dbUser.isActive) {
-        return next(new Error('ACCOUNT_BLOCKED: Akun tidak aktif atau diblokir oleh Admin'));
-      }
+      // Verifikasi yang sama dengan requireAuth (middleware/auth.middleware.js).
+      const dbUser = await authenticateToken(token);
       if (dbUser.role === 'DRIVER' && !dbUser.isApproved) {
         return next(new Error('DRIVER_UNAPPROVED: Akun driver belum disetujui oleh Admin'));
       }
@@ -76,7 +63,7 @@ function initSocket(httpServer) {
       };
       return next();
     } catch (err) {
-      return next(new Error('AUTH_INVALID: Token JWT tidak valid atau kedaluwarsa'));
+      return next(new Error(`${err.code || 'AUTH_INVALID'}: ${err.code ? err.message : 'Token JWT tidak valid atau kedaluwarsa'}`));
     }
   });
 
@@ -122,65 +109,12 @@ function initSocket(httpServer) {
           return;
         }
 
+        // Simpan & siarkan lewat fungsi yang sama dengan endpoint REST (tracking.service), supaya
+        // aturan validasi koordinat & kepemilikan pesanan hanya ditulis sekali.
+        // require di dalam handler: tracking.service sendiri memakai getIO() dari file ini.
+        const { recordDriverLocation } = require('../modules/tracking/tracking.service');
         const { orderId, lat, lng, accuracy } = payload || {};
-        const parsedLat = Number(lat);
-        const parsedLng = Number(lng);
-        const parsedAccuracy = accuracy != null && !Number.isNaN(Number(accuracy)) ? Number(accuracy) : null;
-
-        if (!isValidCoord(parsedLat, parsedLng)) {
-          if (typeof ack === 'function') ack({ success: false, message: 'Koordinat lat/lng tidak valid' });
-          return;
-        }
-
-        const now = new Date();
-        // Lokasi hanya disiarkan ke pesanan yang memang ditugaskan ke driver ini.
-        const parsedOrderId = await ownedDriverOrderId(userId, orderId);
-
-        // Simpan lokasi terakhir ke DriverProfile & riwayat ringkas ke DriverLocationLog
-        await Promise.all([
-          prisma.driverProfile.upsert({
-            where: { userId: Number(userId) },
-            update: {
-              lastLat: parsedLat,
-              lastLng: parsedLng,
-              lastLocationAt: now,
-            },
-            create: {
-              userId: Number(userId),
-              licenseNumber: `SIM-${userId}`,
-              lastLat: parsedLat,
-              lastLng: parsedLng,
-              lastLocationAt: now,
-            },
-          }),
-          prisma.driverLocationLog.create({
-            data: {
-              driverId: Number(userId),
-              orderId: parsedOrderId,
-              lat: parsedLat,
-              lng: parsedLng,
-              recordedAt: now,
-            },
-          }),
-        ]);
-
-        const locationUpdate = {
-          driverId: Number(userId),
-          name: socket.user.name || null,
-          orderId: parsedOrderId,
-          lat: parsedLat,
-          lng: parsedLng,
-          accuracy: parsedAccuracy,
-          timestamp: now.toISOString(),
-        };
-
-        // Kirim live update ke semua Admin (komponen peta semua driver aktif)
-        ioInstance.to('role:ADMIN').emit('driver:location:update', locationUpdate);
-
-        // Jika terkait order aktif, kirim juga ke pelanggan di room order tersebut
-        if (parsedOrderId) {
-          ioInstance.to(`order:${parsedOrderId}`).emit('driver:location:update', locationUpdate);
-        }
+        const { locationUpdate } = await recordDriverLocation(userId, { orderId, lat, lng, accuracy, name: socket.user.name });
 
         if (typeof ack === 'function') ack({ success: true, data: locationUpdate });
       } catch (error) {

@@ -1,14 +1,13 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-// Modul driver (Dev 3) membaca token dari localStorage "token", jadi disimpan juga di sana.
-function syncLegacyToken(token) {
-  try {
-    if (token) localStorage.setItem('token', token);
-    else localStorage.removeItem('token');
-  } catch {
-    /* localStorage bisa diblokir (mode privat); login tetap jalan */
-  }
+// Sesi disimpan satu kali saja (store "iqra-auth"). Kunci lama "token"/"user" dari versi
+// sebelumnya dibersihkan supaya token tidak tersimpan dua kali di browser.
+try {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+} catch {
+  /* localStorage bisa diblokir (mode privat) */
 }
 
 export const useAuth = create(
@@ -16,15 +15,9 @@ export const useAuth = create(
     (set) => ({
       token: null,
       user: null,
-      login: (token, user) => {
-        syncLegacyToken(token);
-        set({ token, user });
-      },
+      login: (token, user) => set({ token, user }),
       setUser: (user) => set({ user }),
-      logout: () => {
-        syncLegacyToken(null);
-        set({ token: null, user: null });
-      },
+      logout: () => set({ token: null, user: null }),
     }),
     { name: 'iqra-auth' },
   ),

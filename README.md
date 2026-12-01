@@ -199,6 +199,13 @@ npm run dev
 
 Kebutuhan: Node.js 22 LTS atau lebih baru, MySQL 8, Git.
 
+Test integrasi (stok, pembayaran, pembatalan) memakai database terpisah `rental_mobil_iqra_test`:
+
+```bash
+cd server
+npm test
+```
+
 Di komputer sendiri pembayaran memakai mode simulasi (tombol bayar palsu) dan kode verifikasi
 dicetak di terminal server.
 

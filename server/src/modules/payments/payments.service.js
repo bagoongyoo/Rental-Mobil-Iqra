@@ -10,7 +10,8 @@ const prisma = require('../../config/db');
 const { withRowLocks } = require('../../utils/locks');
 const ordersService = require('../orders/orders.service');
 const { paymentMode } = require('../../config/env');
-const { waNumber } = require('../site/site.routes');
+const { waNumber } = require('../site/site.service');
+const { httpError } = require('../../utils/httpError');
 
 /** Rekening / cara bayar untuk mode manual (ditampilkan ke pelanggan). */
 const manualInfo = () => ({
@@ -30,11 +31,6 @@ const config = () => ({
 
 const snapBase = () => (config().isProduction ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com');
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 /** Order milik pelanggan yang masih menunggu pembayaran dan belum lewat batas waktu. */
 async function getPayableOrder(customerId, orderId) {

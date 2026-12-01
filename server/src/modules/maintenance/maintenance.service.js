@@ -5,6 +5,7 @@
 // - Saat selesai, biaya otomatis dicatat sebagai pengeluaran kategori "Perawatan" di keuangan.
 // - Servis berkala: saat menyelesaikan, admin bisa langsung menjadwalkan servis berikutnya (N bulan lagi).
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 const TZ_OFFSET_MS = 8 * 60 * 60 * 1000; // WITA
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,11 +16,6 @@ const INCLUDE = {
   transactions: { select: { id: true, amount: true, transactionDate: true } },
 };
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 function toId(value) {
   const id = Number(value);

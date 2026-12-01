@@ -1,4 +1,5 @@
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 const ACTIVE_ORDER_STATUSES = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING'];
 const ACTIVE_MAINTENANCE_STATUSES = ['SCHEDULED', 'IN_PROGRESS'];
@@ -11,15 +12,11 @@ function parseDateRange(startTime, endTime) {
   const end = endTime ? new Date(endTime) : new Date(start.getTime() + 24 * 60 * 60 * 1000);
 
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    const err = new Error('Format tanggal startTime atau endTime tidak valid.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Format tanggal startTime atau endTime tidak valid.');
   }
 
   if (end <= start) {
-    const err = new Error('Waktu selesai (endTime) harus lebih besar dari waktu mulai (startTime).');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Waktu selesai (endTime) harus lebih besar dari waktu mulai (startTime).');
   }
 
   return { start, end };

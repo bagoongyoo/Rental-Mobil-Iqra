@@ -16,6 +16,9 @@ const server = http.createServer(app);
 // Inisialisasi Socket.IO pada HTTP server yang sama
 initSocket(server);
 
+// Cron: pesanan yang lewat batas bayar otomatis kedaluwarsa (tiap menit).
+require('./modules/payments/payments.service').startExpiryJob();
+
 server.listen(PORT, () => {
   console.log(`==================================================`);
   console.log(`🚀 Server Rental Mobil Iqra berjalan di port ${PORT} (${isProd() ? 'production' : 'development'})`);

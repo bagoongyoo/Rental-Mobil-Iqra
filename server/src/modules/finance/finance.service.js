@@ -5,6 +5,7 @@
 //               dana dikembalikan (orders.service → EXPENSE "Refund")
 //   - manual  : dicatat admin (BBM, gaji driver, pajak, dll.)
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 // Rental beroperasi di Palu (WITA, UTC+8, tanpa daylight saving), jadi batas hari dihitung di WITA.
 const TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -15,11 +16,6 @@ const CATEGORIES = {
   EXPENSE: ['BBM', 'Gaji Driver', 'Perawatan', 'Pajak & STNK', 'Asuransi', 'Cuci Mobil', 'Operasional', 'Refund', 'Lainnya'],
 };
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 // ---------- Tanggal (WITA) ----------
 

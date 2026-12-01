@@ -143,8 +143,7 @@ export function useDriverLiveLocation({ activeOrderId = null, isTaskOngoing = fa
       }
     };
 
-    const activeToken = useAuth.getState()?.token || localStorage.getItem('token');
-    connectSocket(activeToken);
+    connectSocket(useAuth.getState()?.token);
     const timer = setInterval(refresh, GPS_REFRESH_MS);
     return () => clearInterval(timer);
   }, [permissionStatus, shareLocation, isTaskOngoing, activeOrderId, saveFix]);
@@ -155,8 +154,7 @@ export function useDriverLiveLocation({ activeOrderId = null, isTaskOngoing = fa
       return undefined;
     }
 
-    const activeToken = useAuth.getState()?.token || localStorage.getItem('token');
-    connectSocket(activeToken);
+    connectSocket(useAuth.getState()?.token);
 
     const sendCurrentLocation = async () => {
       try {

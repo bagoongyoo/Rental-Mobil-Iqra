@@ -71,9 +71,7 @@ async function getOrderById(idOrCode) {
   });
 
   if (!order) {
-    const err = new Error('Order tidak ditemukan.');
-    err.statusCode = 404;
-    throw err;
+    throw httpError(404, 'Order tidak ditemukan.');
   }
 
   return order;
@@ -157,23 +155,15 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
   const order = await getOrderById(orderId);
 
   if (!['PAID', 'CONFIRMED'].includes(order.status)) {
-    const err = new Error(
-      `Penugasan unit & driver hanya bisa dilakukan pada order berstatus PAID atau CONFIRMED (status saat ini: ${order.status}).`
-    );
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, `Penugasan unit & driver hanya bisa dilakukan pada order berstatus PAID atau CONFIRMED (status saat ini: ${order.status}).`);
   }
 
   if (!carUnitId) {
-    const err = new Error('Unit mobil (plat nomor / carUnitId) wajib dipilih.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Unit mobil (plat nomor / carUnitId) wajib dipilih.');
   }
 
   if (order.serviceType === 'WITH_DRIVER' && !driverId) {
-    const err = new Error('Order dengan layanan WITH_DRIVER wajib memilih driver (driverId).');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Order dengan layanan WITH_DRIVER wajib memilih driver (driverId).');
   }
 
   // Cek & simpan dalam satu transaksi yang mengunci pesanan, unit, dan driver terkait (utils/locks.js),
@@ -187,9 +177,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     async (tx) => {
   const current = await tx.order.findUnique({ where: { id: order.id }, select: { status: true } });
   if (!['PAID', 'CONFIRMED'].includes(current?.status)) {
-    const err = new Error('Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
-    err.statusCode = 409;
-    throw err;
+    throw httpError(409, 'Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
   }
 
   // Validasi ketersediaan unit mobil pada rentang waktu order
@@ -202,9 +190,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
   );
   const isUnitFree = freeUnits.some((u) => u.id === Number(carUnitId));
   if (!isUnitFree) {
-    const err = new Error('Unit mobil (plat nomor) yang dipilih tidak tersedia atau sedang dipakai pada jadwal tersebut.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Unit mobil (plat nomor) yang dipilih tidak tersedia atau sedang dipakai pada jadwal tersebut.');
   }
 
   // Jika menggunakan driver, validasi driver sudah disetujui dan tidak bentrok jadwal
@@ -212,9 +198,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id, tx);
     const isDriverFree = freeDrivers.some((d) => d.id === Number(driverId));
     if (!isDriverFree) {
-      const err = new Error('Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');
-      err.statusCode = 400;
-      throw err;
+      throw httpError(400, 'Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');
     }
   }
 

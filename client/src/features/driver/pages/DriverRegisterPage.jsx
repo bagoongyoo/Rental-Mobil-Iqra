@@ -66,10 +66,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
   const setAuthLogin = useAuth((s) => s.login);
   const logout = useDriverLogout();
 
-  const isDriverLoggedIn = Boolean(
-    (authToken && authUser?.role === 'DRIVER') ||
-      (typeof window !== 'undefined' && localStorage.getItem('token') && (!authUser || authUser.role === 'DRIVER'))
-  );
+  const isDriverLoggedIn = Boolean(authToken && authUser?.role === 'DRIVER');
 
   const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
