@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs/promises');
 const sharp = require('sharp');
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 
 // Foto tipe mobil bersifat publik, disimpan di storage/cars (folder storage/ tidak di-commit).
 const PHOTO_DIR = path.join(__dirname, '../../../storage/cars');
@@ -11,11 +12,6 @@ const PHOTO_URL_PREFIX = '/api/cars/photos/';
 // Order yang masih berjalan: unit/tipe tidak boleh dihapus atau diubah sembarangan.
 const ACTIVE_ORDER_STATUSES = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING'];
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 function toId(value, label) {
   const id = Number(value);

@@ -18,6 +18,7 @@ const PACKAGES = {
 
 // Mode bayar manual butuh waktu lebih lama (transfer lalu dicek admin), default 3 jam.
 const PAYMENT_TIMEOUT_MINUTES = Number(process.env.PAYMENT_TIMEOUT_MINUTES || (require('../../config/env').paymentMode() === 'manual' ? 180 : 60));
+const { httpError } = require('../../utils/httpError');
 const CANCELLABLE = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED'];
 
 // Rencana pemesanan dibatasi paling jauh 3 bulan dari hari ini (sama dengan kalender di client).
@@ -33,11 +34,6 @@ function latestStartTime(now = new Date()) {
   return new Date(limit.getTime() + 86400000 - 1000 - WITA_OFFSET_MS);
 }
 
-function httpError(statusCode, message) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-}
 
 function addDays(date, n) {
   return new Date(date.getTime() + n * 86400000);
@@ -106,13 +102,9 @@ async function createBooking(customerId, data) {
 
   const endTime = computeEndTime(data.packageType, data.startTime, data.duration);
 
-  // Titik GPS / pin peta (opsional) disimpan sebagai tautan peta di catatan,
-  // supaya skema bersama tidak perlu kolom baru.
-  const notes = [data.notes, data.pickupLat != null && data.pickupLng != null
-    ? `Titik lokasi: https://maps.google.com/?q=${data.pickupLat},${data.pickupLng}`
-    : null]
-    .filter(Boolean)
-    .join('\n') || null;
+  // Titik GPS / pin peta (opsional) disimpan di kolom pickupLat & pickupLng.
+  const hasPin = data.pickupLat != null && data.pickupLng != null;
+  const notes = data.notes || null;
 
   // Cek stok + simpan pesanan dalam satu transaksi yang mengunci baris tipe mobil ini, supaya
   // dua pelanggan yang memesan bersamaan tidak sama-sama lolos saat stok tinggal satu (utils/locks.js).
@@ -136,6 +128,8 @@ async function createBooking(customerId, data) {
       duration: data.duration,
       totalPrice: unitPrice * data.duration,
       notes,
+      pickupLat: hasPin ? data.pickupLat : null,
+      pickupLng: hasPin ? data.pickupLng : null,
       paymentExpiresAt: new Date(Date.now() + PAYMENT_TIMEOUT_MINUTES * 60000),
     },
     include: { carType: true, payment: true },
@@ -163,8 +157,10 @@ async function cancelMyBooking(customerId, id, reason) {
   if (order.status !== 'WAITING_PAYMENT' && order.startTime.getTime() - Date.now() < 24 * 3600000) {
     throw httpError(400, 'Pembatalan pesanan yang sudah dibayar paling lambat 24 jam sebelum mulai. Hubungi admin.');
   }
-  const notes = reason ? [order.notes, `Alasan batal: ${reason}`].filter(Boolean).join('\n') : undefined;
-  return ordersService.updateOrderStatus(order.id, 'CANCELLED', { notes });
+  return ordersService.updateOrderStatus(order.id, 'CANCELLED', {
+    cancelReason: reason || 'Dibatalkan pelanggan',
+    expectedStatus: order.status,
+  });
 }
 
 /** Ringkasan untuk dashboard pelanggan. */

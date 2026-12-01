@@ -13,12 +13,6 @@ export function useDriverLogout() {
   const navigate = useNavigate();
   return () => {
     disconnectSocket();
-    try {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-    } catch {
-      // storage diblokir: abaikan
-    }
     logout();
     navigate('/driver/daftar', { replace: true });
   };

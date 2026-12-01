@@ -5,18 +5,13 @@ const bcrypt = require('bcryptjs');
 const prisma = require('../../config/db');
 const { exposeDevCode, sendOtp } = require('./notify');
 const { updateOrderStatus } = require('../orders/orders.service');
+const { httpError } = require('../../utils/httpError');
 
 const OTP_TTL_MIN = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_SEC = 60;
 const OTP_MAX_PER_HOUR = 5;
 
-function httpError(statusCode, message, details) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  if (details) err.details = details;
-  return err;
-}
 
 const hashCode = (userId, code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${userId}:${code}`).digest('hex');
 
@@ -159,7 +154,34 @@ async function softDeleteUser(user, { reason, by }) {
   return { cancelledUnpaid: unpaid.length };
 }
 
+/** Akun yang boleh menerima kode lupa kata sandi (aktif & belum dihapus), atau null. */
+async function findActiveUserByEmail(email) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  return user && user.isActive && !user.deletedAt ? user : null;
+}
+
+/** Tolak kata sandi baru yang sama dengan kata sandi sekarang. */
+async function assertNewPasswordDiffers(userId, newPassword) {
+  const current = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+  if (await bcrypt.compare(newPassword, current.password)) {
+    throw httpError(400, 'Kata sandi baru tidak boleh sama dengan yang lama.', { newPassword: 'Sama dengan kata sandi lama' });
+  }
+}
+
+const findUser = (id, select) => prisma.user.findUnique({ where: { id }, ...(select ? { select } : {}) });
+
+/** Cek kata sandi pemilik akun sebelum tindakan berbahaya (hapus akun). 400, bukan 401 (401 = logout otomatis). */
+async function verifyOwnPassword(userId, password) {
+  const user = await findUser(userId);
+  if (!(await bcrypt.compare(password, user.password))) throw httpError(400, 'Kata sandi salah.', { password: 'Kata sandi salah' });
+  return user;
+}
+
 module.exports = {
+  findActiveUserByEmail,
+  assertNewPasswordDiffers,
+  findUser,
+  verifyOwnPassword,
   OTP_TTL_MIN,
   OTP_RESEND_SEC,
   httpError,

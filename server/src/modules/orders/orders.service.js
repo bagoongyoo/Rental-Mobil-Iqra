@@ -1,4 +1,5 @@
 const prisma = require('../../config/db');
+const { httpError } = require('../../utils/httpError');
 const { withRowLocks } = require('../../utils/locks');
 const { emitOrderStatusUpdate } = require('../../sockets');
 const { sendOrderStatusEmail } = require('../../utils/mailer');
@@ -70,84 +71,81 @@ async function getOrderById(idOrCode) {
   });
 
   if (!order) {
-    const err = new Error('Order tidak ditemukan.');
-    err.statusCode = 404;
-    throw err;
+    throw httpError(404, 'Order tidak ditemukan.');
   }
 
   return order;
 }
 
 /**
- * Ubah status order sesuai alur state machine + sinkronisasi status CarUnit + kirim Email & Socket.IO
+ * Ubah status order sesuai alur state machine + sinkronisasi status CarUnit + kirim Email & Socket.IO.
+ *
+ * Perubahan bersifat BERSYARAT: hanya berhasil bila status di database masih sama dengan yang dibaca
+ * (updateMany where { id, status }). Bila proses lain lebih dulu mengubahnya (cron kedaluwarsa,
+ * pembayaran masuk, admin lain), tidak ada yang tertimpa: jawaban 409 "status baru saja berubah".
+ *
+ * options: { force, notes (admin), cancelReason, expectedStatus }
  */
 async function updateOrderStatus(orderId, nextStatus, options = {}) {
   const order = await getOrderById(orderId);
 
+  if (options.expectedStatus && order.status !== options.expectedStatus) {
+    throw httpError(409, 'Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
+  }
   if (order.status === nextStatus) {
     return order;
   }
 
   if (!options.force && !canTransitionStatus(order.status, nextStatus)) {
-    const err = new Error(
+    throw httpError(
+      400,
       `Transisi status tidak valid dari ${order.status} ke ${nextStatus}. Status yang diizinkan: ${(
         ALLOWED_STATUS_TRANSITIONS[order.status] || []
       ).join(', ') || 'tidak ada'}`
     );
-    err.statusCode = 400;
-    throw err;
   }
 
   // Jika order hendak dimulai (ONGOING), pastikan unit plat sudah ditugaskan
   if (nextStatus === 'ONGOING' && !order.carUnitId) {
-    const err = new Error('Order belum memiliki unit mobil (plat nomor) yang ditugaskan.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Order belum memiliki unit mobil (plat nomor) yang ditugaskan.');
   }
 
+  const data = { status: nextStatus };
+  if (options.notes) data.notes = options.notes;
+  if (options.cancelReason) data.cancelReason = String(options.cancelReason).trim().slice(0, 255);
+
   const updatedOrder = await prisma.$transaction(async (tx) => {
-    const updated = await tx.order.update({
-      where: { id: order.id },
-      data: {
-        status: nextStatus,
-        ...(options.notes ? { notes: options.notes } : {}),
-      },
-      include: ORDER_INCLUDE,
-    });
+    const { count } = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data });
+    if (count === 0) {
+      throw httpError(409, 'Status pesanan baru saja berubah oleh proses lain. Muat ulang lalu coba lagi.');
+    }
+    const updated = await tx.order.findUnique({ where: { id: order.id }, include: ORDER_INCLUDE });
 
     // Sinkronisasi status unit mobil fisik
     if (updated.carUnitId) {
       if (nextStatus === 'ONGOING') {
-        await tx.carUnit.update({
-          where: { id: updated.carUnitId },
-          data: { status: 'RENTED' },
-        });
+        await tx.carUnit.update({ where: { id: updated.carUnitId }, data: { status: 'RENTED' } });
       } else if (['COMPLETED', 'CANCELLED', 'REFUNDED', 'EXPIRED'].includes(nextStatus)) {
-        await tx.carUnit.update({
-          where: { id: updated.carUnitId },
-          data: { status: 'AVAILABLE' },
-        });
+        await tx.carUnit.update({ where: { id: updated.carUnitId }, data: { status: 'AVAILABLE' } });
       }
     }
 
     // Jika status berubah menjadi REFUNDED dan ada data Payment, update status payment juga
     if (nextStatus === 'REFUNDED' && updated.payment) {
-      await tx.payment.update({
-        where: { id: updated.payment.id },
-        data: { status: 'REFUNDED' },
-      });
+      await tx.payment.update({ where: { id: updated.payment.id }, data: { status: 'REFUNDED' } });
     }
 
     return updated;
   });
 
-  // Kirim update realtime ke pelanggan, driver, dan admin via Socket.IO
-  emitOrderStatusUpdate(updatedOrder);
-
-  // Kirim email notifikasi perubahan status (async tanpa memblokir response)
-  sendOrderStatusEmail(updatedOrder).catch(() => {});
-
+  announceOrder(updatedOrder);
   return updatedOrder;
+}
+
+/** Kirim update realtime (Socket.IO) dan email status ke pihak terkait, tanpa memblokir response. */
+function announceOrder(order) {
+  emitOrderStatusUpdate(order);
+  sendOrderStatusEmail(order).catch(() => {});
 }
 
 /**
@@ -157,23 +155,15 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
   const order = await getOrderById(orderId);
 
   if (!['PAID', 'CONFIRMED'].includes(order.status)) {
-    const err = new Error(
-      `Penugasan unit & driver hanya bisa dilakukan pada order berstatus PAID atau CONFIRMED (status saat ini: ${order.status}).`
-    );
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, `Penugasan unit & driver hanya bisa dilakukan pada order berstatus PAID atau CONFIRMED (status saat ini: ${order.status}).`);
   }
 
   if (!carUnitId) {
-    const err = new Error('Unit mobil (plat nomor / carUnitId) wajib dipilih.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Unit mobil (plat nomor / carUnitId) wajib dipilih.');
   }
 
   if (order.serviceType === 'WITH_DRIVER' && !driverId) {
-    const err = new Error('Order dengan layanan WITH_DRIVER wajib memilih driver (driverId).');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Order dengan layanan WITH_DRIVER wajib memilih driver (driverId).');
   }
 
   // Cek & simpan dalam satu transaksi yang mengunci pesanan, unit, dan driver terkait (utils/locks.js),
@@ -187,9 +177,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     async (tx) => {
   const current = await tx.order.findUnique({ where: { id: order.id }, select: { status: true } });
   if (!['PAID', 'CONFIRMED'].includes(current?.status)) {
-    const err = new Error('Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
-    err.statusCode = 409;
-    throw err;
+    throw httpError(409, 'Status pesanan baru saja berubah. Muat ulang lalu coba lagi.');
   }
 
   // Validasi ketersediaan unit mobil pada rentang waktu order
@@ -202,9 +190,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
   );
   const isUnitFree = freeUnits.some((u) => u.id === Number(carUnitId));
   if (!isUnitFree) {
-    const err = new Error('Unit mobil (plat nomor) yang dipilih tidak tersedia atau sedang dipakai pada jadwal tersebut.');
-    err.statusCode = 400;
-    throw err;
+    throw httpError(400, 'Unit mobil (plat nomor) yang dipilih tidak tersedia atau sedang dipakai pada jadwal tersebut.');
   }
 
   // Jika menggunakan driver, validasi driver sudah disetujui dan tidak bentrok jadwal
@@ -212,9 +198,7 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
     const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id, tx);
     const isDriverFree = freeDrivers.some((d) => d.id === Number(driverId));
     if (!isDriverFree) {
-      const err = new Error('Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');
-      err.statusCode = 400;
-      throw err;
+      throw httpError(400, 'Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');
     }
   }
 
@@ -251,13 +235,19 @@ async function expireOverdueOrders() {
 
   const results = [];
   for (const order of overdueOrders) {
-    const updated = await updateOrderStatus(order.id, 'EXPIRED');
-    results.push(updated);
+    try {
+      // Bersyarat: bila pembayaran masuk tepat saat ini, pembayaran yang menang dan pesanan tidak kedaluwarsa.
+      results.push(await updateOrderStatus(order.id, 'EXPIRED', { expectedStatus: 'WAITING_PAYMENT' }));
+    } catch (err) {
+      if (err.statusCode !== 409) throw err;
+    }
   }
   return results;
 }
 
 module.exports = {
+  ORDER_INCLUDE,
+  announceOrder,
   ALLOWED_STATUS_TRANSITIONS,
   canTransitionStatus,
   listOrders,

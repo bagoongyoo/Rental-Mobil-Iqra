@@ -78,6 +78,12 @@ Dua langkah yang harus konsisten selalu dijalankan dalam satu transaksi database
 
 Permintaan kedua menunggu beberapa milidetik, lalu menghitung dari data terbaru. Kunci ada di MySQL, jadi tetap berlaku walau server dijalankan lebih dari satu, dan lepas otomatis saat transaksi selesai.
 
+Perubahan status pesanan juga **bersyarat**: hanya berhasil bila status di database belum diubah proses lain (`updateMany where { id, status }`, jika tidak → 409). Jadi cron kedaluwarsa, pembayaran, dan admin tidak saling menimpa.
+
+Pembayaran yang masuk setelah pesanan kedaluwarsa atau dibatalkan (misalnya transfer VA yang telat) **tidak diabaikan**: uang tetap dicatat, pesanan menjadi *Dibatalkan* dengan alasan "perlu refund", dan tombol *Tandai refund* muncul di panel admin.
+
+Pelanggan hanya bisa membatalkan lewat halaman pesanan (`POST /api/bookings/:id/cancel`), sehingga aturan "paling lambat 24 jam sebelum mulai" selalu berlaku.
+
 Teruji: 30 pemesanan serentak untuk stok 1 menghasilkan tepat 1 pesanan (sebelumnya 12 dari 12 lolos). Bila antrean terlalu lama (>10 detik), pengguna mendapat pesan "Sedang banyak pemesanan… coba lagi".
 
 ## 3. Data pribadi
