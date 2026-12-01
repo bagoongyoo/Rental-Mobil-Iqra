@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListChecks, LogOut, UserRound } from 'lucide-react';
+import { ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
 import { LangToggle, Logo, ThemeToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
@@ -37,6 +37,7 @@ export function DriverLayout() {
 
   const items = [
     { to: '/driver', end: true, icon: ListChecks, label: t('driver.nav.tasks') },
+    { to: '/driver/absen', icon: ScanFace, label: 'Absen Trip' },
     { to: '/driver/daftar', icon: UserRound, label: t('driver.nav.profile') },
   ];
 
@@ -90,21 +91,56 @@ export function DriverLayout() {
           <Outlet />
         </main>
 
-        {/* Navigasi bawah HP */}
+        {/* Navigasi bawah HP (dengan tombol tengah bulat menonjol untuk Absen Trip) */}
         {isDriver && (
-          <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-950/95">
-            <div className="grid grid-cols-2">
-              {items.map((n) => (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  end={n.end}
-                  className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}
-                >
-                  <n.icon className="h-5 w-5" />
-                  {n.label}
-                </NavLink>
-              ))}
+          <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-950/95">
+            <div className="mx-auto grid max-w-md grid-cols-3 items-end px-2">
+              {items.map((n) => {
+                const isCenterAction = n.to === '/driver/absen';
+                if (isCenterAction) {
+                  return (
+                    <NavLink
+                      key={n.to}
+                      to={n.to}
+                      className={({ isActive }) =>
+                        `flex flex-col items-center pb-1.5 text-[11px] font-bold transition ${
+                          isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-300'
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <span
+                            className={`-mt-5 mb-1 grid h-13 w-13 place-items-center rounded-full shadow-md ring-4 ring-white transition dark:ring-slate-950 ${
+                              isActive
+                                ? 'bg-brand-700 text-white dark:bg-brand-500 dark:text-slate-950'
+                                : 'bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-600'
+                            }`}
+                          >
+                            <n.icon className="h-6 w-6" />
+                          </span>
+                          <span>{n.label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  );
+                }
+                return (
+                  <NavLink
+                    key={n.to}
+                    to={n.to}
+                    end={n.end}
+                    className={({ isActive }) =>
+                      `flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${
+                        isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400'
+                      }`
+                    }
+                  >
+                    <n.icon className="h-5 w-5" />
+                    {n.label}
+                  </NavLink>
+                );
+              })}
             </div>
           </nav>
         )}

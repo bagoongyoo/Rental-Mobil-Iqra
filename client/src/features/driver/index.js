@@ -1,5 +1,6 @@
 export { DriverRegisterPage } from './pages/DriverRegisterPage';
 export { DriverDashboardPage } from './pages/DriverDashboardPage';
+export { DriverAttendancePage } from './pages/DriverAttendancePage';
 export { AdminDriverLiveMap } from './components/AdminDriverLiveMap';
 export { CustomerDriverMap } from './components/CustomerDriverMap';
 export { AdminOrderAssignmentPanel } from './components/AdminOrderAssignmentPanel';
