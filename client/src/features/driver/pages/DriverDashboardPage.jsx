@@ -1,25 +1,27 @@
-// Dashboard Tugas Driver (logika Dev 3):
-// Tema ringan & bersih: Header sapaan + avatar, 3 kartu ringkasan pastel (Hari ini, Aktif, Riwayat),
-// kartu daftar tugas bergaya Recent Activity, dan grafik Ringkasan Trip dari data nyata.
+// Dashboard Tugas Driver (Dev 3 — Ringkas & Ramah Driver, Light & Dark Mode):
+// Minim teks agar mudah dibaca sekilas oleh driver: sapaan singkat, 2 kartu angka utama,
+// kotak tugas ringkas langsung ke Absen Wajah, dan grafik trip sederhana.
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
-  CalendarClock,
+  ArrowRight,
+  ArrowUpRight,
   Car,
-  Check,
   CheckCircle2,
   Clock,
+  Flag,
+  FlaskConical,
   History,
-  LocateFixed,
   LogOut,
   MapPin,
   Navigation,
   Phone,
-  Play,
+  Radio,
   RefreshCw,
   ScanFace,
+  Trash2,
   UserRound,
   WifiOff,
 } from 'lucide-react';
@@ -27,25 +29,23 @@ import {
   fetchAuthorizedAsset,
   getMyDriverProfileApi,
   getDriverTasksApi,
-  startDriverTaskApi,
-  completeDriverTaskApi,
 } from '../api/driverApi';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { useDriverLiveLocation } from '../hooks/useDriverLiveLocation';
+import {
+  IS_DEV_MODE,
+  addDevDemoTask,
+  loadDevDemoTasks,
+  loadTripProgressMeta,
+  removeDevDemoTaskById,
+} from '../utils/tripSession';
 import { connectSocket } from '../../../lib/socket';
 import { useAuth } from '../../../lib/auth';
 import { formatDateTime } from '../../../lib/format';
-import { Badge, Button, EmptyState, Modal, Segmented, Spinner } from '../../../components/ui';
+import { Badge, Button, EmptyState, Modal, Spinner } from '../../../components/ui';
 import { useDriverLogout } from '../DriverLayout';
 
 const STATUS_TONE = { CONFIRMED: 'blue', ONGOING: 'brand', COMPLETED: 'slate', CANCELLED: 'red' };
-
-const STATUS_ICON_BG = {
-  CONFIRMED: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
-  ONGOING: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
-  COMPLETED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-  CANCELLED: 'bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300',
-};
 
 const DAY_LABELS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const DAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -110,17 +110,24 @@ function buildPickupMapsUrl(task) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query || 'Palu')}`;
 }
 
+function formatShortTime(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
 /** Hitung statistik trip nyata 7 hari terakhir atau 4 minggu terakhir untuk grafik ringkasan. */
 function buildTripSeries(allOrders, range, isEnglish) {
   const uniqueMap = new Map();
   allOrders.forEach((o) => {
-    if (o?.id != null) uniqueMap.set(o.id, o);
+    if (o?.id != null) uniqueMap.set(String(o.id), o);
   });
   const list = Array.from(uniqueMap.values());
   const now = new Date();
 
   if (range === 'month') {
-    const buckets = Array.from({ length: 4 }, (_, idx) => {
+    return Array.from({ length: 4 }, (_, idx) => {
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (3 - idx) * 7 - 6, 0, 0, 0);
       const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (3 - idx) * 7, 23, 59, 59);
       const count = list.filter((o) => {
@@ -129,7 +136,6 @@ function buildTripSeries(allOrders, range, isEnglish) {
       }).length;
       return { label: isEnglish ? `W${idx + 1}` : `M${idx + 1}`, count };
     });
-    return buckets;
   }
 
   const dayNames = isEnglish ? DAY_LABELS_EN : DAY_LABELS_ID;
@@ -146,13 +152,13 @@ function buildTripSeries(allOrders, range, isEnglish) {
   });
 }
 
-/** Grafik area halus SVG untuk Ringkasan Trip (mengikuti gaya kartu grafik bawah referensi). */
+/** Grafik area halus yang adaptif (Light & Dark Mode). */
 function TripOverviewChart({ series }) {
   const width = 320;
-  const height = 104;
+  const height = 116;
   const padX = 16;
-  const padTop = 14;
-  const padBottom = 14;
+  const padTop = 30;
+  const padBottom = 12;
   const maxVal = Math.max(1, ...series.map((s) => s.count));
   const stepX = series.length > 1 ? (width - padX * 2) / (series.length - 1) : 0;
 
@@ -160,8 +166,18 @@ function TripOverviewChart({ series }) {
     const x = padX + idx * stepX;
     const ratio = item.count / maxVal;
     const y = height - padBottom - ratio * (height - padTop - padBottom);
-    return { x, y, ...item };
+    return { x, y, idx, ...item };
   });
+
+  let highlightIdx = points.length - 1;
+  let bestCount = -1;
+  points.forEach((pt, idx) => {
+    if (pt.count >= bestCount) {
+      bestCount = pt.count;
+      highlightIdx = idx;
+    }
+  });
+  const activePt = points[highlightIdx] || points[0];
 
   const linePath = points
     .map((pt, idx) => {
@@ -177,81 +193,119 @@ function TripOverviewChart({ series }) {
       ? `${linePath} L ${points[points.length - 1].x} ${height - padBottom} L ${points[0].x} ${height - padBottom} Z`
       : '';
 
+  const bubbleWidth = 56;
+  const bubbleX = activePt
+    ? Math.max(6, Math.min(width - bubbleWidth - 6, activePt.x - bubbleWidth / 2))
+    : width - bubbleWidth - 8;
+  const bubbleY = activePt ? Math.max(2, activePt.y - 28) : 4;
+
   return (
     <div className="space-y-1.5">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-28 w-full overflow-visible" role="img" aria-label="Grafik ringkasan trip">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-28 w-full overflow-visible"
+        role="img"
+        aria-label="Grafik trip"
+      >
         <defs>
-          <linearGradient id="driverTripArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#159676" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#159676" stopOpacity="0.02" />
+          <linearGradient id="driverMintArea" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#4C8B74" stopOpacity="0.26" />
+            <stop offset="85%" stopColor="#4C8B74" stopOpacity="0.03" />
+            <stop offset="100%" stopColor="#4C8B74" stopOpacity="0" />
           </linearGradient>
         </defs>
 
-        {/* Garis bantu halus horizontal */}
-        {[0.25, 0.5, 0.75, 1].map((frac) => {
-          const y = padTop + (height - padTop - padBottom) * frac;
-          return (
-            <line
-              key={frac}
-              x1={padX}
-              y1={y}
-              x2={width - padX}
-              y2={y}
-              className="stroke-slate-200/80 dark:stroke-slate-800"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-          );
-        })}
+        {points.map((pt) => (
+          <line
+            key={`v-${pt.label}-${pt.idx}`}
+            x1={pt.x}
+            y1={padTop - 4}
+            x2={pt.x}
+            y2={height - padBottom}
+            className="stroke-[#DDEBE4] dark:stroke-white/[0.06]"
+            strokeWidth="1"
+            strokeDasharray="3 4"
+          />
+        ))}
 
-        {areaPath && <path d={areaPath} fill="url(#driverTripArea)" />}
+        {areaPath && <path d={areaPath} fill="url(#driverMintArea)" />}
         {linePath && (
           <path
             d={linePath}
             fill="none"
-            className="stroke-brand-600 dark:stroke-brand-400"
-            strokeWidth="2.5"
+            className="stroke-[#2E6E5A] dark:stroke-[#8FB8A6]"
+            strokeWidth="2.75"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
         )}
 
-        {points.map((pt) => (
-          <circle
-            key={pt.label}
-            cx={pt.x}
-            cy={pt.y}
-            r="3.5"
-            className="fill-white stroke-brand-600 dark:fill-slate-900 dark:stroke-brand-400"
-            strokeWidth="2"
-          />
-        ))}
+        {activePt && (
+          <g>
+            <circle cx={activePt.x} cy={activePt.y} r="8" className="fill-[#2F6F5B]/20 dark:fill-[#8FB8A6]/22" />
+            <circle
+              cx={activePt.x}
+              cy={activePt.y}
+              r="4"
+              className="fill-white stroke-[#2E6E5A] dark:fill-[#0E1614] dark:stroke-[#8FB8A6]"
+              strokeWidth="2.5"
+            />
+            <rect
+              x={bubbleX}
+              y={bubbleY}
+              width={bubbleWidth}
+              height="20"
+              rx="10"
+              className="fill-[#1F352E] dark:fill-white"
+            />
+            <text
+              x={bubbleX + bubbleWidth / 2}
+              y={bubbleY + 13.5}
+              textAnchor="middle"
+              className="fill-[#FFFFFF] dark:fill-[#121C19]"
+              fontSize="10"
+              fontWeight="700"
+            >
+              {activePt.count} trip
+            </text>
+          </g>
+        )}
       </svg>
 
-      <div className="flex items-center justify-between px-2 text-[11px] font-medium text-slate-400 tabular-nums">
-        {series.map((s) => (
-          <span key={s.label}>{s.label}</span>
+      <div className="flex items-center justify-between px-1 text-[11px] font-medium tabular-nums">
+        {series.map((s, idx) => (
+          <span
+            key={`${s.label}-${idx}`}
+            className={`rounded-full px-2 py-0.5 transition ${
+              idx === highlightIdx
+                ? 'bg-[#EBF1EE] font-bold text-[#104435] dark:bg-white/12 dark:text-white'
+                : 'text-[#6A8178] dark:text-[#768C83]'
+            }`}
+          >
+            {s.label}
+          </span>
         ))}
       </div>
     </div>
   );
 }
 
-/** Kotak pesan sukses / gagal. */
+/** Kotak pesan singkat sukses / gagal. */
 function Notice({ type = 'error', children, action }) {
   const ok = type === 'success';
   return (
     <div
       role={ok ? 'status' : 'alert'}
-      className={`flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-sm ${
+      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
         ok
-          ? 'bg-brand-50 text-brand-900 dark:bg-brand-950/60 dark:text-brand-200'
-          : 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+          ? 'border-[#CFDCD5] bg-[#EBF1EE] text-[#0F4938] dark:border-[#8FB8A6]/35 dark:bg-[#13221D] dark:text-[#9BC0B0]'
+          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/60 dark:text-red-300'
       }`}
     >
-      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
-      <div className="min-w-0 flex-1 space-y-2">
+      {ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertTriangle className="h-4 w-4 shrink-0" />}
+      <div className="min-w-0 flex-1">
         <p>{children}</p>
-        {action}
+        {action && <div className="mt-2">{action}</div>}
       </div>
     </div>
   );
@@ -267,6 +321,7 @@ export function DriverDashboardPage() {
   const [profile, setProfile] = useState(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
   const [tasksByFilter, setTasksByFilter] = useState({ today: [], active: [], history: [] });
+  const [devDemoTasks, setDevDemoTasks] = useState(() => loadDevDemoTasks());
   const [taskFilter, setTaskFilter] = useState('today');
   const [chartRange, setChartRange] = useState('week'); // 'week' | 'month'
   const [selectedTask, setSelectedTask] = useState(null);
@@ -274,23 +329,31 @@ export function DriverDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [accountBlockedError, setAccountBlockedError] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
   const [alertMsg, setAlertMsg] = useState(null);
 
-  const tasksSectionRef = useRef(null);
   const profilePhotoUrlRef = useRef(profilePhotoUrl);
   profilePhotoUrlRef.current = profilePhotoUrl;
 
   const { isOnline, isChecking, verifyConnectionBeforeAction } = useNetworkStatus();
 
-  const tasks = tasksByFilter[taskFilter] || [];
+  const mergedTasksByFilter = useMemo(() => {
+    if (!devDemoTasks.length) return tasksByFilter;
+    const activeDemos = devDemoTasks.filter((item) => ['CONFIRMED', 'ONGOING'].includes(item.status));
+    const historyDemos = devDemoTasks.filter((item) => !['CONFIRMED', 'ONGOING'].includes(item.status));
+    return {
+      today: [...activeDemos, ...tasksByFilter.today],
+      active: [...activeDemos, ...tasksByFilter.active],
+      history: [...historyDemos, ...tasksByFilter.history],
+    };
+  }, [tasksByFilter, devDemoTasks]);
+
+  const tasks = mergedTasksByFilter[taskFilter] || [];
   const ongoingOrder =
     tasksByFilter.active.find((x) => x.status === 'ONGOING') ||
     tasksByFilter.today.find((x) => x.status === 'ONGOING') ||
     null;
 
-  // Pelacakan lokasi otomatis di latar belakang saat ada tugas ONGOING
-  const { permissionStatus, coords, requestLocationPermission } = useDriverLiveLocation({
+  useDriverLiveLocation({
     activeOrderId: ongoingOrder?.id || null,
     isTaskOngoing: Boolean(ongoingOrder),
     intervalMs: 10000,
@@ -338,7 +401,7 @@ export function DriverDashboardPage() {
 
         const allCombined = [...nextToday, ...nextActive, ...nextHistory];
         setSelectedTask((prevSelected) => {
-          if (!prevSelected) return null;
+          if (!prevSelected || prevSelected.isDemo) return prevSelected;
           return allCombined.find((x) => x.id === prevSelected.id) || prevSelected;
         });
       } catch (err) {
@@ -371,62 +434,29 @@ export function DriverDashboardPage() {
 
   const handleManualRefresh = async () => {
     setAlertMsg(null);
+    setDevDemoTasks(loadDevDemoTasks());
     await verifyConnectionBeforeAction();
     await loadData();
   };
 
-  const handleStartTask = async (task) => {
+  const handleAddDevDemoTask = () => {
+    const { created, list } = addDevDemoTask();
+    setDevDemoTasks(list);
+    setTaskFilter('today');
+    setAlertMsg({ type: 'success', text: `Tugas uji #${created.orderCode} ditambahkan.` });
+  };
+
+  const handleRemoveDevDemoTask = (taskId) => {
+    const nextList = removeDevDemoTaskById(taskId);
+    setDevDemoTasks(nextList);
+    setSelectedTask((prev) => (prev?.id === taskId ? null : prev));
     setAlertMsg(null);
-    const online = await verifyConnectionBeforeAction();
-    if (!online) {
-      setAlertMsg({ type: 'error', text: t('driver.msg.offlineStart') });
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      const currentCoords = await requestLocationPermission();
-      await startDriverTaskApi(task.id, {
-        gpsGranted: true,
-        lat: currentCoords.lat,
-        lng: currentCoords.lng,
-      });
-      setAlertMsg({ type: 'success', text: t('driver.msg.started', { code: task.orderCode }) });
-      setSelectedTask(null);
-      await loadData();
-    } catch (err) {
-      setAlertMsg({ type: 'error', text: sanitizeUiError(err.message, t('driver.msg.loadFail')) });
-    } finally {
-      setActionLoading(false);
-    }
   };
 
-  const handleCompleteTask = async (task) => {
-    setAlertMsg(null);
-    const online = await verifyConnectionBeforeAction();
-    if (!online) {
-      setAlertMsg({ type: 'error', text: t('driver.msg.offlineComplete') });
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      await completeDriverTaskApi(task.id, { lat: coords?.lat, lng: coords?.lng });
-      setAlertMsg({ type: 'success', text: t('driver.msg.completed', { code: task.orderCode }) });
-      setSelectedTask(null);
-      await loadData();
-    } catch (err) {
-      setAlertMsg({ type: 'error', text: sanitizeUiError(err.message, t('driver.msg.loadFail')) });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleCycleTaskFilter = () => {
-    const nextFilter = taskFilter === 'today' ? 'active' : taskFilter === 'active' ? 'history' : 'today';
-    setTaskFilter(nextFilter);
-    tasksSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  };
+  const buildAttendanceUrl = (task) =>
+    task?.isDemo
+      ? `/driver/absen?demo=${encodeURIComponent(task.id)}`
+      : `/driver/absen?orderId=${encodeURIComponent(task.id)}`;
 
   const displayProfile = profile || (authUser?.role === 'DRIVER' ? authUser : null);
   const isEnglish = i18n.language === 'en';
@@ -434,60 +464,33 @@ export function DriverDashboardPage() {
   const chartSeries = useMemo(
     () =>
       buildTripSeries(
-        [...tasksByFilter.today, ...tasksByFilter.active, ...tasksByFilter.history],
+        [...mergedTasksByFilter.today, ...mergedTasksByFilter.active, ...mergedTasksByFilter.history],
         chartRange,
         isEnglish
       ),
-    [tasksByFilter, chartRange, isEnglish]
+    [mergedTasksByFilter, chartRange, isEnglish]
   );
   const totalPeriodTrips = chartSeries.reduce((sum, item) => sum + item.count, 0);
 
-  const summaryCards = [
-    {
-      id: 'today',
-      label: t('driver.tasks.filter.today'),
-      count: tasksByFilter.today.length,
-      icon: CalendarClock,
-      box: 'bg-emerald-50 border-emerald-200/70 dark:bg-emerald-950/35 dark:border-emerald-800/60',
-      iconTone: 'text-emerald-600 dark:text-emerald-400',
-      activeRing: 'ring-2 ring-emerald-500/70',
-    },
-    {
-      id: 'active',
-      label: t('driver.tasks.filter.active'),
-      count: tasksByFilter.active.length,
-      icon: Car,
-      box: 'bg-sky-50 border-sky-200/70 dark:bg-sky-950/35 dark:border-sky-800/60',
-      iconTone: 'text-sky-600 dark:text-sky-400',
-      activeRing: 'ring-2 ring-sky-500/70',
-    },
-    {
-      id: 'history',
-      label: t('driver.tasks.filter.history'),
-      count: tasksByFilter.history.length,
-      icon: History,
-      box: 'bg-amber-50 border-amber-200/70 dark:bg-amber-950/35 dark:border-amber-800/60',
-      iconTone: 'text-amber-600 dark:text-amber-400',
-      activeRing: 'ring-2 ring-amber-500/70',
-    },
-  ];
-
   return (
     <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
-      {/* Banner peringatan offline */}
+      {/* Banner offline */}
       {!isOnline && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-600 px-4 py-3 text-white">
-          <span className="flex items-center gap-2 text-sm font-semibold">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-3xl bg-red-600 px-4 py-2.5 text-white shadow-sm"
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold">
             <WifiOff className="h-4 w-4 shrink-0" />
-            {t('driver.offline.banner')}
+            Offline
           </span>
           <Button size="sm" variant="secondary" onClick={handleManualRefresh} disabled={isChecking}>
-            {isChecking ? t('driver.offline.checking') : t('driver.offline.recheck')}
+            {isChecking ? 'Cek…' : 'Coba lagi'}
           </Button>
         </div>
       )}
 
-      {/* Akun diblokir / belum disetujui admin */}
+      {/* Akun diblokir */}
       {accountBlockedError && (
         <Notice
           action={
@@ -500,31 +503,25 @@ export function DriverDashboardPage() {
         </Notice>
       )}
 
-      {/* 1. Header Sapaan & Avatar Kanan (mengikuti struktur Good Morning, Nama + Avatar) */}
-      <header className="flex items-center justify-between gap-3 pt-1">
+      {/* 1. Header Ringkas */}
+      <header className="flex items-center justify-between gap-3 pt-0.5">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t(getGreetingKey())},</p>
-          <h1 className="truncate text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            {loading && !displayProfile ? '...' : displayProfile?.name || t('driver.profile.fallbackName')}
-          </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-            <span className="inline-flex items-center gap-1 font-semibold">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isChecking ? 'animate-pulse bg-amber-500' : isOnline ? 'bg-brand-500' : 'bg-red-500'
-                }`}
-              />
-              {isChecking
-                ? t('driver.profile.checking')
-                : isOnline
-                  ? t('driver.profile.online')
-                  : t('driver.profile.offline')}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">
-              {t('driver.profile.sim')}: {displayProfile?.driverProfile?.licenseNumber || t('driver.profile.simNone')}
-            </span>
-          </p>
+          <p className="text-xs font-medium text-[#5A7067] dark:text-[#8CA198]">{t(getGreetingKey())}</p>
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-2xl font-bold tracking-tight text-[#102620] dark:text-white">
+              {loading && !displayProfile ? '...' : displayProfile?.name || t('driver.profile.fallbackName')}
+            </h1>
+            <span
+              title={isOnline ? 'Online' : 'Offline'}
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                isChecking
+                  ? 'animate-pulse bg-amber-400'
+                  : isOnline
+                    ? 'bg-[#3A8D6E] dark:bg-[#D6E2DC]'
+                    : 'bg-red-500'
+              }`}
+            />
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -533,8 +530,7 @@ export function DriverDashboardPage() {
             onClick={handleManualRefresh}
             disabled={loading || isChecking}
             aria-label={t('driver.profile.refresh')}
-            title={t('driver.profile.refresh')}
-            className="grid h-11 w-11 place-items-center rounded-full border border-slate-200/90 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="grid h-10 w-10 place-items-center rounded-full border border-[#DCE2DF] bg-white text-[#14392F] shadow-2xs transition hover:bg-[#ECF0EE] disabled:opacity-50 dark:border-white/10 dark:bg-[#1A211E] dark:text-white dark:hover:bg-[#242F2B]"
           >
             <RefreshCw className={`h-4 w-4 ${loading || isChecking ? 'animate-spin' : ''}`} />
           </button>
@@ -542,8 +538,7 @@ export function DriverDashboardPage() {
           <Link
             to="/driver/daftar"
             aria-label={t('driver.nav.profile')}
-            title={t('driver.nav.profile')}
-            className="grid h-13 w-13 place-items-center overflow-hidden rounded-full bg-sky-100 text-sm font-extrabold text-sky-800 ring-2 ring-white shadow-xs transition hover:ring-brand-400 dark:bg-brand-900/70 dark:text-brand-100 dark:ring-slate-800"
+            className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-[#CFDCD5] bg-[#EBF1EE] text-xs font-bold text-[#104637] shadow-2xs ring-2 ring-white transition hover:scale-[1.03] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:ring-[#242F2B]"
           >
             {profilePhotoUrl ? (
               <img src={profilePhotoUrl} alt={displayProfile?.name || ''} className="h-full w-full object-cover" />
@@ -554,197 +549,329 @@ export function DriverDashboardPage() {
         </div>
       </header>
 
-      {/* 2. 3 Kartu Ringkasan Pastel (Hari ini · Aktif · Riwayat) */}
-      <section aria-label={t('driver.tasks.title')} className="grid grid-cols-3 gap-2.5">
-        {summaryCards.map((item) => {
-          const isSelected = taskFilter === item.id;
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTaskFilter(item.id)}
-              aria-pressed={isSelected}
-              className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${item.box} ${
-                isSelected ? item.activeRing : 'hover:opacity-95'
-              }`}
-            >
-              <Icon className={`h-5 w-5 ${item.iconTone}`} />
-              <p className="mt-2.5 text-2xl leading-none font-extrabold text-slate-900 tabular-nums dark:text-white">
-                {item.count}
-              </p>
-              <p className="mt-1 truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{item.label}</p>
-            </button>
-          );
-        })}
+      {/* 2. Dual Hero Cards Ringkas */}
+      <section aria-label="Ringkasan tugas" className="grid grid-cols-12 gap-3">
+        <button
+          type="button"
+          onClick={() => setTaskFilter('today')}
+          aria-pressed={taskFilter === 'today'}
+          className={`driver-hero-dark col-span-7 flex min-h-[136px] flex-col justify-between rounded-[26px] border border-white/[0.08] p-4 text-left text-white shadow-[0_10px_24px_rgba(16,52,42,0.13)] transition hover:-translate-y-0.5 dark:shadow-[0_12px_28px_rgba(0,0,0,0.35)] ${
+            taskFilter === 'today'
+              ? 'ring-2 ring-[#2F6F5B]/45 ring-offset-2 ring-offset-[#F5F6F4] dark:ring-[#8FB8A6] dark:ring-offset-[#0F1211]'
+              : ''
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex items-center" aria-hidden="true">
+              <span className="h-4.5 w-4.5 rounded-full bg-white/85" />
+              <span className="-ml-1.5 h-4.5 w-4.5 rounded-full bg-[#C6D8CF]/45" />
+            </span>
+            <Radio className="h-4 w-4 text-[#A8C4B8]" />
+          </div>
+
+          <div>
+            <p className="text-[11px] font-medium text-[#B8D7C9] dark:text-[#94AAA0]">Hari ini</p>
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <span className="driver-display text-4xl leading-none font-bold text-white tabular-nums">
+                {mergedTasksByFilter.today.length}
+              </span>
+              <span className="rounded-full bg-[#A8C4B8]/18 px-2.5 py-0.5 text-[10px] font-bold text-[#D6E4DD]">
+                {mergedTasksByFilter.today.some((x) => x.status === 'ONGOING') ? 'Jalan' : 'Siap'}
+              </span>
+            </div>
+          </div>
+        </button>
+
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setTaskFilter('active')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setTaskFilter('active');
+            }
+          }}
+          className={`driver-accent-sheen col-span-5 flex min-h-[136px] cursor-pointer flex-col justify-between rounded-[26px] border border-[#CFDCD5] p-4 text-left text-[#0F3329] shadow-[0_8px_20px_rgba(22,96,74,0.08)] transition hover:-translate-y-0.5 dark:border-transparent dark:text-[#121C19] dark:shadow-[0_10px_26px_rgba(0,0,0,0.22)] ${
+            taskFilter === 'active'
+              ? 'ring-2 ring-[#1D7F62]/45 ring-offset-2 ring-offset-[#F5F6F4] dark:ring-white dark:ring-offset-[#0F1211]'
+              : ''
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]">
+              <Car className="h-3.5 w-3.5" />
+            </span>
+            <ArrowUpRight className="h-4 w-4 text-[#1F352E]/65 dark:text-[#121C19]/70" />
+          </div>
+
+          <div>
+            <p className="text-[11px] font-semibold text-[#164A3B]/80 dark:text-[#121C19]/75">Aktif</p>
+            <div className="mt-0.5 flex items-end justify-between gap-1">
+              <span className="driver-display text-4xl leading-none font-bold tabular-nums">
+                {mergedTasksByFilter.active.length}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTaskFilter('history');
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition ${
+                  taskFilter === 'history'
+                    ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                    : 'bg-white/80 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
+                }`}
+              >
+                <History className="h-2.5 w-2.5" />
+                {mergedTasksByFilter.history.length}
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {alertMsg && <Notice type={alertMsg.type}>{alertMsg.text}</Notice>}
 
-      {/* 3. Kartu Daftar Tugas (bergaya Recent Activity + View All) */}
-      <section
-        ref={tasksSectionRef}
-        aria-label={t('driver.tasks.title')}
-        className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
-      >
-        <div className="space-y-3 border-b border-slate-100 p-4 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {t('driver.tasks.title')}
-            </h2>
+      {/* 3. Daftar Tugas Ringkas */}
+      <section aria-label={t('driver.tasks.title')} className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="text-base font-bold tracking-tight text-[#102620] dark:text-white">Daftar Tugas</h2>
+          {IS_DEV_MODE && (
             <button
               type="button"
-              onClick={handleCycleTaskFilter}
-              className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950/50"
+              onClick={handleAddDevDemoTask}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#CFDCD5] bg-[#EBF1EE] px-3 text-[11px] font-bold text-[#104A39] transition hover:bg-[#DCE6E1] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
             >
-              {t('common.seeAll')}
+              <FlaskConical className="h-3 w-3" /> + Uji
             </button>
-          </div>
-
-          <Segmented
-            className="w-full"
-            value={taskFilter}
-            onChange={setTaskFilter}
-            options={['today', 'active', 'history'].map((id) => ({
-              value: id,
-              label: t(`driver.tasks.filter.${id}`),
-            }))}
-          />
+          )}
         </div>
 
+        {/* Pill Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filter tugas"
+          className="grid grid-cols-3 gap-1 rounded-full border border-[#D9E8E0] bg-[#E8ECEA] p-1 dark:border-white/[0.08] dark:bg-[#171D1B]"
+        >
+          {[
+            { id: 'today', label: 'Hari ini', count: mergedTasksByFilter.today.length },
+            { id: 'active', label: 'Aktif', count: mergedTasksByFilter.active.length },
+            { id: 'history', label: 'Riwayat', count: mergedTasksByFilter.history.length },
+          ].map((tab) => {
+            const selected = taskFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setTaskFilter(tab.id)}
+                className={`flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition ${
+                  selected
+                    ? 'bg-white text-[#103D30] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                    : 'text-[#556B63] hover:text-[#102620] dark:text-[#8CA198] dark:hover:text-white'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    selected
+                      ? 'bg-[#EBF1EE] text-[#104A39] dark:bg-[#121C19]/15 dark:text-[#121C19]'
+                      : 'bg-black/[0.05] text-[#556B63] dark:bg-white/[0.08] dark:text-[#94AAA0]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Daftar Kotak Tugas */}
         {loading ? (
-          <Spinner />
+          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-6 dark:border-white/[0.08] dark:bg-[#171D1B]">
+            <Spinner />
+          </div>
         ) : fetchError ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title={t('driver.tasks.errorTitle')}
-            action={
-              <Button variant="secondary" size="sm" onClick={handleManualRefresh}>
-                <RefreshCw className="h-4 w-4" /> {t('driver.tasks.retry')}
-              </Button>
-            }
-          >
-            {fetchError}
-          </EmptyState>
+          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-2 dark:border-white/[0.08] dark:bg-[#171D1B]">
+            <EmptyState
+              icon={AlertTriangle}
+              title="Gagal memuat tugas"
+              action={
+                <Button variant="secondary" size="sm" onClick={handleManualRefresh}>
+                  <RefreshCw className="h-4 w-4" /> Coba lagi
+                </Button>
+              }
+            >
+              {fetchError}
+            </EmptyState>
+          </div>
         ) : tasks.length === 0 ? (
-          <EmptyState icon={Car} title={t('driver.tasks.emptyTitle')}>
-            {t('driver.tasks.emptyText')}
-          </EmptyState>
+          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-2 dark:border-white/[0.08] dark:bg-[#171D1B]">
+            <EmptyState
+              icon={Car}
+              title="Belum ada tugas"
+              action={
+                IS_DEV_MODE && taskFilter !== 'history' ? (
+                  <button
+                    type="button"
+                    onClick={handleAddDevDemoTask}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#1F352E] px-4 text-xs font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                  >
+                    <FlaskConical className="h-3.5 w-3.5" /> Tambah Tugas Uji
+                  </button>
+                ) : null
+              }
+            >
+              {taskFilter === 'history' ? 'Riwayat masih kosong.' : 'Tugas baru dari admin akan tampil di sini.'}
+            </EmptyState>
+          </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="space-y-2.5">
             {tasks.map((task) => {
               const isActiveOrder = ['CONFIRMED', 'ONGOING'].includes(task.status);
-              const { hasPin } = extractPickupMeta(task);
+              const isOngoing = task.status === 'ONGOING';
+              const isConfirmed = task.status === 'CONFIRMED';
+              const progressMeta = isActiveOrder ? loadTripProgressMeta(task.id) : null;
+              const checkInDone = isOngoing || Boolean(progressMeta?.checkInAt);
+              const attendanceUrl = buildAttendanceUrl(task);
+
+              const cardSurface = isOngoing
+                ? 'driver-accent-sheen border border-[#CFDCD5] text-[#0E3027] shadow-[0_8px_22px_rgba(20,90,69,0.10)] dark:border-transparent dark:text-[#121C19]'
+                : isConfirmed
+                  ? 'border border-[#DCE2DF] bg-white text-[#102620] shadow-[0_4px_16px_rgba(16,52,42,0.05)] dark:border-white/[0.10] dark:bg-[#1C2421] dark:text-white'
+                  : 'border border-[#E2E6E4] bg-white/95 text-[#102620] dark:border-white/[0.08] dark:bg-[#171D1B] dark:text-white';
+
+              const mutedText = isOngoing
+                ? 'text-[#154437]/80 dark:text-[#121C19]/70'
+                : 'text-[#5A7067] dark:text-[#94AAA0]';
 
               return (
-                <article key={task.id} className="space-y-3 p-4">
-                  {/* Baris utama bergaya Recent Activity: ikon bulat kiri + info tengah + status/jam kanan */}
-                  <div className="flex items-start gap-3">
+                <article key={task.id} className={`space-y-3 rounded-[24px] p-4 transition ${cardSurface}`}>
+                  {/* Baris 1: Ikon + Mobil & Plat + Status */}
+                  <div className="flex items-center gap-3">
                     <span
                       className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
-                        STATUS_ICON_BG[task.status] || STATUS_ICON_BG.COMPLETED
+                        isOngoing
+                          ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                          : isConfirmed
+                            ? 'bg-[#EBF1EE] text-[#14503F] dark:bg-white dark:text-[#0E1614]'
+                            : 'bg-[#EEF2F0] text-[#355147] dark:bg-white/[0.08] dark:text-[#9BC0B0]'
                       }`}
                     >
                       <Car className="h-5 w-5" />
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                          {task.carType?.name || t('driver.tasks.unitFallback')} ·{' '}
-                          <span className="font-mono tabular-nums">
-                            {task.carUnit?.plateNumber || t('driver.tasks.plateNone')}
-                          </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-[15px] font-bold tracking-tight">
+                          {task.carType?.name || 'Unit'}
                         </h3>
-                        <Badge tone={STATUS_TONE[task.status] || 'slate'}>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            isOngoing
+                              ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                              : isConfirmed
+                                ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104C3A] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                                : 'bg-[#E8ECEA] text-[#3A544B] dark:bg-white/10 dark:text-[#C2D4CC]'
+                          }`}
+                        >
                           {t(`status.${task.status}`, task.status)}
-                        </Badge>
-                      </div>
-
-                      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-mono font-semibold">#{task.orderCode}</span> · {task.pickupCity || 'Palu'} —{' '}
-                        {task.customer?.name || '-'}
-                      </p>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3" /> {formatDateTime(task.startTime)}
                         </span>
-                        {hasPin && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-brand-700 dark:text-brand-400">
-                            <LocateFixed className="h-3 w-3" /> {t('driver.tasks.pinAccurate')}
-                          </span>
-                        )}
-                        {task.customer?.phone && (
-                          <a
-                            href={`tel:${task.customer.phone}`}
-                            className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400"
-                          >
-                            <Phone className="h-3 w-3" /> {task.customer.phone}
-                          </a>
-                        )}
                       </div>
+                      <p className={`truncate text-xs tabular-nums ${mutedText}`}>
+                        <span className="font-mono font-semibold">{task.carUnit?.plateNumber || '-'}</span>
+                        {' · '}
+                        <span>{formatShortTime(task.startTime)}</span>
+                        {' · '}
+                        <span>{task.customer?.name || '-'}</span>
+                      </p>
                     </div>
                   </div>
 
-                  {/* Aksi cepat per tugas */}
-                  <div className="flex flex-wrap gap-2 pl-0 sm:pl-13">
-                    <Button
-                      as="a"
-                      href={buildPickupMapsUrl(task)}
-                      target="_blank"
-                      rel="noreferrer"
-                      variant="secondary"
-                      size="sm"
-                      className="min-h-10 flex-1"
-                    >
-                      <Navigation className="h-4 w-4" /> {t('driver.tasks.openMaps')}
-                    </Button>
+                  {/* Baris 2: Lokasi 1 baris ringkas */}
+                  <p className={`flex items-center gap-1.5 truncate text-xs ${mutedText}`}>
+                    <MapPin className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                    <span className="truncate">{task.pickupAddress || task.pickupCity || 'Palu'}</span>
+                  </p>
 
-                    {isActiveOrder ? (
-                      <Button as={Link} to="/driver/absen" variant="soft" size="sm" className="min-h-10 flex-1">
-                        <ScanFace className="h-4 w-4" /> Absen Trip
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="min-h-10 flex-1"
-                        onClick={() => setSelectedTask(task)}
-                      >
-                        {t('driver.tasks.detail')}
-                      </Button>
-                    )}
-
-                    {task.status === 'CONFIRMED' && (
-                      <Button
-                        size="sm"
-                        className="min-h-10 w-full"
-                        disabled={actionLoading || !isOnline || permissionStatus === 'denied'}
-                        onClick={() => handleStartTask(task)}
-                      >
-                        <Play className="h-4 w-4 fill-current" /> {t('driver.tasks.start')}
-                      </Button>
-                    )}
-                    {task.status === 'ONGOING' && (
-                      <Button
-                        size="sm"
-                        className="min-h-10 w-full"
-                        disabled={actionLoading || !isOnline}
-                        onClick={() => handleCompleteTask(task)}
-                      >
-                        <Check className="h-4 w-4" /> {t('driver.tasks.finish')}
-                      </Button>
-                    )}
+                  {/* Baris 3: Tombol Aksi Ringkas */}
+                  <div className="space-y-2">
                     {isActiveOrder && (
+                      <Link
+                        to={attendanceUrl}
+                        className={`flex min-h-11 w-full items-center justify-between rounded-full px-4 text-xs font-bold transition ${
+                          isOngoing
+                            ? 'bg-[#1F352E] text-[#FFFFFF] hover:bg-[#2A463D] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                            : 'bg-[#1F352E] text-[#FFFFFF] shadow-xs hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {isOngoing ? <Flag className="h-4 w-4" /> : <ScanFace className="h-4 w-4" />}
+                          {isOngoing ? 'Selesai di Pool' : checkInDone ? 'Lanjut Absen' : 'Absen & Mulai'}
+                        </span>
+                        <ArrowRight className="h-4 w-4 shrink-0" />
+                      </Link>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={buildPickupMapsUrl(task)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
+                          isOngoing
+                            ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
+                            : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
+                        }`}
+                      >
+                        <Navigation className="h-3.5 w-3.5" /> Maps
+                      </a>
+
                       <button
                         type="button"
                         onClick={() => setSelectedTask(task)}
-                        className="flex min-h-9 w-full items-center justify-center rounded-lg text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                        className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
+                          isOngoing
+                            ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
+                            : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
+                        }`}
                       >
-                        {t('driver.tasks.fullDetail')}
+                        Detail
                       </button>
-                    )}
+
+                      {task.customer?.phone && (
+                        <a
+                          href={`tel:${task.customer.phone}`}
+                          aria-label="Hubungi pelanggan"
+                          title={task.customer.phone}
+                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition ${
+                            isOngoing
+                              ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
+                              : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-[#9BC0B0]'
+                          }`}
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+
+                      {task.isDemo && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDevDemoTask(task.id)}
+                          aria-label="Hapus simulasi"
+                          title="Hapus simulasi"
+                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition ${
+                            isOngoing
+                              ? 'bg-red-600/15 text-red-900 hover:bg-red-600/25'
+                              : 'bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300'
+                          }`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
@@ -753,64 +880,72 @@ export function DriverDashboardPage() {
         )}
       </section>
 
-      {/* 4. Kartu Grafik Ringkasan Trip (bergaya Sales Overview + pil periode + grafik garis halus) */}
+      {/* 4. Grafik Ringkasan Trip */}
       <section
         aria-label="Ringkasan Trip"
-        className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        className="space-y-3 rounded-[26px] border border-[#E0E5E2] bg-white p-4.5 text-[#102620] shadow-[0_4px_18px_rgba(16,52,42,0.05)] dark:border-white/[0.08] dark:bg-[#171D1B] dark:text-white"
       >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Ringkasan Trip
-            </h2>
-            <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              {totalPeriodTrips} trip {chartRange === 'week' ? 'dalam 7 hari terakhir' : 'dalam 4 minggu terakhir'}
-            </p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2">
+            <p className="text-xs font-semibold text-[#5A7067] dark:text-[#8EA59B]">Trip</p>
+            <p className="driver-display text-2xl leading-none font-bold tabular-nums">{totalPeriodTrips}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setChartRange((prev) => (prev === 'week' ? 'month' : 'week'))}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            {chartRange === 'week' ? 'Minggu ini' : 'Bulan ini'}
-          </button>
+
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#E8ECEA] p-1 dark:bg-white/[0.07]">
+            {[
+              { id: 'week', label: '7H' },
+              { id: 'month', label: '4M' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setChartRange(opt.id)}
+                className={`min-h-7 rounded-full px-2.5 text-[11px] font-bold transition ${
+                  chartRange === opt.id
+                    ? 'bg-white text-[#103D30] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                    : 'text-[#5A7067] hover:text-[#102620] dark:text-[#8EA59B] dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <TripOverviewChart series={chartSeries} />
       </section>
 
-      {/* Modal rincian tugas */}
+      {/* Modal Detail Lengkap (tetap memuat semua info lengkap saat driver butuh) */}
       <Modal
         open={Boolean(selectedTask)}
         onClose={() => setSelectedTask(null)}
-        title={selectedTask ? t('driver.modal.title', { code: selectedTask.orderCode }) : ''}
+        title={selectedTask ? `#${selectedTask.orderCode}` : ''}
         footer={
           selectedTask && (
             <>
-              {selectedTask.status === 'CONFIRMED' && (
-                <Button
-                  className="flex-1"
-                  disabled={actionLoading || !isOnline || permissionStatus === 'denied'}
-                  onClick={() => handleStartTask(selectedTask)}
+              {['CONFIRMED', 'ONGOING'].includes(selectedTask.status) && (
+                <Link
+                  to={buildAttendanceUrl(selectedTask)}
+                  onClick={() => setSelectedTask(null)}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-4 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
                 >
-                  <Play className="h-4 w-4 fill-current" /> {t('driver.tasks.start')}
-                </Button>
-              )}
-              {selectedTask.status === 'ONGOING' && (
-                <Button
-                  className="flex-1"
-                  disabled={actionLoading || !isOnline}
-                  onClick={() => handleCompleteTask(selectedTask)}
-                >
-                  <Check className="h-4 w-4" /> {t('driver.modal.markDone')}
-                </Button>
+                  {selectedTask.status === 'ONGOING' ? (
+                    <>
+                      <Flag className="h-4 w-4" /> Selesai di Pool
+                    </>
+                  ) : (
+                    <>
+                      <ScanFace className="h-4 w-4" /> Absen &amp; Mulai
+                    </>
+                  )}
+                </Link>
               )}
               <Button
                 variant="secondary"
-                className={selectedTask.status === 'CONFIRMED' || selectedTask.status === 'ONGOING' ? '' : 'flex-1'}
+                className={selectedTask.status === 'CONFIRMED' || selectedTask.status === 'ONGOING' ? 'rounded-full' : 'flex-1 rounded-full'}
                 onClick={() => setSelectedTask(null)}
               >
-                {t('common.close')}
+                Tutup
               </Button>
             </>
           )
@@ -821,57 +956,47 @@ export function DriverDashboardPage() {
             <Badge tone={STATUS_TONE[selectedTask.status] || 'slate'}>
               {t(`status.${selectedTask.status}`, selectedTask.status)}
             </Badge>
-            <dl className="space-y-1.5 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <dl className="space-y-1.5 rounded-2xl bg-[#F1F4F2] p-3.5 dark:bg-white/[0.05]">
               {[
-                [t('driver.modal.car'), selectedTask.carType?.name || '-'],
-                [t('driver.modal.plate'), selectedTask.carUnit?.plateNumber || '-'],
-                [
-                  t('driver.modal.colorYear'),
-                  `${selectedTask.carUnit?.color || '-'} / ${selectedTask.carUnit?.year || '-'}`,
-                ],
-                [
-                  t('driver.modal.package'),
-                  `${t(`package.${selectedTask.packageType}`, selectedTask.packageType)} · ${t(`service.${selectedTask.serviceType}`, selectedTask.serviceType)}`,
-                ],
+                ['Unit', selectedTask.carType?.name || '-'],
+                ['Plat', selectedTask.carUnit?.plateNumber || '-'],
+                ['Paket', t(`package.${selectedTask.packageType}`, selectedTask.packageType)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
-                  <dt className="text-slate-500">{k}</dt>
-                  <dd className="text-right font-semibold text-slate-900 dark:text-white">{v}</dd>
+                  <dt className="text-[#5A7067] dark:text-[#8CA198]">{k}</dt>
+                  <dd className="text-right font-semibold text-[#102620] dark:text-white">{v}</dd>
                 </div>
               ))}
             </dl>
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+            <div className="space-y-2 rounded-2xl bg-[#F1F4F2] p-3.5 dark:bg-white/[0.05]">
               <p className="flex items-center gap-2">
-                <UserRound className="h-4 w-4 shrink-0 text-slate-400" />
-                <span className="font-semibold text-slate-900 dark:text-white">{selectedTask.customer?.name || '-'}</span>
+                <UserRound className="h-4 w-4 shrink-0 text-[#5A7067]" />
+                <span className="font-semibold text-[#102620] dark:text-white">{selectedTask.customer?.name || '-'}</span>
               </p>
-              <p className="flex items-center gap-2 tabular-nums">
-                <Phone className="h-4 w-4 shrink-0 text-slate-400" />
-                {selectedTask.customer?.phone ? (
+              {selectedTask.customer?.phone && (
+                <p className="flex items-center gap-2 tabular-nums">
+                  <Phone className="h-4 w-4 shrink-0 text-[#5A7067]" />
                   <a
                     href={`tel:${selectedTask.customer.phone}`}
-                    className="font-semibold text-brand-700 dark:text-brand-400"
+                    className="font-bold text-[#145B47] underline decoration-[#8FB8A6] decoration-2 dark:text-[#9BC0B0]"
                   >
                     {selectedTask.customer.phone}
                   </a>
-                ) : (
-                  '-'
-                )}
-              </p>
+                </p>
+              )}
               <p className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5A7067]" />
                 <span>
-                  <span className="font-semibold text-slate-900 dark:text-white">{selectedTask.pickupCity}:</span>{' '}
+                  <span className="font-semibold text-[#102620] dark:text-white">{selectedTask.pickupCity}:</span>{' '}
                   {selectedTask.pickupAddress}
                 </span>
               </p>
               <p className="flex items-center gap-2 tabular-nums">
-                <Clock className="h-4 w-4 shrink-0 text-slate-400" />
-                {formatDateTime(selectedTask.startTime)} {t('driver.tasks.until')} {formatDateTime(selectedTask.endTime)}
+                <Clock className="h-4 w-4 shrink-0 text-[#5A7067]" />
+                {formatDateTime(selectedTask.startTime)} — {formatDateTime(selectedTask.endTime)}
               </p>
               {extractPickupMeta(selectedTask).cleanNotes && (
-                <p className="border-t border-slate-200 pt-2 dark:border-slate-700">
-                  <span className="text-slate-500">{t('driver.modal.notes')}:</span>{' '}
+                <p className="border-t border-[#D9E6DF] pt-2 text-xs dark:border-white/10">
                   {extractPickupMeta(selectedTask).cleanNotes}
                 </p>
               )}
@@ -883,9 +1008,9 @@ export function DriverDashboardPage() {
               rel="noreferrer"
               variant="secondary"
               size="sm"
-              className="w-full"
+              className="w-full rounded-full"
             >
-              <Navigation className="h-4 w-4" /> {t('driver.tasks.openMaps')}
+              <Navigation className="h-4 w-4" /> Buka Maps
             </Button>
           </div>
         )}
