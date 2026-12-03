@@ -118,6 +118,7 @@ model User {
   driverOrders   Order[]             @relation("DriverOrders")
   locationLogs   DriverLocationLog[]
   otpCodes       OtpCode[]
+  resetTokens    PasswordResetToken[]
 
   @@index([deletedEmail])
   @@map("users")
@@ -125,16 +126,13 @@ model User {
 
 enum OtpChannel {
   EMAIL
-  WHATSAPP
 }
 
 enum OtpPurpose {
-  CHANGE_PASSWORD
-  RESET_PASSWORD
   ADMIN_LOGIN // verifikasi dua langkah (2FA) saat admin masuk, kode dikirim ke email admin
 }
 
-/// Kode verifikasi 6 angka untuk ganti / lupa kata sandi dan 2FA login admin. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
+/// Kode 6 angka untuk 2FA login admin. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
 model OtpCode {
   id          Int        @id @default(autoincrement())
   userId      Int
@@ -151,6 +149,23 @@ model OtpCode {
 
   @@index([userId, purpose, createdAt])
   @@map("otp_codes")
+}
+
+/// Link sementara atur ulang kata sandi (lupa kata sandi). Link dikirim ke email kantor (RESET_LINK_RECIPIENT),
+/// admin meneruskannya ke pemilik akun. Yang disimpan hanya hash token, sekali pakai, berlaku 30 menit.
+model PasswordResetToken {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  tokenHash   String    @unique @db.VarChar(64)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  requestIp   String?   @db.VarChar(64)
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_tokens")
 }
 
 model CarType {

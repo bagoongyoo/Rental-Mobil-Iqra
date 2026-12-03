@@ -206,8 +206,8 @@ cd server
 npm test
 ```
 
-Di komputer sendiri pembayaran memakai mode simulasi (tombol bayar palsu) dan kode verifikasi
-dicetak di terminal server.
+Di komputer sendiri pembayaran memakai mode simulasi (tombol bayar palsu), sedangkan kode 2FA admin
+dan link lupa kata sandi dicetak di terminal server.
 
 ## Publish ke server
 

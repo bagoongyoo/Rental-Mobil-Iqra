@@ -20,7 +20,7 @@ Pengunjung ──HTTPS──> Caddy (sertifikat otomatis) ──> app :5000 (web
 |---|---|
 | Server (VPS) | Ubuntu 22.04/24.04, minimal 1 vCPU, 2 GB RAM, 25 GB disk. Penyedia lokal (mis. IDCloudHost, Biznet Gio, Niagahoster VPS) memberi latensi lebih rendah untuk pengguna di Palu. |
 | Domain | Mis. `rentalmobiliqra.com`. Buat DNS **A record** untuk `@` dan `www`, arahkan ke IP server. |
-| Email pengirim | Gmail + App Password untuk awal; layanan email transaksional (Brevo, Mailgun, Amazon SES) bila volume besar. Dipakai untuk email status pesanan dan kode lupa kata sandi. |
+| Email pengirim | Gmail + App Password untuk awal; layanan email transaksional (Brevo, Mailgun, Amazon SES) bila volume besar. Dipakai untuk email status pesanan, kode 2FA admin, dan link lupa kata sandi (dikirim ke email kantor `RESET_LINK_RECIPIENT`). |
 | Data bisnis | Nomor WhatsApp admin, email, alamat kantor, rekening untuk pembayaran manual. |
 | Port | 80 dan 443 terbuka di firewall server. |
 
@@ -58,7 +58,7 @@ Server **menolak menyala** bila konfigurasi tidak aman, mis. `JWT_SECRET` kosong
 
 - [ ] Masuk sebagai admin di `/masuk`. Kode verifikasi (2FA) dikirim ke `SEED_ADMIN_EMAIL`, jadi pastikan email itu masuk ke kotak Gmail admin. Setelah berhasil, hapus `SEED_ADMIN_PASSWORD` dari `.env`.
 - [ ] Panel admin: tambah tipe mobil (foto, harga) dan unit (plat nomor).
-- [ ] Daftar akun pelanggan baru dan pastikan email kode verifikasi masuk (fitur lupa kata sandi).
+- [ ] Daftar akun pelanggan baru, buka `/lupa-sandi`, lalu pastikan email berisi link atur ulang masuk ke kotak `RESET_LINK_RECIPIENT` (iqrarentcarr@gmail.com) dan linknya bisa dipakai.
 - [ ] Buat pesanan percobaan dan pastikan halaman pesanan menampilkan rekening dan tombol WhatsApp. Di panel admin, buka pesanan itu, tekan **Konfirmasi pembayaran**, lalu tugaskan unit dan driver.
 - [ ] Daftar sebagai driver di `/driver/daftar` dari HP, setujui di panel admin, lalu pastikan GPS menyala.
 - [ ] Footer menampilkan Syarat & Ketentuan dan Kebijakan Privasi. **Klien perlu membaca dan menyesuaikan isinya** (`client/src/locales/*/translation.json`, bagian `legal`), terutama ketentuan pembatalan dan tanggung jawab penyewa.

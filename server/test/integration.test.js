@@ -306,3 +306,67 @@ describe('Status bersyarat & pembatalan', () => {
     assert.equal(second.status, 201, JSON.stringify(second.json));
   });
 });
+
+describe('Lupa & ganti kata sandi (link sementara lewat email kantor)', () => {
+  async function freshCustomer() {
+    seq += 1;
+    const email = `lupa${seq}-${Date.now()}@contoh.test`;
+    const r = await call('/auth/register', { method: 'POST', body: { name: 'Pelanggan Lupa', email, password: 'Sewa2026aman', phone: '+62 812 2941 9850' } });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return { email, token: r.json.data.token, id: r.json.data.user.id };
+  }
+  const tokenOf = (devLink) => new URL(devLink).hash.replace('#token=', '');
+
+  test('email tidak terdaftar dan terdaftar mendapat jawaban yang sama; link sekali pakai', async () => {
+    const cust = await freshCustomer();
+    const unknown = await call('/account/forgot-password', { method: 'POST', body: { email: 'tidak-ada@contoh.test' } });
+    const known = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    assert.equal(unknown.status, 200);
+    assert.equal(known.status, 200);
+    assert.equal(unknown.json.message, known.json.message);
+    assert.equal(unknown.json.data.devLink, undefined);
+    assert.match(known.json.data.devLink, /^http:\/\/localhost:5173\/atur-ulang-sandi#token=[A-Za-z0-9_-]{43}$/);
+
+    const token = tokenOf(known.json.data.devLink);
+    const row = await prisma.passwordResetToken.findFirst({ where: { userId: cust.id } });
+    assert.notEqual(row.tokenHash, token, 'token asli tidak boleh tersimpan di database');
+
+    const check = await call('/account/reset-password/check', { method: 'POST', body: { token } });
+    assert.equal(check.status, 200, JSON.stringify(check.json));
+    assert.ok(!check.json.data.email.includes(cust.email.split('@')[0]), 'email disamarkan');
+
+    const ok = await call('/account/reset-password', { method: 'POST', body: { token, newPassword: 'BaruSekali2026' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const again = await call('/account/reset-password', { method: 'POST', body: { token, newPassword: 'LainLagi2026x' } });
+    assert.equal(again.status, 400);
+
+    await login(cust.email, 'BaruSekali2026');
+    const oldSession = await call('/account/delete-check', { token: cust.token });
+    assert.equal(oldSession.status, 401, 'sesi lama otomatis keluar');
+  });
+
+  test('minta link lagi < 2 menit tidak membuat link baru; link kedaluwarsa ditolak', async () => {
+    const cust = await freshCustomer();
+    const first = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    const second = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    assert.equal(second.status, 200);
+    assert.equal(second.json.data.devLink, undefined);
+    assert.equal(await prisma.passwordResetToken.count({ where: { userId: cust.id } }), 1);
+
+    await prisma.passwordResetToken.updateMany({ where: { userId: cust.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const expired = await call('/account/reset-password', { method: 'POST', body: { token: tokenOf(first.json.data.devLink), newPassword: 'BaruSekali2026' } });
+    assert.equal(expired.status, 400);
+    assert.equal(expired.json.details.token, 'invalid');
+  });
+
+  test('ganti kata sandi saat masuk memakai kata sandi lama (tanpa kode)', async () => {
+    const cust = await freshCustomer();
+    const wrong = await call('/account/password', { method: 'POST', token: cust.token, body: { oldPassword: 'Salah2026xx', newPassword: 'BaruSekali2026' } });
+    assert.equal(wrong.status, 400);
+    assert.ok(wrong.json.details.oldPassword);
+    const ok = await call('/account/password', { method: 'POST', token: cust.token, body: { oldPassword: 'Sewa2026aman', newPassword: 'BaruSekali2026' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.ok(ok.json.data.token);
+    await login(cust.email, 'BaruSekali2026');
+  });
+});
