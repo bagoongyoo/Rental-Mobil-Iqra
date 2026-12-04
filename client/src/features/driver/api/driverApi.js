@@ -118,6 +118,45 @@ export const getDriverConditionPhotosApi = (orderId) => call(`/drivers/me/tasks/
 export const uploadDriverConditionPhotosApi = (orderId, formData) =>
   call(`/drivers/me/tasks/${orderId}/condition-photos`, { method: 'POST', body: formData });
 
+// ---------- Absen driver: masuk di pool → jemput di lokasi → pulang di pool ----------
+
+/** Absen 1 tugas + titik dari server: { config: { pool, pickup }, records: { CHECK_IN, PICKUP, CHECK_OUT } }. */
+export const getOrderAttendanceApi = (orderId) => call(`/drivers/me/tasks/${orderId}/attendance`);
+
+/** Kirim foto absen + GPS (type: CHECK_IN | PICKUP | CHECK_OUT). Server menghitung jarak & menolak di luar radius. */
+export function submitAttendanceApi(orderId, { type, file, coords, notes }) {
+  const form = new FormData();
+  form.append('type', type);
+  form.append('photo', file);
+  if (coords) {
+    form.append('lat', coords.lat);
+    form.append('lng', coords.lng);
+    if (coords.accuracy != null) form.append('accuracy', Math.round(coords.accuracy));
+  }
+  if (notes) form.append('notes', notes);
+  return call(`/drivers/me/tasks/${orderId}/attendance`, { method: 'POST', body: form });
+}
+
+/** Foto kondisi mobil + odometer, ditempel ke absen masuk (sebelum perjalanan dimulai). */
+export function submitCheckInConditionApi(orderId, { file, odometerKm, notes }) {
+  const form = new FormData();
+  form.append('photo', file);
+  if (odometerKm !== '' && odometerKm != null) form.append('odometerKm', odometerKm);
+  if (notes) form.append('notes', notes);
+  return call(`/drivers/me/tasks/${orderId}/attendance/condition`, { method: 'POST', body: form });
+}
+
+/** Path foto absen privat (ambil dengan fetchAuthorizedAsset). kind: 'face' | 'condition'. */
+export const attendancePhotoPath = (attendanceId, kind = 'face') =>
+  `/drivers/attendance/${attendanceId}/photo${kind === 'condition' ? '?kind=condition' : ''}`;
+
+/** Admin: antrian verifikasi absen (status: PENDING | APPROVED | REJECTED | ALL). */
+export const listAttendanceForAdminApi = ({ status = 'PENDING', type } = {}) => call('/drivers/attendance', { query: { status, type } });
+
+/** Admin: setujui / tolak absen (tolak wajib alasan). */
+export const reviewAttendanceApi = (attendanceId, { status, reviewNote }) =>
+  call(`/drivers/attendance/${attendanceId}/review`, { method: 'PATCH', body: { status, reviewNote } });
+
 /** Kirim lokasi GPS driver via HTTP (cadangan selain Socket.IO). */
 export const sendDriverLocationHttpApi = ({ orderId, lat, lng }) =>
   call('/tracking/location', { method: 'POST', body: { orderId, lat, lng } });

@@ -1,45 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { getActiveDriversLocationsApi } from '../api/driverApi';
 import { connectSocket } from '../../../lib/socket';
-
-const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-
-function loadLeafletAssets() {
-  return new Promise((resolve, reject) => {
-    if (typeof window !== 'undefined' && window.L) {
-      resolve(window.L);
-      return;
-    }
-
-    if (!document.querySelector(`link[href="${LEAFLET_CSS}"]`)) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = LEAFLET_CSS;
-      document.head.appendChild(link);
-    }
-
-    const existingScript = document.querySelector(`script[src="${LEAFLET_JS}"]`);
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(window.L));
-      existingScript.addEventListener('error', reject);
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = LEAFLET_JS;
-    script.async = true;
-    script.onload = () => resolve(window.L);
-    script.onerror = reject;
-    document.body.appendChild(script);
-  });
-}
+import L, { OSM_ATTRIBUTION, OSM_TILE_URL, escapeHtml } from '../utils/leaflet';
 
 /**
- * Komponen Peta Leaflet + OpenStreetMap untuk Admin (Dev 3):
+ * Komponen Peta Leaflet + OpenStreetMap untuk Admin (Dev 3). Leaflet dari npm (utils/leaflet), bukan unpkg.
  * Menampilkan semua driver aktif & memperbarui posisi marker secara realtime via Socket.IO
  */
-export function AdminDriverLiveMap({ defaultCenter = [-6.2088, 106.8456], defaultZoom = 12 }) {
+export function AdminDriverLiveMap({ defaultCenter = [-0.8917, 119.8707], defaultZoom = 12 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({});
@@ -47,24 +15,23 @@ export function AdminDriverLiveMap({ defaultCenter = [-6.2088, 106.8456], defaul
   const [loading, setLoading] = useState(true);
 
   const updateMapMarkers = useCallback((driverList) => {
-    const L = window.L;
     const map = mapInstanceRef.current;
-    if (!L || !map) return;
+    if (!map) return;
 
     driverList.forEach((driver) => {
       if (typeof driver.lat !== 'number' || typeof driver.lng !== 'number') return;
 
       const popupHtml = `
         <div style="font-family: sans-serif; font-size: 12px; min-width: 180px;">
-          <div style="font-weight: bold; font-size: 13px; margin-bottom: 4px;">🚗 ${driver.name}</div>
-          <div>No. HP: ${driver.phone || '-'}</div>
+          <div style="font-weight: bold; font-size: 13px; margin-bottom: 4px;">🚗 ${escapeHtml(driver.name)}</div>
+          <div>No. HP: ${escapeHtml(driver.phone || '-')}</div>
           <div>Status: <strong>${driver.activeOrder ? 'Sedang Bertugas' : driver.isReady ? 'Siap Jalan' : 'Standby'}</strong></div>
           ${
             driver.activeOrder
               ? `<div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0;">
-                   <div>Order: <strong>#${driver.activeOrder.orderCode}</strong></div>
-                   <div>Mobil: ${driver.activeOrder.carName || '-'} (${driver.activeOrder.plateNumber || '-'})</div>
-                   <div>Pelanggan: ${driver.activeOrder.customerName || '-'}</div>
+                   <div>Order: <strong>#${escapeHtml(driver.activeOrder.orderCode)}</strong></div>
+                   <div>Mobil: ${escapeHtml(driver.activeOrder.carName || '-')} (${escapeHtml(driver.activeOrder.plateNumber || '-')})</div>
+                   <div>Pelanggan: ${escapeHtml(driver.activeOrder.customerName || '-')}</div>
                  </div>`
               : ''
           }
@@ -102,22 +69,19 @@ export function AdminDriverLiveMap({ defaultCenter = [-6.2088, 106.8456], defaul
   }, [updateMapMarkers]);
 
   useEffect(() => {
-    let isMounted = true;
+    if (mapContainerRef.current && !mapInstanceRef.current) {
+      const map = L.map(mapContainerRef.current).setView(defaultCenter, defaultZoom);
+      L.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(map);
+      mapInstanceRef.current = map;
+    }
+    fetchInitialDrivers();
 
-    loadLeafletAssets().then((L) => {
-      if (!isMounted || !mapContainerRef.current) return;
-
-      if (!mapInstanceRef.current) {
-        const map = L.map(mapContainerRef.current).setView(defaultCenter, defaultZoom);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors',
-          maxZoom: 19,
-        }).addTo(map);
-        mapInstanceRef.current = map;
-      }
-
-      fetchInitialDrivers();
-    });
+    // Lepas peta saat halaman ditinggalkan supaya tidak bocor memori / bentrok saat dibuka lagi.
+    const removeMap = () => {
+      mapInstanceRef.current?.remove();
+      mapInstanceRef.current = null;
+      markersRef.current = {};
+    };
 
     const socket = connectSocket();
     if (socket) {
@@ -148,13 +112,13 @@ export function AdminDriverLiveMap({ defaultCenter = [-6.2088, 106.8456], defaul
 
       socket.on('driver:location:update', handleLocationUpdate);
       return () => {
-        isMounted = false;
         socket.off('driver:location:update', handleLocationUpdate);
+        removeMap();
       };
     }
 
     return () => {
-      isMounted = false;
+      removeMap();
     };
   }, [defaultCenter, defaultZoom, fetchInitialDrivers, updateMapMarkers]);
 

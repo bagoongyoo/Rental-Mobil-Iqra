@@ -6,7 +6,7 @@ const maintenance = require('../maintenance/maintenance.service');
 async function summary() {
   const { start: todayStart, end: todayEnd } = finance.periodRange('day', finance.todayStr());
 
-  const [ordersToday, ongoing, needAssign, pendingDocs, pendingDrivers, readyDrivers, unitGroups, month, latestOrders, serviceReminders] =
+  const [ordersToday, ongoing, needAssign, pendingDocs, pendingDrivers, readyDrivers, unitGroups, month, latestOrders, serviceReminders, pendingAttendance] =
     await Promise.all([
       prisma.order.count({
         where: { startTime: { gte: todayStart, lt: todayEnd }, status: { in: ['PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'] } },
@@ -33,6 +33,8 @@ async function summary() {
         },
       }),
       maintenance.upcoming(7),
+      // Absen driver (masuk/jemput/pulang) yang menunggu dicocokkan admin dengan foto profil.
+      prisma.driverAttendance.count({ where: { status: 'PENDING' } }),
     ]);
 
   const units = { total: 0, AVAILABLE: 0, RENTED: 0, MAINTENANCE: 0 };
@@ -42,7 +44,7 @@ async function summary() {
   }
 
   return {
-    todo: { needAssign, pendingDocs, pendingDrivers },
+    todo: { needAssign, pendingDocs, pendingDrivers, pendingAttendance },
     stats: { ordersToday, ongoing, readyDrivers, units },
     month,
     latestOrders,

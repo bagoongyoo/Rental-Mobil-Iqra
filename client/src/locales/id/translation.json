@@ -562,7 +562,8 @@
       "finance": "Keuangan",
       "maintenance": "Perawatan",
       "more": "Lainnya",
-      "account": "Akun saya"
+      "account": "Akun saya",
+      "attendance": "Verifikasi absen"
     },
     "newPaidOrder": "Pesanan {{code}} sudah dibayar",
     "todoAssign": "{{count}} pesanan perlu unit & driver",
@@ -726,7 +727,8 @@
       "maintenanceSub": "Jadwal servis berkala per unit",
       "usersSub": "Verifikasi KTP/SIM, driver, pelanggan",
       "mapSub": "Posisi driver secara langsung",
-      "accountSub": "Profil dan ganti kata sandi"
+      "accountSub": "Profil dan ganti kata sandi",
+      "attendanceSub": "Cocokkan foto absen driver dengan profil"
     },
     "greet": {
       "morning": "Selamat pagi",
@@ -849,7 +851,41 @@
     "payReference": "No. referensi / catatan (opsional)",
     "payReferenceHint": "mis. 4 digit akhir rekening pengirim",
     "confirmPaymentButton": "Tandai lunas {{amount}}",
-    "cancelReasonLabel": "Alasan batal:"
+    "cancelReasonLabel": "Alasan batal:",
+    "todoAttendance": "{{count}} absen driver menunggu verifikasi",
+    "attendance": {
+      "sub": "Cocokkan foto absen driver dengan foto profilnya",
+      "hint": "Periksa wajah di foto absen sama dengan foto profil, dan lokasinya sesuai. Setujui bila cocok; tolak dengan alasan bila tidak (driver akan diminta absen ulang).",
+      "tab": {
+        "PENDING": "Menunggu",
+        "APPROVED": "Disetujui",
+        "REJECTED": "Ditolak"
+      },
+      "type": {
+        "CHECK_IN": "Masuk pool",
+        "PICKUP": "Jemput di lokasi",
+        "CHECK_OUT": "Pulang pool"
+      },
+      "emptyPending": "Tidak ada absen yang menunggu verifikasi",
+      "empty": "Belum ada absen",
+      "profilePhoto": "Foto profil",
+      "attendancePhoto": "Foto absen",
+      "noProfilePhoto": "Driver belum punya foto profil. Hubungi driver sebelum menyetujui.",
+      "conditionPhoto": "Foto kondisi mobil",
+      "odometer": "Odometer {{km}} km",
+      "targetPool": "pool",
+      "targetPickup": "titik jemput",
+      "within": "{{m}} m dari {{target}} (batas {{max}} m)",
+      "noPin": "Pelanggan tanpa pin: cek lokasi manual",
+      "accuracy": "Akurasi GPS ±{{m}} m",
+      "openMap": "Buka lokasi",
+      "approveMatch": "Wajah cocok, setujui",
+      "approved": "Absen disetujui",
+      "rejected": "Absen ditolak, driver diminta absen ulang",
+      "reviewedBy": "Diputuskan {{name}} · {{when}}",
+      "rejectHint": "Wajib diisi. Driver akan melihat alasan ini dan diminta absen ulang, jadi tulis netral (jangan sebut pencocokan foto profil).",
+      "rejectPlaceholder": "mis. Foto buram, wajah tertutup, lokasi tidak sesuai"
+    }
   },
   "security": {
     "sendVia": "Kirim kode verifikasi lewat",
