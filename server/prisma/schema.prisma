@@ -118,6 +118,8 @@ model User {
   driverOrders   Order[]             @relation("DriverOrders")
   locationLogs   DriverLocationLog[]
   otpCodes       OtpCode[]
+  attendances       DriverAttendance[] @relation("DriverAttendances")
+  attendanceReviews DriverAttendance[] @relation("AttendanceReviews")
 
   @@index([deletedEmail])
   @@map("users")
@@ -339,6 +341,7 @@ model Order {
   payment      Payment?
   transactions Transaction[]
   locationLogs DriverLocationLog[]
+  attendances  DriverAttendance[]
 
   @@index([carTypeId, startTime, endTime, status])
   @@map("orders")
@@ -379,4 +382,52 @@ model DriverLocationLog {
   @@index([driverId, recordedAt])
   @@index([orderId, recordedAt])
   @@map("driver_location_logs")
+}
+
+/// Jenis absen driver dalam satu tugas (urut).
+enum AttendanceType {
+  CHECK_IN  // absen masuk di pool saat mengambil mobil (+ foto kondisi mobil)
+  PICKUP    // absen jemput di titik pelanggan
+  CHECK_OUT // absen pulang di pool setelah mobil kembali
+}
+
+/// Bukti absen driver: foto wajah ber-watermark + titik GPS. Jarak ke titik tujuan dihitung server.
+/// Foto wajah hanya dicocokkan oleh admin dengan foto profil (status PENDING → APPROVED/REJECTED).
+model DriverAttendance {
+  id                 Int                @id @default(autoincrement())
+  orderId            Int
+  driverId           Int
+  type               AttendanceType
+  photoPath          String             @db.VarChar(255)
+  lat                Float
+  lng                Float
+  accuracy           Float?
+  /// Titik tujuan saat absen (pool / titik jemput); null bila pelanggan tidak memasang pin.
+  targetLat          Float?
+  targetLng          Float?
+  distanceMeters     Int?
+  radiusMeters       Int?
+  /// null = tidak bisa dicek (titik jemput tanpa pin), admin cek manual.
+  withinRadius       Boolean?
+  /// Khusus CHECK_IN: foto kondisi mobil & odometer sebelum berangkat.
+  conditionPhotoPath String?            @db.VarChar(255)
+  odometerKm         Int?
+  notes              String?            @db.VarChar(500)
+  status             VerificationStatus @default(PENDING)
+  reviewNote         String?            @db.VarChar(255)
+  reviewedAt         DateTime?
+  reviewedById       Int?
+  capturedAt         DateTime           @default(now())
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  // Relasi
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  driver     User  @relation("DriverAttendances", fields: [driverId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("AttendanceReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, type])
+  @@index([status, createdAt])
+  @@index([driverId, createdAt])
+  @@map("driver_attendances")
 }

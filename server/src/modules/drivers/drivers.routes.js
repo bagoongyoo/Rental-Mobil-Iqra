@@ -100,8 +100,19 @@ router.post(
   driversController.uploadConditionPhotos
 );
 
+// Absen driver: masuk di pool → jemput di lokasi pelanggan → pulang di pool (maks 1 MB per foto).
+// Jarak, urutan, dan syarat mulai/selesai tugas diperiksa server; wajah dicocokkan admin.
+const uploadAttendance = handleMulterMiddleware(uploadCondition.single('photo'), '1 MB');
+router.get('/me/tasks/:orderId/attendance', requireAuth, requireRole('DRIVER', 'ADMIN'), driversController.getOrderAttendance);
+router.post('/me/tasks/:orderId/attendance', requireAuth, requireRole('DRIVER'), uploadAttendance, driversController.recordAttendance);
+router.post('/me/tasks/:orderId/attendance/condition', requireAuth, requireRole('DRIVER'), uploadAttendance, driversController.recordCheckInCondition);
+router.get('/attendance', requireAuth, requireRole('ADMIN'), driversController.listAttendance);
+router.get('/attendance/:id/photo', requireAuth, requireRole('DRIVER', 'ADMIN'), driversController.getAttendancePhoto);
+router.patch('/attendance/:id/review', requireAuth, requireRole('ADMIN'), driversController.reviewAttendance);
+
 // Endpoint Khusus Admin (Manajemen & Persetujuan Pendaftaran Driver)
 router.get('/', requireAuth, requireRole('ADMIN'), driversController.listDrivers);
+router.get('/:id/photo', requireAuth, requireRole('ADMIN'), driversController.getDriverPhotoForAdmin);
 router.patch('/:id/approval', requireAuth, requireRole('ADMIN'), driversController.approveDriver);
 
 module.exports = router;

@@ -26,6 +26,7 @@ import {
   getDriverTasksApi,
 } from '../api/driverApi';
 import { useAuth } from '../../../lib/auth';
+import { usePrefs } from '../../../lib/prefs';
 import { Badge, Button, Consent, Field, Segmented, Spinner } from '../../../components/ui';
 import { PhoneInput } from '../../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
@@ -236,6 +237,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('user', JSON.stringify(res.data.user));
         setAuthLogin(res.data.token, res.data.user);
+        usePrefs.getState().setTheme('light');
       }
 
       if (typeof onLoginSuccess === 'function') onLoginSuccess(res.data);
@@ -277,67 +279,77 @@ export function DriverRegisterPage({ onLoginSuccess }) {
 
     return (
       <div className="mx-auto max-w-md md:max-w-lg">
-        <div className="overflow-hidden rounded-[28px] border border-brand-700/40 bg-brand-800 px-4 pt-5 pb-5 text-white shadow-sm dark:border-slate-800 dark:bg-brand-950">
-          {/* Header judul kiri + subtitle */}
-          <header className="px-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white">
-              {t('driver.account.profileTitle')}
-            </h1>
-            <p className="mt-0.5 text-xs text-brand-100/80">{t('driver.account.profileSub')}</p>
-          </header>
+        <div className="overflow-hidden rounded-[30px] border border-[#DCE2DF] bg-[#E8ECEA] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#121614] dark:shadow-[0_16px_38px_rgba(0,0,0,0.35)]">
+          {/* Header profil: Deep Pine-Slate (Light) / Pine-Obsidian (Dark) */}
+          <div className="driver-hero-dark rounded-[24px] px-4 pt-5 pb-6 text-white">
+            {/* Header judul kiri + subtitle */}
+            <header className="px-1">
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                {t('driver.account.profileTitle')}
+              </h1>
+              <p className="mt-0.5 text-xs text-[#B8D7C9] dark:text-[#94AAA0]">{t('driver.account.profileSub')}</p>
+            </header>
 
-          {/* Avatar terpusat dengan cincin ganda + nama driver */}
-          <div className="mt-5 flex flex-col items-center text-center">
-            <div className="rounded-full border-2 border-brand-200/60 p-1.5 dark:border-brand-500/50">
-              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-brand-100 text-2xl font-extrabold text-brand-900 dark:bg-brand-900/90 dark:text-brand-100">
-                {profilePhotoUrl ? (
-                  <img src={profilePhotoUrl} alt={driverProfile?.name || ''} className="h-full w-full object-cover" />
-                ) : (
-                  <span aria-hidden="true">{getInitials(driverProfile?.name)}</span>
-                )}
+            {/* Avatar terpusat dengan cincin Mint + nama driver */}
+            <div className="mt-5 flex flex-col items-center text-center">
+              <div className="rounded-full border-2 border-[#A8C4B8]/65 p-1.5">
+                <div className="driver-accent-sheen grid h-24 w-24 place-items-center overflow-hidden rounded-full text-2xl font-bold text-[#0E3329] dark:text-[#121C19]">
+                  {profilePhotoUrl ? (
+                    <img src={profilePhotoUrl} alt={driverProfile?.name || ''} className="h-full w-full object-cover" />
+                  ) : (
+                    <span aria-hidden="true">{getInitials(driverProfile?.name)}</span>
+                  )}
+                </div>
               </div>
+              <h2 className="mt-3 text-lg font-bold tracking-tight text-white">
+                {driverProfile?.name || t('driver.profile.fallbackName')}
+              </h2>
+              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/[0.1] px-3 py-0.5 text-xs text-[#D6E4DD] tabular-nums">
+                <span className="font-mono">{driverCode}</span> ·{' '}
+                {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
+              </p>
             </div>
-            <h2 className="mt-3 text-lg font-bold tracking-tight text-white">
-              {driverProfile?.name || t('driver.profile.fallbackName')}
-            </h2>
-            <p className="mt-0.5 text-xs text-brand-100/80 tabular-nums">
-              {driverCode} · {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
-            </p>
           </div>
 
           {profileLoading && !driverProfile ? (
-            <div className="mt-5 rounded-[24px] bg-white p-4 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+            <div className="mt-2 rounded-[24px] bg-white p-4 text-[#102620] dark:bg-[#1D2522] dark:text-white">
               <Spinner />
             </div>
           ) : (
-            <div className="mt-5 space-y-3.5">
-              {/* Kartu 1: Progres Kesiapan & 3 Ringkasan Tugas (struktur Today's Progress + 3 mini tile) */}
+            <div className="mt-2 space-y-2.5">
+              {/* Kartu 1: Progres Kesiapan & 3 Ringkasan Tugas */}
               <section
                 aria-label={t('driver.account.readiness')}
-                className="rounded-[24px] border border-white/10 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                className="rounded-[24px] border border-[#E0E5E2] bg-white p-4 text-[#102620] shadow-2xs dark:border-white/[0.08] dark:bg-[#1D2522] dark:text-white"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  <h3 className="text-base font-bold tracking-tight text-[#102620] dark:text-white">
                     {t('driver.account.readiness')}
                   </h3>
-                  <Badge tone={isApproved ? 'brand' : 'amber'}>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      isApproved
+                        ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104A39] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    }`}
+                  >
                     {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
-                  </Badge>
+                  </span>
                 </div>
 
                 {/* Bar progres utama */}
                 <div className="mt-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="truncate font-semibold text-[#5A7067] dark:text-[#94AAA0]">
                       {isReady ? t('driver.gps.state.active') : t('driver.gps.off')}
                     </span>
-                    <span className="shrink-0 font-extrabold text-brand-700 tabular-nums dark:text-brand-400">
+                    <span className="shrink-0 font-bold text-[#14503F] tabular-nums dark:text-[#9BC0B0]">
                       {readinessDone} / 3
                     </span>
                   </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E6F1EC] dark:bg-white/10">
                     <div
-                      className="h-full rounded-full bg-brand-700 transition-all duration-300 dark:bg-brand-500"
+                      className="h-full rounded-full bg-[#1F352E] transition-all duration-300 dark:bg-[#D6E2DC]"
                       style={{ width: `${readinessPercent}%` }}
                     />
                   </div>
@@ -350,30 +362,30 @@ export function DriverRegisterPage({ onLoginSuccess }) {
                       label: t('driver.tasks.filter.today'),
                       value: taskStats.today,
                       barWidth: Math.min(100, Math.round((taskStats.today / totalTasks) * 100)),
-                      barColor: 'bg-brand-600 dark:bg-brand-500',
+                      barColor: 'bg-[#1F352E] dark:bg-[#D6E2DC]',
                     },
                     {
                       label: t('driver.tasks.filter.active'),
                       value: taskStats.active,
                       barWidth: Math.min(100, Math.round((taskStats.active / totalTasks) * 100)),
-                      barColor: 'bg-sky-600 dark:bg-sky-400',
+                      barColor: 'bg-[#4E8A74] dark:bg-white',
                     },
                     {
                       label: t('status.COMPLETED'),
                       value: taskStats.completed,
                       barWidth: Math.min(100, Math.round((taskStats.completed / totalTasks) * 100)),
-                      barColor: 'bg-amber-500 dark:bg-amber-400',
+                      barColor: 'bg-[#6B847B] dark:bg-[#8CA198]',
                     },
                   ].map((metric) => (
                     <div
                       key={metric.label}
-                      className="rounded-2xl border border-slate-200/80 bg-slate-50 px-2.5 py-3 text-center dark:border-slate-800 dark:bg-slate-800/70"
+                      className="rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] px-2.5 py-3 text-center dark:border-white/[0.08] dark:bg-white/[0.04]"
                     >
-                      <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{metric.label}</p>
-                      <p className="mt-0.5 text-sm font-extrabold text-slate-900 tabular-nums dark:text-white">
+                      <p className="truncate text-xs font-semibold text-[#5A7067] dark:text-[#94AAA0]">{metric.label}</p>
+                      <p className="driver-display mt-0.5 text-lg font-bold text-[#102620] tabular-nums dark:text-white">
                         {metric.value}
                       </p>
-                      <div className="mx-auto mt-2 h-1.5 w-10 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                      <div className="mx-auto mt-2 h-1.5 w-10 overflow-hidden rounded-full bg-[#E0E5E2] dark:bg-white/10">
                         <div
                           className={`h-full rounded-full ${metric.barColor}`}
                           style={{ width: `${metric.value > 0 ? Math.max(25, metric.barWidth) : 15}%` }}
@@ -384,10 +396,10 @@ export function DriverRegisterPage({ onLoginSuccess }) {
                 </div>
               </section>
 
-              {/* Kartu 2: Daftar Menu & Aksi Profil (struktur kartu menu berikon + Logout merah di bawah) */}
+              {/* Kartu 2: Daftar Menu & Aksi Profil */}
               <section
                 aria-label={t('driver.account.profileTitle')}
-                className="overflow-hidden rounded-[24px] border border-white/10 bg-white text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                className="overflow-hidden rounded-[24px] border border-[#E0E5E2] bg-white text-[#102620] shadow-2xs dark:border-white/[0.08] dark:bg-[#1D2522] dark:text-white"
               >
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {/* Baris 1: Buka Dashboard Tugas */}

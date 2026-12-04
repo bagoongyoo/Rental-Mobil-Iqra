@@ -576,6 +576,7 @@
       "maintenance": "Maintenance",
       "more": "More",
       "account": "My account",
+      "attendance": "Attendance check",
       "payments": "Payments"
     },
     "newPaidOrder": "Booking {{code}} has been paid",
@@ -746,6 +747,7 @@
       "usersSub": "ID/licence checks, drivers, customers",
       "mapSub": "Live driver positions",
       "accountSub": "Profile and change password",
+      "attendanceSub": "Match driver attendance photos with profiles",
       "paymentsSub": "Monitor QRIS payments & payment proof"
     },
     "greet": {
@@ -873,6 +875,41 @@
     "payReferenceHint": "e.g. last 4 digits of the sender account",
     "confirmPaymentButton": "Mark paid {{amount}}",
     "cancelReasonLabel": "Cancellation reason:",
+    "todoAttendance_one": "{{count}} driver attendance awaiting review",
+    "todoAttendance_other": "{{count}} driver attendances awaiting review",
+    "attendance": {
+      "sub": "Match each driver attendance photo with their profile photo",
+      "hint": "Check that the face matches the profile photo and the location makes sense. Approve if it matches; reject with a reason if not (the driver will be asked to check in again).",
+      "tab": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "type": {
+        "CHECK_IN": "Check-in at pool",
+        "PICKUP": "Pickup on site",
+        "CHECK_OUT": "Check-out at pool"
+      },
+      "emptyPending": "No attendance waiting for review",
+      "empty": "No attendance yet",
+      "profilePhoto": "Profile photo",
+      "attendancePhoto": "Attendance photo",
+      "noProfilePhoto": "This driver has no profile photo. Contact the driver before approving.",
+      "conditionPhoto": "Car condition photo",
+      "odometer": "Odometer {{km}} km",
+      "targetPool": "the pool",
+      "targetPickup": "the pickup point",
+      "within": "{{m}} m from {{target}} (limit {{max}} m)",
+      "noPin": "Customer set no pin: check location manually",
+      "accuracy": "GPS accuracy ±{{m}} m",
+      "openMap": "Open location",
+      "approveMatch": "Face matches, approve",
+      "approved": "Attendance approved",
+      "rejected": "Attendance rejected, driver asked to redo it",
+      "reviewedBy": "Decided by {{name}} · {{when}}",
+      "rejectHint": "Required. The driver sees this reason and is asked to redo the check-in, so keep it neutral (do not mention the profile photo check).",
+      "rejectPlaceholder": "e.g. Blurry photo, face covered, wrong location"
+    },
     "pay": {
       "sub": "Monitor incoming payments, gateway status, and payment proof.",
       "sandbox": "Sandbox",

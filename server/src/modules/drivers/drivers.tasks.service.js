@@ -5,6 +5,7 @@ const trackingService = require('../tracking/tracking.service');
 const { getIO } = require('../../sockets');
 const { httpError } = require('../../utils/httpError');
 const { assertActiveApprovedDriver } = require('./drivers.shared');
+const { assertAttendanceForStatus } = require('./drivers.attendance.service');
 
 /**
  * Ambil daftar tugas driver (hari ini / aktif / semua)
@@ -127,6 +128,8 @@ async function startTask(driverUserId, orderId, { gpsGranted, lat, lng }) {
   if (order.status !== 'CONFIRMED') {
     throw httpError(400, `Tugas hanya dapat dimulai jika berstatus CONFIRMED (status saat ini: ${order.status}).`);
   }
+  // Absen masuk di pool + foto kondisi mobil wajib sudah tersimpan di server.
+  await assertAttendanceForStatus(order.id, 'ONGOING');
 
   // Pastikan status driver siap jalan & simpan titik GPS awal keberangkatan
   await prisma.driverProfile.upsert({
@@ -171,6 +174,8 @@ async function completeTask(driverUserId, orderId, { lat, lng, notes } = {}) {
   if (order.status !== 'ONGOING') {
     throw httpError(400, `Tugas hanya dapat diselesaikan jika sedang berstatus ONGOING (status saat ini: ${order.status}).`);
   }
+  // Absen jemput + absen pulang di pool wajib sudah tersimpan di server.
+  await assertAttendanceForStatus(order.id, 'COMPLETED');
 
   if (lat !== undefined && lng !== undefined && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng))) {
     await trackingService.recordDriverLocation(driverUserId, {

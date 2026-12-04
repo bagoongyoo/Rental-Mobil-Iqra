@@ -102,14 +102,19 @@ export function MoneyInput({ value, onChange, placeholder = '0', ...props }) {
   );
 }
 
-/** Gambar dokumen privat (KTP/SIM) diambil dengan token, bukan lewat URL publik. */
-export function DocImage({ id, alt }) {
+/**
+ * Gambar privat (diambil dengan token, bukan URL publik). `load` = fungsi yang mengembalikan Blob,
+ * `cacheKey` = penanda kapan gambar perlu diambil ulang. Klik membuka gambar penuh di tab baru.
+ */
+export function PrivateImage({ load, cacheKey, alt, aspect = 'aspect-[3/2]', fit = 'object-contain', emptyText = 'Gambar tidak tersedia' }) {
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let url;
     let alive = true;
-    documentImage(id)
+    setSrc(null);
+    setFailed(false);
+    load()
       .then((blob) => {
         if (!alive) return;
         url = URL.createObjectURL(blob);
@@ -120,14 +125,20 @@ export function DocImage({ id, alt }) {
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id]);
-  if (failed) return <div className="grid aspect-[3/2] place-items-center rounded-xl bg-slate-100 text-sm text-slate-500 dark:bg-slate-800">Gambar tidak tersedia</div>;
-  if (!src) return <Spinner className="aspect-[3/2] items-center rounded-xl bg-slate-100 dark:bg-slate-800" />;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey]);
+  if (failed) return <div className={`grid ${aspect} place-items-center rounded-xl bg-slate-100 p-3 text-center text-sm text-slate-500 dark:bg-slate-800`}>{emptyText}</div>;
+  if (!src) return <Spinner className={`${aspect} items-center rounded-xl bg-slate-100 dark:bg-slate-800`} />;
   return (
     <a href={src} target="_blank" rel="noreferrer" className="block">
-      <img src={src} alt={alt} className="aspect-[3/2] w-full rounded-xl bg-slate-100 object-contain dark:bg-slate-800" />
+      <img src={src} alt={alt} className={`${aspect} w-full rounded-xl bg-slate-100 ${fit} dark:bg-slate-800`} />
     </a>
   );
+}
+
+/** Gambar dokumen privat (KTP/SIM) diambil dengan token, bukan lewat URL publik. */
+export function DocImage({ id, alt }) {
+  return <PrivateImage load={() => documentImage(id)} cacheKey={`doc-${id}`} alt={alt} />;
 }
 
 /**

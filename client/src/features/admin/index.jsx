@@ -10,6 +10,7 @@ import { AdminMaintenancePage } from './AdminMaintenancePage';
 import { AdminUsersPage } from './AdminUsersPage';
 import { AdminMapPage } from './AdminMapPage';
 import { AdminAccountPage } from './AdminAccountPage';
+import { AdminAttendancePage } from './AdminAttendancePage';
 
 export default function AdminApp() {
   return (
@@ -23,6 +24,7 @@ export default function AdminApp() {
         <Route path="perawatan" element={<AdminMaintenancePage />} />
         <Route path="pengguna" element={<AdminUsersPage />} />
         <Route path="peta" element={<AdminMapPage />} />
+        <Route path="absen" element={<AdminAttendancePage />} />
         <Route path="akun" element={<AdminAccountPage />} />
         <Route path="menu" element={<AdminMenuPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />

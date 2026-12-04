@@ -1,0 +1,1373 @@
+// Halaman Absen Trip Driver (Dev 3 — Tampilan Per Tahap):
+// Hanya dapat diakses ketika ada tugas aktif yang masuk di Daftar Tugas Hari Ini
+// (dibuka lewat kotak tugas: /driver/absen?orderId=<id> atau /driver/absen?demo=1 khusus dev).
+// Tampilan 1 layar per tahap:
+// - Tahap 1: Absen Masuk di pool (foto wajah + GPS, radius pool dicek server)
+// - Tahap 2: Foto Kondisi Mobil + Odometer → Mulai Perjalanan (server mewajibkan tahap 1 & 2)
+// - Tahap 3: Menuju titik jemput → Absen Jemput di lokasi (radius dari pin pelanggan dicek server)
+// - Tahap 4: Perjalanan (lokasi terkirim otomatis tiap 10 detik) → Absen Pulang di pool → tugas selesai
+//            (server mewajibkan absen jemput & pulang)
+// - Selesai: ringkasan 3 absen + status verifikasi admin
+// Semua bukti tersimpan di server (DriverAttendance). Wajah dicocokkan admin (bukan browser);
+// sengaja tidak ditampilkan ke driver — foto profil pembanding hanya ada di panel admin.
+// Mode uji (?demo=…, hanya development) tidak menyentuh server.
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Car,
+  Check,
+  CheckCircle2,
+  Eye,
+  Flag,
+  FlaskConical,
+  Lock,
+  MapPin,
+  Navigation,
+  Phone,
+  Play,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  ScanFace,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  attendancePhotoPath,
+  completeDriverTaskApi,
+  fetchAuthorizedAsset,
+  getDriverTasksApi,
+  getMyDriverProfileApi,
+  getOrderAttendanceApi,
+  startDriverTaskApi,
+  submitAttendanceApi,
+  submitCheckInConditionApi,
+} from '../api/driverApi';
+import { connectSocket } from '../../../lib/socket';
+import { formatTime } from '../../../lib/format';
+import { useDriverLiveLocation } from '../hooks/useDriverLiveLocation';
+import { useAuth } from '../../../lib/auth';
+import { Badge, Button, Select, Spinner } from '../../../components/ui';
+import { FaceAttendanceModal } from '../components/FaceAttendanceModal';
+import { ConditionCameraModal } from '../components/ConditionCameraModal';
+import { getPickupPoint, getPoolConfig } from '../utils/geofence';
+import {
+  IS_DEV_MODE,
+  addDevDemoTask,
+  clearTripProgressMeta,
+  findDevDemoTaskById,
+  loadTripProgressMeta,
+  saveTripProgressMeta,
+  updateDevDemoTaskStatusById,
+} from '../utils/tripSession';
+
+function createEmptyTripRecord() {
+  return {
+    checkIn: null,
+    conditionPhoto: null,
+    pickup: null,
+    notes: '',
+    odometerKm: '',
+    tripStartedAt: null,
+    checkOut: null,
+    completedAt: null,
+  };
+}
+
+function formatKb(bytes) {
+  if (!bytes || Number.isNaN(bytes)) return '0 KB';
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function dedupeActiveOrders(todayList = [], activeList = []) {
+  const map = new Map();
+  [...todayList, ...activeList].forEach((order) => {
+    if (order?.id != null && ['CONFIRMED', 'ONGOING'].includes(order.status)) {
+      map.set(String(order.id), order);
+    }
+  });
+  return Array.from(map.values());
+}
+
+function buildPickupMapsUrl(order) {
+  const pin = getPickupPoint(order);
+  if (pin) return `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`;
+  const query = [order?.pickupAddress, order?.pickupCity].filter(Boolean).join(', ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query || 'Palu')}`;
+}
+
+const REVIEW_BADGE = {
+  PENDING: ['Menunggu verifikasi admin', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'],
+  APPROVED: ['Disetujui admin', 'bg-brand-100 text-brand-800 dark:bg-brand-900/50 dark:text-brand-200'],
+  REJECTED: ['Ditolak admin', 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200'],
+};
+
+/**
+ * Status bukti absen dari server (PENDING / APPROVED / REJECTED + alasan).
+ * `server` = data absen dari server; null berarti bukti hanya ada di browser ini (mode uji / belum terkirim).
+ */
+function AttendanceStatusBadges({ server, local }) {
+  if (!server && !local) return null;
+  const [label, cls] = REVIEW_BADGE[server?.status || 'PENDING'];
+  return (
+    <span className="mt-1 flex flex-col gap-1">
+      <span className="flex flex-wrap gap-1">
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${cls}`}>{label}</span>
+        {server ? (
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            Tersimpan di server{server.distanceMeters != null ? ` · ${server.distanceMeters} m` : ''}
+          </span>
+        ) : (
+          <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-200">
+            Belum terkirim ke server
+          </span>
+        )}
+      </span>
+      {server?.status === 'REJECTED' && server.reviewNote && (
+        <span className="text-[11px] font-semibold text-red-700 dark:text-red-300">Alasan: {server.reviewNote}</span>
+      )}
+    </span>
+  );
+}
+
+/** Foto absen: pratinjau lokal bila ada, kalau tidak (mis. halaman dimuat ulang) ambil dari server. */
+function AttendanceThumb({ localUrl, serverId, kind = 'face', alt, className, onOpen }) {
+  const [serverUrl, setServerUrl] = useState(null);
+  useEffect(() => {
+    if (localUrl || !serverId) return undefined;
+    let url = null;
+    let alive = true;
+    fetchAuthorizedAsset(attendancePhotoPath(serverId, kind)).then((asset) => {
+      if (!asset?.previewUrl) return;
+      if (!alive) return URL.revokeObjectURL(asset.previewUrl);
+      url = asset.previewUrl;
+      setServerUrl(url);
+    });
+    return () => {
+      alive = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [localUrl, serverId, kind]);
+  const src = localUrl || serverUrl;
+  return (
+    <button type="button" onClick={() => src && onOpen?.(src)} className={`relative shrink-0 overflow-hidden bg-slate-900 ${className}`}>
+      {src ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : <ScanFace className="m-auto h-5 w-5 text-slate-500" />}
+      {src && (
+        <span className="absolute right-1 bottom-1 grid h-5 w-5 place-items-center rounded-full bg-slate-950/75 text-white">
+          <Eye className="h-3 w-3" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function DriverAttendancePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedOrderId = searchParams.get('orderId');
+  const demoParam = searchParams.get('demo');
+  const requestedDemo = IS_DEV_MODE && Boolean(demoParam);
+
+  const authUser = useAuth((s) => s.user);
+  const setAuthUser = useAuth((s) => s.setUser);
+
+  const [profile, setProfile] = useState(null);
+  const [activeOrders, setActiveOrders] = useState([]);
+  const [demoOrder, setDemoOrder] = useState(() => (requestedDemo ? findDevDemoTaskById(demoParam) : null));
+  const [selectedOrderId, setSelectedOrderId] = useState(requestedOrderId || null);
+  const [completedOrderSnapshot, setCompletedOrderSnapshot] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [statusNotice, setStatusNotice] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Override opsional bila driver menekan "Kembali / Ulangi Scan Wajah" dari Stage 2
+  const [revisitCheckIn, setRevisitCheckIn] = useState(false);
+
+  // State alur 1x per trip (key = String(orderId)), terstruktur siap untuk sinkronisasi backend & Admin
+  const [tripByOrder, setTripByOrder] = useState({});
+  const [faceModalMode, setFaceModalMode] = useState(null); // null | 'check_in' | 'pickup' | 'check_out'
+  const [conditionCameraOpen, setConditionCameraOpen] = useState(false);
+  const [zoomedPhoto, setZoomedPhoto] = useState(null);
+  const [simulatedCoords, setSimulatedCoords] = useState(null); // khusus dev: GPS dipindah ke titik tujuan
+  // Absen tersimpan di server untuk pesanan yang sedang dibuka: { config: { pool, pickup }, records }
+  const [serverAttendance, setServerAttendance] = useState(null);
+
+  const tripByOrderRef = useRef(tripByOrder);
+  tripByOrderRef.current = tripByOrder;
+
+  // Cleanup seluruh ObjectURL saat unmount
+  useEffect(() => {
+    return () => {
+      Object.values(tripByOrderRef.current).forEach((rec) => {
+        if (rec?.checkIn?.previewUrl) URL.revokeObjectURL(rec.checkIn.previewUrl);
+        if (rec?.conditionPhoto?.previewUrl) URL.revokeObjectURL(rec.conditionPhoto.previewUrl);
+        if (rec?.pickup?.previewUrl) URL.revokeObjectURL(rec.pickup.previewUrl);
+        if (rec?.checkOut?.previewUrl) URL.revokeObjectURL(rec.checkOut.previewUrl);
+      });
+    };
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [profRes, todayRes, activeRes] = await Promise.all([
+        getMyDriverProfileApi().catch(() => null),
+        getDriverTasksApi('today').catch(() => ({ data: [] })),
+        getDriverTasksApi('active').catch(() => ({ data: [] })),
+      ]);
+
+      const nextProf = profRes?.data || null;
+      const list = dedupeActiveOrders(todayRes?.data || [], activeRes?.data || []);
+
+      if (nextProf) {
+        setProfile(nextProf);
+        setAuthUser(nextProf);
+      }
+
+      setActiveOrders(list);
+
+      if (requestedDemo) {
+        setDemoOrder(findDevDemoTaskById(demoParam));
+      } else if (list.length > 0) {
+        setSelectedOrderId((prev) => {
+          if (requestedOrderId && list.some((o) => String(o.id) === String(requestedOrderId))) {
+            return String(requestedOrderId);
+          }
+          if (prev && list.some((o) => String(o.id) === String(prev))) return prev;
+          const ongoing = list.find((o) => o.status === 'ONGOING');
+          return String((ongoing || list[0]).id);
+        });
+      } else {
+        setSelectedOrderId(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [demoParam, requestedDemo, requestedOrderId, setAuthUser]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+
+  const displayProfile = profile || (authUser?.role === 'DRIVER' ? authUser : null);
+  const driverName = displayProfile?.name || 'Mitra Driver';
+
+  // Tentukan order target: hanya terbuka jika ada tugas aktif / simulasi dev yang memang diaktifkan dari Daftar Tugas
+  let currentOrder = null;
+  if (requestedDemo) {
+    currentOrder = demoOrder;
+  } else if (requestedOrderId) {
+    currentOrder =
+      activeOrders.find((o) => String(o.id) === String(requestedOrderId)) ||
+      (completedOrderSnapshot && String(completedOrderSnapshot.id) === String(requestedOrderId)
+        ? completedOrderSnapshot
+        : null);
+  } else {
+    currentOrder =
+      activeOrders.find((o) => String(o.id) === String(selectedOrderId)) ||
+      activeOrders[0] ||
+      completedOrderSnapshot ||
+      null;
+  }
+
+  const orderKey = currentOrder ? String(currentOrder.id) : null;
+  const isDemo = Boolean(currentOrder?.isDemo);
+  const realOrderId = currentOrder && !isDemo ? currentOrder.id : null;
+
+  // Absen tersimpan di server (sumber kebenaran untuk pesanan asli; mode uji hanya lokal).
+  const loadAttendance = useCallback(async () => {
+    if (!realOrderId) return null;
+    try {
+      const res = await getOrderAttendanceApi(realOrderId);
+      setServerAttendance(res.data);
+      return res.data;
+    } catch {
+      return null;
+    }
+  }, [realOrderId]);
+
+  useEffect(() => {
+    setServerAttendance(null);
+    loadAttendance();
+  }, [loadAttendance]);
+
+  // Admin menyetujui / menolak absen → tampilan ikut berubah tanpa muat ulang.
+  const authToken = useAuth((s) => s.token);
+  useEffect(() => {
+    if (!realOrderId) return undefined;
+    const socket = connectSocket(authToken);
+    if (!socket) return undefined;
+    const onReviewed = (p) => String(p?.orderId) === String(realOrderId) && loadAttendance();
+    socket.on('attendance:reviewed', onReviewed);
+    return () => socket.off('attendance:reviewed', onReviewed);
+  }, [realOrderId, authToken, loadAttendance]);
+
+  const records = serverAttendance?.records || {};
+  const poolConfig = serverAttendance?.config?.pool || getPoolConfig();
+  const pickupPoint = serverAttendance
+    ? serverAttendance.config?.pickup
+      ? { ...serverAttendance.config.pickup, name: `Titik jemput (${currentOrder?.pickupAddress || 'pelanggan'})` }
+      : null
+    : getPickupPoint(currentOrder);
+  const savedMeta = orderKey ? loadTripProgressMeta(orderKey) : null;
+  const trip = (orderKey && tripByOrder[orderKey]) || {
+    ...createEmptyTripRecord(),
+    odometerKm: savedMeta?.odometerKm || '',
+    notes: savedMeta?.notes || '',
+    tripStartedAt: savedMeta?.tripStartedAt || null,
+    completedAt: savedMeta?.completedAt || null,
+  };
+
+  const updateTrip = (updater) => {
+    if (!orderKey) return;
+    setTripByOrder((prev) => {
+      const current = prev[orderKey] || {
+        ...createEmptyTripRecord(),
+        odometerKm: savedMeta?.odometerKm || '',
+        notes: savedMeta?.notes || '',
+        tripStartedAt: savedMeta?.tripStartedAt || null,
+        completedAt: savedMeta?.completedAt || null,
+      };
+      const next = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
+      return { ...prev, [orderKey]: next };
+    });
+  };
+
+  const isTripCompleted = Boolean(
+    currentOrder &&
+      ((trip.completedAt && (trip.checkOut || currentOrder.status === 'COMPLETED')) ||
+        currentOrder.status === 'COMPLETED')
+  );
+  const isTripOngoing = Boolean(
+    currentOrder &&
+      !isTripCompleted &&
+      (Boolean(trip.tripStartedAt) || currentOrder.status === 'ONGOING')
+  );
+  // Absen dianggap ada bila tersimpan di server dan belum ditolak admin (mode uji: cukup lokal).
+  const valid = (r) => Boolean(r) && r.status !== 'REJECTED';
+  const hasCheckIn = isDemo
+    ? Boolean(trip.checkIn) || isTripOngoing || isTripCompleted
+    : valid(records.CHECK_IN) || isTripOngoing || isTripCompleted;
+  const hasConditionPhoto = Boolean(trip.conditionPhoto?.file) || Boolean(records.CHECK_IN?.hasConditionPhoto) || isTripOngoing || isTripCompleted;
+  const hasPickup = isDemo ? Boolean(trip.pickup) || isTripCompleted : valid(records.PICKUP) || isTripCompleted;
+
+  // Tahap aktif (1 layar = 1 tahap): masuk pool → foto mobil → jemput → jalan & pulang → selesai
+  const activeStage = isTripCompleted
+    ? 'completed'
+    : isTripOngoing
+      ? hasPickup
+        ? 'in_trip'
+        : 'to_pickup'
+      : hasCheckIn && !revisitCheckIn
+        ? 'condition_photo'
+        : 'face_checkin';
+
+  const stageStepNumber = { face_checkin: 1, condition_photo: 2, to_pickup: 3, in_trip: 4, completed: 5 }[activeStage];
+
+  // GPS driver. Selama perjalanan (pesanan asli), lokasi dikirim berkala ke server untuk peta admin & pelanggan.
+  const {
+    coords: liveCoords,
+    isGpsGranted,
+    lastSentAt,
+    requestLocationPermission,
+  } = useDriverLiveLocation({
+    activeOrderId: isTripOngoing ? realOrderId : null,
+    isTaskOngoing: isTripOngoing && Boolean(realOrderId),
+    shareLocation: false,
+  });
+  const effectiveCoords = simulatedCoords || liveCoords;
+
+  const ensureGps = async () => {
+    try {
+      return await requestLocationPermission();
+    } catch {
+      return effectiveCoords;
+    }
+  };
+
+  const handleOpenFaceModal = async (mode) => {
+    setStatusNotice(null);
+    if (!effectiveCoords) {
+      await ensureGps();
+    }
+    setFaceModalMode(mode);
+  };
+
+  const handleOpenConditionCamera = async () => {
+    setStatusNotice(null);
+    if (!effectiveCoords) {
+      await ensureGps();
+    }
+    setConditionCameraOpen(true);
+  };
+
+  /** Khusus dev: pindahkan GPS ke titik tujuan absen yang sedang dibuka (pool / titik jemput). */
+  const handleSimulateTarget = (target) => {
+    if (simulatedCoords || !target) {
+      setSimulatedCoords(null);
+      return;
+    }
+    setSimulatedCoords({
+      lat: Number((target.lat + 0.0001).toFixed(6)),
+      lng: Number((target.lng + 0.0001).toFixed(6)),
+      accuracy: 12,
+      timestamp: new Date().toISOString(),
+    });
+  };
+
+  const TRIP_KEY = { check_in: 'checkIn', pickup: 'pickup', check_out: 'checkOut' };
+  const SERVER_TYPE = { check_in: 'CHECK_IN', pickup: 'PICKUP', check_out: 'CHECK_OUT' };
+
+  /** Simpan foto absen di layar (pratinjau) + data server bila ada. */
+  const keepLocal = (mode, payload, server) =>
+    updateTrip((prev) => {
+      const key = TRIP_KEY[mode];
+      if (prev[key]?.previewUrl && prev[key].previewUrl !== payload.previewUrl) URL.revokeObjectURL(prev[key].previewUrl);
+      return { ...prev, [key]: { ...payload, syncedToServer: Boolean(server), server: server || null } };
+    });
+
+  /**
+   * Dipanggil pop-up kamera setelah driver menekan "Kirim". Pesanan asli: dikirim ke server dulu;
+   * bila server menolak (mis. di luar radius), error dilempar supaya pop-up tetap terbuka.
+   */
+  const handleFaceConfirm = async (payload) => {
+    if (!currentOrder) return;
+    const mode = payload.mode;
+
+    let server = null;
+    if (!isDemo) {
+      const res = await submitAttendanceApi(currentOrder.id, { type: SERVER_TYPE[mode], file: payload.file, coords: payload.coords });
+      server = res.data;
+      setServerAttendance((prev) => (prev ? { ...prev, records: { ...prev.records, [SERVER_TYPE[mode]]: server } } : prev));
+    }
+
+    if (mode === 'check_in') {
+      keepLocal(mode, payload, server);
+      setFaceModalMode(null);
+      setRevisitCheckIn(false);
+      setStatusNotice({ type: 'success', text: 'Absen masuk tersimpan. Lanjut ambil 1 foto kondisi mobil.' });
+      return;
+    }
+
+    if (mode === 'pickup') {
+      keepLocal(mode, payload, server);
+      saveTripProgressMeta(currentOrder.id, { pickupAt: new Date().toISOString() });
+      setFaceModalMode(null);
+      setStatusNotice({ type: 'success', text: 'Absen jemput tersimpan. Lokasi terus terkirim otomatis sampai kembali ke pool.' });
+      return;
+    }
+
+    // Absen pulang di pool → selesaikan tugas.
+    keepLocal(mode, payload, server);
+    setFaceModalMode(null);
+    setActionLoading(true);
+    try {
+      if (!isDemo && currentOrder.status === 'ONGOING') {
+        await completeDriverTaskApi(currentOrder.id, {
+          lat: payload.coords?.lat,
+          lng: payload.coords?.lng,
+          notes: trip.notes ? `Kondisi: ${trip.notes.trim()}` : undefined,
+        });
+      }
+
+      const completedAt = new Date().toISOString();
+      const finishedSnapshot = { ...currentOrder, status: 'COMPLETED' };
+      setCompletedOrderSnapshot(finishedSnapshot);
+
+      if (currentOrder.isDemo) {
+        const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'COMPLETED');
+        if (updatedDemo) setDemoOrder(updatedDemo);
+      } else {
+        clearTripProgressMeta(currentOrder.id);
+      }
+
+      updateTrip({ completedAt });
+      setStatusNotice({
+        type: 'success',
+        text: `Trip #${currentOrder.orderCode} selesai. Ketiga absen tersimpan dan menunggu verifikasi admin.`,
+      });
+      if (!isDemo) {
+        await loadOrders();
+        await loadAttendance();
+      }
+    } catch (err) {
+      // Absen pulang sudah tersimpan; yang gagal hanya menyelesaikan tugas → bisa dicoba lagi.
+      setStatusNotice({ type: 'error', text: `${err.message || 'Gagal menyelesaikan trip.'} Absen pulang sudah tersimpan, tekan "Absen Pulang di Pool" lagi.` });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleConditionPhotoConfirm = (photoPayload) => {
+    if (!currentOrder) return;
+    setConditionCameraOpen(false);
+    updateTrip((prev) => {
+      if (prev.conditionPhoto?.previewUrl) URL.revokeObjectURL(prev.conditionPhoto.previewUrl);
+      return { ...prev, conditionPhoto: photoPayload };
+    });
+    saveTripProgressMeta(currentOrder.id, { hasConditionPhoto: true });
+    setStatusNotice({
+      type: 'success',
+      text: 'Foto kondisi mobil ber-watermark berhasil diambil. Anda siap memulai perjalanan.',
+    });
+  };
+
+  const handleRemoveConditionPhoto = () => {
+    if (!currentOrder) return;
+    updateTrip((prev) => {
+      if (prev.conditionPhoto?.previewUrl) URL.revokeObjectURL(prev.conditionPhoto.previewUrl);
+      return { ...prev, conditionPhoto: null };
+    });
+    saveTripProgressMeta(currentOrder.id, { hasConditionPhoto: false });
+  };
+
+  const handleStartTripAfterReport = async () => {
+    if (!currentOrder || !hasCheckIn || !hasConditionPhoto) return;
+    setStatusNotice(null);
+    setActionLoading(true);
+    try {
+      const gps = (await ensureGps()) || effectiveCoords;
+
+      if (!isDemo && currentOrder.status === 'CONFIRMED') {
+        if (!gps?.lat || !gps?.lng) {
+          setStatusNotice({
+            type: 'error',
+            text: 'Aktifkan izin lokasi (GPS) terlebih dahulu agar perjalanan dapat dimulai dan terpantau admin.',
+          });
+          return;
+        }
+        // Foto kondisi + odometer dikirim dulu (server mewajibkannya sebelum perjalanan dimulai).
+        if (trip.conditionPhoto?.file) {
+          const res = await submitCheckInConditionApi(currentOrder.id, {
+            file: trip.conditionPhoto.file,
+            odometerKm: trip.odometerKm,
+            notes: trip.notes,
+          });
+          setServerAttendance((prev) => (prev ? { ...prev, records: { ...prev.records, CHECK_IN: res.data } } : prev));
+        }
+        await startDriverTaskApi(currentOrder.id, { gpsGranted: true, lat: gps.lat, lng: gps.lng });
+      }
+
+      const startedAt = new Date().toISOString();
+      updateTrip({ tripStartedAt: startedAt });
+      saveTripProgressMeta(currentOrder.id, {
+        tripStartedAt: startedAt,
+        odometerKm: trip.odometerKm,
+        notes: trip.notes,
+        hasConditionPhoto: true,
+      });
+
+      if (currentOrder.isDemo) {
+        const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'ONGOING');
+        if (updatedDemo) setDemoOrder(updatedDemo);
+      } else {
+        setActiveOrders((prev) =>
+          prev.map((o) => (String(o.id) === String(currentOrder.id) ? { ...o, status: 'ONGOING' } : o))
+        );
+      }
+
+      setStatusNotice({
+        type: 'success',
+        text: `Perjalanan #${currentOrder.orderCode} dimulai. Menuju titik jemput, lalu absen jemput di lokasi.`,
+      });
+    } catch (err) {
+      setStatusNotice({ type: 'error', text: err.message || 'Gagal memulai perjalanan.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCreateAnotherDemoTrip = () => {
+    const { created } = addDevDemoTask();
+    setDemoOrder(created);
+    setCompletedOrderSnapshot(null);
+    setRevisitCheckIn(false);
+    setStatusNotice({
+      type: 'success',
+      text: `Tugas uji baru #${created.orderCode} dibuat. Riwayat trip sebelumnya tetap tersimpan.`,
+    });
+    navigate(`/driver/absen?demo=${encodeURIComponent(created.id)}`, { replace: true });
+  };
+
+  const handleResetDemoTrip = () => {
+    if (!currentOrder?.isDemo) return;
+    updateTrip((prev) => {
+      if (prev.checkIn?.previewUrl) URL.revokeObjectURL(prev.checkIn.previewUrl);
+      if (prev.conditionPhoto?.previewUrl) URL.revokeObjectURL(prev.conditionPhoto.previewUrl);
+      if (prev.pickup?.previewUrl) URL.revokeObjectURL(prev.pickup.previewUrl);
+      if (prev.checkOut?.previewUrl) URL.revokeObjectURL(prev.checkOut.previewUrl);
+      return createEmptyTripRecord();
+    });
+    clearTripProgressMeta(currentOrder.id);
+    const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'CONFIRMED');
+    if (updatedDemo) setDemoOrder(updatedDemo);
+    setCompletedOrderSnapshot(null);
+    setRevisitCheckIn(false);
+    setStatusNotice(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md md:max-w-2xl">
+        <div className="card">
+          <Spinner />
+        </div>
+      </div>
+    );
+  }
+
+  // Kunci akses Absen Trip jika belum ada tugas aktif di Daftar Tugas Hari Ini
+  if (!currentOrder) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
+        <Link
+          to="/driver"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Tugas
+        </Link>
+
+        <section className="rounded-[28px] border border-[#E0E5E2] bg-white p-6 text-center shadow-2xs dark:border-white/[0.08] dark:bg-[#171D1B]">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] dark:bg-[#D6E2DC] dark:text-[#121C19]">
+            <Lock className="h-6 w-6" />
+          </span>
+          <h1 className="mt-4 text-lg font-bold tracking-tight text-[#102620] dark:text-white">
+            Belum Ada Tugas
+          </h1>
+          <p className="mx-auto mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+            Absen wajah terbuka otomatis saat ada tugas masuk.
+          </p>
+          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+            <Link
+              to="/driver"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+            >
+              <ArrowLeft className="h-4 w-4" /> Kembali
+            </Link>
+            <Button variant="secondary" onClick={loadOrders} className="min-h-11 rounded-full">
+              <RefreshCw className="h-4 w-4" /> Cek Lagi
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const stageHeaderTitle = {
+    face_checkin: '1/4 · Absen Masuk',
+    condition_photo: '2/4 · Foto Mobil',
+    to_pickup: '3/4 · Absen Jemput',
+    in_trip: '4/4 · Jalan & Pulang',
+    completed: 'Selesai',
+  }[activeStage];
+  const openPhoto = (title, meta) => (url) => setZoomedPhoto({ url, title, meta });
+
+  return (
+    <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
+      {/* Tautan kembali */}
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          to="/driver"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-[#4F665E] transition hover:bg-[#E8ECEA] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+        >
+          <ArrowLeft className="h-4 w-4" /> Kembali
+        </Link>
+        {currentOrder.isDemo && <Badge tone="violet">Simulasi</Badge>}
+      </div>
+
+      {/* SHELL UTAMA (Mist-White lembut di Light Mode, Deep Pine-Obsidian di Dark Mode) */}
+      <div className="overflow-hidden rounded-[30px] border border-[#DCE2DF] bg-[#E8ECEA] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#121614] dark:shadow-[0_14px_34px_rgba(0,0,0,0.35)]">
+        {/* Header kartu progres: Deep Pine-Slate (Light) / Pine-Obsidian (Dark) */}
+        <section className="driver-hero-dark rounded-[24px] border border-white/[0.08] p-5 text-white">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-full bg-[#D6E2DC] px-2.5 py-0.5 text-[11px] font-bold text-[#121C19]">
+                  {stageHeaderTitle}
+                </span>
+                {currentOrder.isDemo && (
+                  <span className="rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-bold text-[#9BC0B0]">
+                    Uji Lokal
+                  </span>
+                )}
+              </div>
+              <h1 className="driver-display mt-2 truncate text-2xl font-bold tracking-tight text-white tabular-nums">
+                #{currentOrder.orderCode}
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-[#94AAA0]">
+                {currentOrder.carType?.name || 'Unit Rental'} ·{' '}
+                <span className="font-mono font-bold text-white/90">{currentOrder.carUnit?.plateNumber || '-'}</span>
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!requestedOrderId && !currentOrder.isDemo && activeOrders.length > 1 && (
+                <Select
+                  size="sm"
+                  align="right"
+                  className="w-32 text-slate-900"
+                  aria-label="Pilih pesanan aktif"
+                  value={String(currentOrder.id)}
+                  onChange={(v) => {
+                    setSelectedOrderId(String(v));
+                    setRevisitCheckIn(false);
+                  }}
+                  options={activeOrders.map((ord) => ({ value: String(ord.id), label: `#${ord.orderCode}` }))}
+                />
+              )}
+              <button
+                type="button"
+                onClick={loadOrders}
+                aria-label="Muat ulang data trip"
+                className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/15"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Stepper 3 Stage */}
+          <div className="mt-4 flex items-center" aria-label="Progres tahap absen trip">
+            {[
+              { num: 1, label: 'Masuk', icon: ScanFace, done: stageStepNumber > 1, active: stageStepNumber === 1 },
+              { num: 2, label: 'Foto Mobil', icon: Camera, done: stageStepNumber > 2, active: stageStepNumber === 2 },
+              { num: 3, label: 'Jemput', icon: MapPin, done: stageStepNumber > 3, active: stageStepNumber === 3 },
+              { num: 4, label: 'Pulang', icon: Flag, done: stageStepNumber > 4, active: stageStepNumber === 4 },
+            ].map((step, index, steps) => {
+              const Icon = step.icon;
+              return (
+                <div key={step.num} className={`flex items-center ${index < steps.length - 1 ? 'flex-1' : ''}`}>
+                  <div className="flex flex-col items-center gap-1">
+                    <span
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+                        step.done
+                          ? 'bg-[#D6E2DC] text-[#121C19]'
+                          : step.active
+                            ? 'bg-white text-[#121C19] shadow-sm ring-4 ring-[#8FB8A6]/30'
+                            : 'border border-white/15 bg-white/[0.06] text-[#8CA198]'
+                      }`}
+                    >
+                      {step.done ? <Check className="h-4 w-4 stroke-[2.5]" /> : <Icon className="h-4 w-4" />}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold whitespace-nowrap ${
+                        step.active || step.done ? 'text-white' : 'text-[#8CA198]'
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </div>
+                  {index < steps.length - 1 && (
+                    <span
+                      className={`mx-2 -mt-4 flex-1 border-t-2 border-dashed ${
+                        step.done ? 'border-[#8FB8A6]/85' : 'border-white/15'
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* LAYAR STAGE AKTIF (HANYA 1 STAGE YANG TAMPIL) */}
+        <div className="mt-2 space-y-4 rounded-[24px] bg-white p-5 text-[#102620] dark:bg-[#171D1B] dark:text-[#EEF5F1]">
+          {statusNotice && (
+            <div
+              role={statusNotice.type === 'success' ? 'status' : 'alert'}
+              className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-sm ${
+                statusNotice.type === 'success'
+                  ? 'border-[#CFDCD5] bg-[#EBF1EE] text-[#0F4938] dark:border-[#8FB8A6]/35 dark:bg-[#1F2825] dark:text-[#9BC0B0]'
+                  : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300'
+              }`}
+            >
+              {statusNotice.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <p className="min-w-0 flex-1">{statusNotice.text}</p>
+            </div>
+          )}
+
+          {/* ================= STAGE 1: ABSEN MASUK DI POOL ================= */}
+          {activeStage === 'face_checkin' && (
+            <section className="space-y-4">
+              <div className="flex flex-col items-center pt-2 text-center">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]">
+                  <ScanFace className="h-8 w-8" />
+                </span>
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                  Absen Masuk di Pool
+                </h2>
+                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  Lakukan saat mengambil mobil di pool.
+                </p>
+              </div>
+
+              <div className="flex items-start gap-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-[#102620] dark:text-white">{poolConfig.name}</p>
+                  <p className="mt-0.5 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                    Absen hanya bisa dalam radius {poolConfig.radiusMeters} m dari pool (dicek server).
+                  </p>
+                </div>
+              </div>
+
+              {/* Absen sebelumnya ditolak admin → harus diulang */}
+              {records.CHECK_IN?.status === 'REJECTED' && (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+                  <p className="font-bold">Absen masuk ditolak admin. Silakan absen ulang.</p>
+                  {records.CHECK_IN.reviewNote && <p className="mt-0.5">Alasan: {records.CHECK_IN.reviewNote}</p>}
+                </div>
+              )}
+
+              {(trip.checkIn || valid(records.CHECK_IN)) && (
+                <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+                  <AttendanceThumb
+                    localUrl={trip.checkIn?.previewUrl}
+                    serverId={records.CHECK_IN?.id}
+                    alt="Absen masuk"
+                    className="h-14 w-12 rounded-xl"
+                    onOpen={openPhoto('Absen Masuk', trip.checkIn?.formattedTime)}
+                  />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Absen masuk diambil
+                    </p>
+                    <p className="mt-0.5 truncate text-[#5A7067] tabular-nums dark:text-[#94AAA0]">
+                      {trip.checkIn?.formattedTime || ''}
+                    </p>
+                    <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenFaceModal('check_in')}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                >
+                  <ScanFace className="h-5 w-5" />
+                  {hasCheckIn ? 'Absen Ulang' : 'Buka Kamera Absen Masuk'}
+                </button>
+
+                {hasCheckIn && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-10 w-full rounded-full"
+                    onClick={() => setRevisitCheckIn(false)}
+                  >
+                    Lanjut Foto Mobil <ArrowRight className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* ================= STAGE 2: ISI FOTO KONDISI MOBIL ================= */}
+          {activeStage === 'condition_photo' && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-[#102620] dark:text-white">
+                    Foto Kondisi Mobil
+                  </h2>
+                  <p className="text-xs text-[#5A7067] dark:text-[#8CA198]">1 foto langsung dari kamera</p>
+                </div>
+                <Badge tone={hasConditionPhoto ? 'brand' : 'slate'} className="shrink-0 tabular-nums">
+                  {hasConditionPhoto ? '1/1' : '0/1'}
+                </Badge>
+              </div>
+
+              {/* Ringkasan kecil Stage 1 yang sudah lolos */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-200/80 bg-brand-50/50 px-3 py-2 text-xs dark:border-brand-800/60 dark:bg-brand-950/30">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AttendanceThumb
+                    localUrl={trip.checkIn?.previewUrl}
+                    serverId={records.CHECK_IN?.id}
+                    alt="Absen masuk"
+                    className="h-9 w-9 rounded-full ring-2 ring-brand-500/40"
+                    onOpen={openPhoto('Absen Masuk', trip.checkIn?.formattedTime)}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-brand-800 dark:text-brand-200">
+                      Tahap 1 · Absen masuk diambil
+                    </p>
+                    <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusNotice(null);
+                    setRevisitCheckIn(true);
+                  }}
+                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100/70 dark:text-brand-300 dark:hover:bg-brand-900/50"
+                >
+                  <RotateCcw className="h-3 w-3" /> Ulangi
+                </button>
+              </div>
+
+              {/* Slot 1 Foto Kondisi Mobil */}
+              {trip.conditionPhoto?.previewUrl ? (
+                <div className="space-y-2.5 rounded-2xl border border-brand-500/60 bg-slate-50/70 p-2.5 dark:bg-slate-800/40">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-slate-950">
+                    <img
+                      src={trip.conditionPhoto.previewUrl}
+                      alt="Foto kondisi mobil ber-watermark"
+                      onClick={() =>
+                        setZoomedPhoto({
+                          url: trip.conditionPhoto.previewUrl,
+                          title: 'Foto Kondisi Mobil',
+                          meta: `${trip.conditionPhoto.formattedTime} · ${formatKb(trip.conditionPhoto.size)}`,
+                        })
+                      }
+                      className="h-full w-full cursor-pointer object-cover"
+                    />
+                    <span className="absolute top-2 left-2 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                      {formatKb(trip.conditionPhoto.size)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setZoomedPhoto({
+                          url: trip.conditionPhoto.previewUrl,
+                          title: 'Foto Kondisi Mobil',
+                          meta: `${trip.conditionPhoto.formattedTime} · ${formatKb(trip.conditionPhoto.size)}`,
+                        })
+                      }
+                      aria-label="Perbesar foto kondisi mobil"
+                      className="absolute right-2 bottom-2 grid h-10 w-10 place-items-center rounded-full bg-slate-950/75 text-white hover:bg-slate-950"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveConditionPhoto}
+                      aria-label="Hapus foto kondisi mobil"
+                      className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-slate-950/75 text-white hover:bg-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-10 w-full"
+                    onClick={handleOpenConditionCamera}
+                  >
+                    <Camera className="h-4 w-4" /> Ambil Ulang via Kamera
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenConditionCamera}
+                  className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 text-center text-slate-500 transition hover:border-brand-500 hover:bg-brand-50/30 hover:text-brand-700 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:text-brand-300"
+                >
+                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-950/70 dark:text-brand-300">
+                    <Camera className="h-7 w-7" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      Ambil Foto Kondisi Mobil
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Buka kamera pop-up langsung (bukan galeri) · otomatis watermark ≤ 1 MB
+                    </p>
+                  </div>
+                </button>
+              )}
+
+              {/* Input Odometer & Catatan */}
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <label className="block">
+                  <span className="field-label">Odometer (km)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    value={trip.odometerKm}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateTrip({ odometerKm: val });
+                      saveTripProgressMeta(currentOrder.id, { odometerKm: val });
+                    }}
+                    placeholder="Mis. 42510"
+                    className="input tabular-nums"
+                  />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="field-label">Catatan kondisi (opsional)</span>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={trip.notes}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateTrip({ notes: val });
+                      saveTripProgressMeta(currentOrder.id, { notes: val });
+                    }}
+                    placeholder="Mis. BBM penuh, baret halus bumper kiri"
+                    className="input"
+                  />
+                </label>
+              </div>
+
+              {/* Tombol aksi utama Stage 2 + tombol kembali ke Stage 1 */}
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={!hasConditionPhoto || actionLoading}
+                  onClick={handleStartTripAfterReport}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] disabled:opacity-45 dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {actionLoading ? 'Memproses…' : hasConditionPhoto ? 'Mulai Perjalanan' : 'Ambil Foto Dulu'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusNotice(null);
+                    setRevisitCheckIn(true);
+                  }}
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Ulangi Absen Masuk
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* ================= STAGE 3: MENUJU TITIK JEMPUT → ABSEN JEMPUT DI LOKASI ================= */}
+          {activeStage === 'to_pickup' && (
+            <section className="space-y-4">
+              <div className="flex flex-col items-center pt-1 text-center">
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-100 text-amber-800 shadow-sm dark:bg-amber-900/40 dark:text-amber-200">
+                  <MapPin className="h-7 w-7" />
+                </span>
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">Menuju Titik Jemput</h2>
+                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  Setelah sampai di lokasi pelanggan, lakukan absen jemput.
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-[#102620] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
+                    <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
+                    <p className="mt-1 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                      {pickupPoint
+                        ? `Absen jemput hanya bisa dalam radius ${pickupPoint.radiusMeters} m dari pin pelanggan (dicek server).`
+                        : 'Pelanggan tidak memasang pin: jarak tidak bisa dicek otomatis, admin mengecek lokasi Anda.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button as="a" href={buildPickupMapsUrl(currentOrder)} target="_blank" rel="noreferrer" variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
+                    <Navigation className="h-3.5 w-3.5" /> Arah ke Lokasi
+                  </Button>
+                  {currentOrder.customer?.phone && (
+                    <Button as="a" href={`tel:${currentOrder.customer.phone}`} variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
+                      <Phone className="h-3.5 w-3.5" /> Telpon
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {records.PICKUP?.status === 'REJECTED' && (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+                  <p className="font-bold">Absen jemput ditolak admin. Silakan absen ulang di lokasi.</p>
+                  {records.PICKUP.reviewNote && <p className="mt-0.5">Alasan: {records.PICKUP.reviewNote}</p>}
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleOpenFaceModal('pickup')}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] disabled:opacity-50 dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                >
+                  <ScanFace className="h-5 w-5" /> Absen Jemput di Lokasi
+                </button>
+                <Link to="/driver" className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white">
+                  <ArrowLeft className="h-3.5 w-3.5" /> Kembali
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {/* ================= STAGE 4: PERJALANAN (SUDAH JEMPUT) → ABSEN PULANG DI POOL ================= */}
+          {activeStage === 'in_trip' && (
+            <section className="space-y-4">
+              <div className="flex flex-col items-center pt-1 text-center">
+                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
+                  <Car className="h-7 w-7" />
+                </span>
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                  Sedang Jalan
+                </h2>
+                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  Pelanggan sudah dijemput. Absen pulang saat mobil kembali di pool.
+                </p>
+              </div>
+
+              {/* Ringkasan absen jemput */}
+              <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+                <AttendanceThumb
+                  localUrl={trip.pickup?.previewUrl}
+                  serverId={records.PICKUP?.id}
+                  alt="Absen jemput"
+                  className="h-14 w-12 rounded-xl"
+                  onOpen={openPhoto('Absen Jemput', trip.pickup?.formattedTime)}
+                />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Absen jemput di lokasi
+                  </p>
+                  <AttendanceStatusBadges server={trip.pickup?.server || records.PICKUP} local={trip.pickup} />
+                </div>
+              </div>
+
+              {/* Lokasi dikirim otomatis tiap 10 detik selama perjalanan; driver cukup menjaga GPS tetap hidup. */}
+              {isDemo ? (
+                <p className="flex items-center gap-2 rounded-2xl bg-slate-100 px-3 py-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+                  <Radio className="h-4 w-4 shrink-0" /> Mode uji: lokasi tidak dikirim ke server.
+                </p>
+              ) : !isGpsGranted ? (
+                <div role="alert" className="flex items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                  <Radio className="h-4 w-4 shrink-0" />
+                  <span className="flex-1 font-semibold">GPS mati. Nyalakan agar lokasi terkirim otomatis.</span>
+                  <Button size="sm" variant="secondary" onClick={ensureGps}>Nyalakan GPS</Button>
+                </div>
+              ) : (
+                <p role="status" className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2.5 text-xs font-semibold text-brand-900 dark:bg-brand-950/50 dark:text-brand-100">
+                  <Radio className="h-4 w-4 shrink-0 animate-pulse" />
+                  {lastSentAt ? `Lokasi terkirim otomatis · terakhir ${formatTime(lastSentAt)}` : 'Mengirim lokasi otomatis…'}
+                </p>
+              )}
+
+              <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-[#102620] dark:text-white">
+                      {currentOrder.customer?.name || 'Pelanggan'}
+                    </p>
+                    <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button
+                    as="a"
+                    href={buildPickupMapsUrl(currentOrder)}
+                    target="_blank"
+                    rel="noreferrer"
+                    variant="secondary"
+                    size="sm"
+                    className="min-h-9 flex-1 rounded-full"
+                  >
+                    <Navigation className="h-3.5 w-3.5" /> Maps
+                  </Button>
+                  {currentOrder.customer?.phone && (
+                    <Button
+                      as="a"
+                      href={`tel:${currentOrder.customer.phone}`}
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-9 flex-1 rounded-full"
+                    >
+                      <Phone className="h-3.5 w-3.5" /> Telpon
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleOpenFaceModal('check_out')}
+                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#CFDCD5] px-5 text-sm font-bold text-[#0E3027] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C19]"
+                >
+                  <Flag className="h-4 w-4" />
+                  Absen Pulang di Pool
+                </button>
+
+                <Link
+                  to="/driver"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Kembali
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {/* ================= STAGE 4: RINGKASAN TRIP SELESAI ================= */}
+          {activeStage === 'completed' && (
+            <section className="space-y-4">
+              <div className="flex flex-col items-center pt-2 text-center">
+                <span className="driver-accent-sheen grid h-16 w-16 place-items-center rounded-full text-[#0E3027] shadow-sm dark:text-[#121C19]">
+                  <CheckCircle2 className="h-8 w-8" />
+                </span>
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                  Trip Selesai
+                </h2>
+                <p className="mt-1 text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  Ketiga absen tersimpan dan menunggu verifikasi admin.
+                </p>
+              </div>
+
+              {/* Ringkasan 3 absen: masuk pool → jemput di lokasi → pulang pool */}
+              <ul className="space-y-2">
+                {[
+                  { key: 'checkIn', type: 'CHECK_IN', title: 'Absen masuk di pool' },
+                  { key: 'pickup', type: 'PICKUP', title: 'Absen jemput di lokasi' },
+                  { key: 'checkOut', type: 'CHECK_OUT', title: 'Absen pulang di pool' },
+                ].map((item) => {
+                  const local = trip[item.key];
+                  const server = local?.server || records[item.type];
+                  return (
+                    <li key={item.key} className="flex items-center gap-3 rounded-2xl border border-brand-500/30 bg-brand-50/40 p-2.5 dark:bg-brand-950/30">
+                      <AttendanceThumb
+                        localUrl={local?.previewUrl}
+                        serverId={server?.id}
+                        alt={item.title}
+                        className="h-14 w-12 rounded-xl"
+                        onOpen={openPhoto(item.title, local?.formattedTime)}
+                      />
+                      <div className="min-w-0 flex-1 text-xs">
+                        <p className="font-bold text-brand-800 dark:text-brand-200">{item.title}</p>
+                        {local?.formattedTime && <p className="truncate text-slate-500 tabular-nums">{local.formattedTime}</p>}
+                        <AttendanceStatusBadges server={server} local={local} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="space-y-2 pt-1">
+                <Link
+                  to="/driver"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                >
+                  <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Tugas
+                </Link>
+
+                {currentOrder.isDemo && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-10 rounded-full"
+                      onClick={handleCreateAnotherDemoTrip}
+                    >
+                      <FlaskConical className="h-4 w-4" /> Buat Uji Baru
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-10 rounded-full"
+                      onClick={handleResetDemoTrip}
+                    >
+                      <RotateCcw className="h-4 w-4" /> Ulangi Trip Ini
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      {/* Pop-up kamera absen: masuk & pulang dicek ke pool, jemput dicek ke pin pelanggan */}
+      <FaceAttendanceModal
+        open={Boolean(faceModalMode)}
+        mode={faceModalMode || 'check_in'}
+        driverName={driverName}
+        orderCode={currentOrder.orderCode}
+        plateNumber={currentOrder.carUnit?.plateNumber || ''}
+        coords={effectiveCoords}
+        poolConfig={poolConfig}
+        requirePoolGeofence={faceModalMode === 'check_in' || faceModalMode === 'check_out'}
+        requirePickupGeofence={faceModalMode === 'pickup'}
+        pickupPoint={pickupPoint}
+        onRefreshGps={ensureGps}
+        onSimulateTarget={handleSimulateTarget}
+        isSimulated={Boolean(simulatedCoords)}
+        onConfirm={handleFaceConfirm}
+        onClose={() => setFaceModalMode(null)}
+      />
+
+      {/* Pop-up Kamera Langsung Laporan Kondisi Mobil (1 foto, tanpa galeri) */}
+      <ConditionCameraModal
+        open={conditionCameraOpen}
+        driverName={driverName}
+        orderCode={currentOrder.orderCode}
+        plateNumber={currentOrder.carUnit?.plateNumber || ''}
+        coords={effectiveCoords}
+        locationLabel={currentOrder.pickupCity || 'Palu'}
+        odometerKm={trip.odometerKm}
+        onRefreshGps={ensureGps}
+        onConfirm={handleConditionPhotoConfirm}
+        onClose={() => setConditionCameraOpen(false)}
+      />
+
+      {/* Lightbox Perbesar Foto Ber-Watermark */}
+      {zoomedPhoto && (
+        <div
+          className="fixed inset-0 z-[1300] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomedPhoto(null)}
+        >
+          <div
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-700 bg-slate-900 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 text-white">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{zoomedPhoto.title}</p>
+                {zoomedPhoto.meta && <p className="truncate text-xs text-slate-400 tabular-nums">{zoomedPhoto.meta}</p>}
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedPhoto(null)}
+                aria-label="Tutup pratinjau"
+                className="grid h-10 w-10 place-items-center rounded-full text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[75dvh] overflow-auto bg-slate-950">
+              <img src={zoomedPhoto.url} alt={zoomedPhoto.title} className="mx-auto max-h-[75dvh] w-auto object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default DriverAttendancePage;

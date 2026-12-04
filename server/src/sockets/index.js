@@ -12,7 +12,10 @@ function isAllowedSocketOrigin(origin) {
     .filter(Boolean);
   if (configuredOrigins.includes(origin)) return true;
   if (process.env.NODE_ENV !== 'production') {
-    return /^https?:\/\/(localhost|127\.0\.0\.1):517\d$/.test(origin);
+    // Development: Vite (517x) atau website hasil build yang dilayani server ini sendiri (PORT, default 5000).
+    const ownPort = String(process.env.PORT || 5000);
+    const m = /^https?:\/\/(localhost|127\.0\.0\.1):(\d+)$/.exec(origin);
+    return Boolean(m) && (/^517\d$/.test(m[2]) || m[2] === ownPort);
   }
   return false;
 }

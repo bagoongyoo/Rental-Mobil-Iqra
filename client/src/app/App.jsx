@@ -23,6 +23,7 @@ const NotFoundPage = named(() => import('../features/customer/LegalPages'), 'Not
 
 // Halaman driver dari Dev 3, dimuat terpisah supaya halaman pelanggan tetap ringan.
 const DriverDashboardPage = lazy(() => import('../features/driver').then((m) => ({ default: m.DriverDashboardPage })));
+const DriverAttendancePage = lazy(() => import('../features/driver').then((m) => ({ default: m.DriverAttendancePage })));
 const DriverRegisterPage = lazy(() => import('../features/driver').then((m) => ({ default: m.DriverRegisterPage })));
 const DriverLayout = lazy(() => import('../features/driver/DriverLayout').then((m) => ({ default: m.DriverLayout })));
 
@@ -60,6 +61,7 @@ export function App() {
             </Route>
             <Route path="driver" element={<DriverLayout />}>
               <Route index element={<RequireRole role="DRIVER"><DriverDashboardPage /></RequireRole>} />
+              <Route path="absen" element={<RequireRole role="DRIVER"><DriverAttendancePage /></RequireRole>} />
               <Route path="daftar" element={<DriverRegisterPage />} />
               <Route path="*" element={<Navigate to="/driver" replace />} />
             </Route>

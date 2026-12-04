@@ -1,0 +1,46 @@
+/* Tema khusus modul Driver (Dev 3 — Palet Matte Tanpa Neon):
+ * - Light Mode: Warm Mist (#F5F6F4) + Kartu Putih (#FFFFFF) + Muted Sage-Stone (#E5ECE8) + Deep Charcoal-Pine (#1F352E)
+ * - Dark Mode: Matte Charcoal (#0F1211 / #161B19) + Soft Matte Sage (#D6E2DC / #8FB8A6)
+ * Menyatu tenang dengan logo Iqra tanpa warna neon menyala, dengan tipografi Space Grotesk.
+ */
+/* Font TIDAK dimuat dari Google Fonts: domain luar diblokir Content-Security-Policy (style-src 'self'),
+ * dan di build production kegagalan itu membuat seluruh panel admin/driver kosong.
+ * Bila ingin Space Grotesk, pasang lewat npm (disajikan dari domain sendiri):
+ *   npm install @fontsource-variable/space-grotesk
+ * lalu tambahkan di atas: @import '@fontsource-variable/space-grotesk';
+ * Tanpa itu, dipakai Plus Jakarta Sans (font utama website, sudah di-bundle). */
+
+.driver-theme {
+  --driver-font: 'Space Grotesk Variable', 'Space Grotesk', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--driver-font);
+}
+
+.driver-theme h1,
+.driver-theme h2,
+.driver-theme h3,
+.driver-theme .driver-display {
+  font-family: var(--driver-font);
+  letter-spacing: -0.025em;
+}
+
+/* Permukaan kartu gelap matte (tanpa pendar neon) */
+.driver-hero-dark {
+  background-color: #1f352e;
+  background-image: linear-gradient(155deg, #253f37 0%, #192b25 100%);
+}
+
+.dark .driver-hero-dark {
+  background-color: #18201d;
+  background-image: linear-gradient(155deg, #202a26 0%, #141a18 100%);
+}
+
+/* Permukaan kartu aksen matte sage-stone (tenang, tanpa neon) */
+.driver-accent-sheen {
+  background-color: #e5ece8;
+  background-image: linear-gradient(150deg, #ecf2ef 0%, #dbe5e0 100%);
+}
+
+.dark .driver-accent-sheen {
+  background-color: #cdd9d3;
+  background-image: linear-gradient(150deg, #d8e3dd 0%, #bfcec6 100%);
+}

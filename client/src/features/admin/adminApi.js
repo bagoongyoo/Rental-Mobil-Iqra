@@ -69,3 +69,9 @@ export const documentImage = (id) => apiBlob(`/documents/${id}/file`);
 export const listDrivers = () => data(api('/drivers'));
 export const reviewDriver = (id, body) => data(api(`/drivers/${id}/approval`, { method: 'PATCH', body }));
 export const getDriverPositions = () => data(api('/tracking/drivers'));
+
+// Verifikasi absen driver (API modul driver, Dev 3): masuk pool → jemput di lokasi → pulang pool
+export const listAttendance = (query) => data(api('/drivers/attendance', { query }));
+export const reviewAttendance = (id, body) => data(api(`/drivers/attendance/${id}/review`, { method: 'PATCH', body }));
+export const attendancePhoto = (id, kind = 'face') => apiBlob(`/drivers/attendance/${id}/photo`, kind === 'condition' ? { kind } : undefined);
+export const driverProfilePhoto = (driverId) => apiBlob(`/drivers/${driverId}/photo`);
