@@ -263,13 +263,42 @@ model Payment {
   status          PaymentStatus @default(PENDING)
   paidAt          DateTime?
   expiresAt       DateTime?
+  /// Penyedia pembayaran: SUMOPOD | MIDTRANS | MANUAL | SIMULATE
+  provider        String?       @db.VarChar(20)
+  /// ID pembayaran di penyedia (mis. payment_id Sumopod) & status mentah dari penyedia
+  providerPaymentId String?     @unique @db.VarChar(100)
+  providerStatus  String?       @db.VarChar(40)
+  /// Biaya gateway & dana bersih yang diterima (dari penyedia)
+  fee             Int?
+  netAmount       Int?
+  /// Bukti pembayaran: data terakhir dari penyedia (webhook / konfirmasi)
+  proof           Json?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   // Relasi
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order  Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  events PaymentEvent[]
 
   @@map("payments")
+}
+
+/// Riwayat kejadian pembayaran (pembuatan link, webhook dari gateway, konfirmasi admin) untuk audit & bukti.
+model PaymentEvent {
+  id        Int      @id @default(autoincrement())
+  paymentId Int?
+  provider  String   @db.VarChar(20)
+  event     String   @db.VarChar(60)
+  status    String?  @db.VarChar(40)
+  /// true bila tanda tangan / token webhook valid (atau kejadian dari server sendiri)
+  verified  Boolean  @default(false)
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_events")
 }
 
 // ==========================================

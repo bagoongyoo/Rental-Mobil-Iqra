@@ -25,7 +25,11 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | GET | `/bookings/dashboard` | pelanggan | ringkasan dashboard: sewa berjalan, jadwal terdekat, tagihan, dokumen, statistik |
 | POST | `/bookings/:id/cancel` | pelanggan | batalkan `{ reason? }`; yang sudah dibayar paling lambat 24 jam sebelum mulai. Alasan disimpan di `cancelReason` |
 | GET | `/payments/config` | publik | `{ mode: simulate|manual|midtrans, clientKey, isProduction, manual? }`; `manual` berisi rekening & WhatsApp untuk mode manual |
-| POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, atau token Midtrans Snap |
+| POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, token Midtrans Snap, atau `{ mode: 'sumopod', paymentUrl }` (link QRIS, dipakai ulang selama berlaku) |
+| POST | `/payments/sumopod/webhook` | Sumopod | webhook QRIS (`X-Webhook-Token` atau tanda tangan Svix); semua kiriman dicatat di `payment_events` |
+| POST | `/payments/:bookingId/sumopod/simulate-paid` | admin | KHUSUS sandbox: simulasikan QRIS dibayar lewat jalur webhook yang sama |
+| GET | `/payments/admin?status=&q=` | admin | pemantauan pembayaran: daftar, ringkasan (lunas hari ini, menunggu, gagal) |
+| GET | `/payments/admin/:paymentId` | admin | detail pembayaran + bukti dari gateway + riwayat event |
 | POST | `/payments/:bookingId/confirm-manual` | admin | `{ method: TRANSFER|CASH|QRIS|OTHER, reference? }` tandai lunas pembayaran di luar gateway, catat pemasukan |
 | POST | `/payments/:bookingId/simulate-success` | pelanggan | hanya `PAYMENT_MODE=simulate` (tidak pernah aktif di production) |
 | POST | `/payments/midtrans/notify` | Midtrans | webhook (cek signature SHA512) |

@@ -28,6 +28,7 @@ export function PageHeader({ title, subtitle, back, action }) {
 const toneClass = {
   brand: 'text-brand-700 dark:text-brand-400',
   red: 'text-red-600 dark:text-red-400',
+  amber: 'text-amber-600 dark:text-amber-400',
   slate: 'text-slate-900 dark:text-white',
   amber: 'text-amber-600 dark:text-amber-400',
 };

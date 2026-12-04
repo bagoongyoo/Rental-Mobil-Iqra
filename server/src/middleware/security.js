@@ -109,7 +109,7 @@ const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: Number(process.env.API_RATE_LIMIT || 1000),
   // Webhook Midtrans dan health check tidak dibatasi.
-  skip: (req) => req.path === '/health' || req.path === '/payments/midtrans/notify',
+  skip: (req) => ['/health', '/payments/midtrans/notify', '/payments/sumopod/webhook'].includes(req.path),
   handler: tooMany('Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'),
 });
 

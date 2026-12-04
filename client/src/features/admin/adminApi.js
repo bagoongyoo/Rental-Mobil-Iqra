@@ -26,6 +26,11 @@ export const getOrder = (id) => data(api(`/orders/${id}`));
 export const setOrderStatus = (id, status, notes) => data(api(`/orders/${id}/status`, { method: 'PATCH', body: { status, notes } }));
 export const assignOrder = (id, body) => data(api(`/orders/${id}/assign`, { method: 'PATCH', body }));
 // Pembayaran di luar payment gateway (transfer/tunai/QRIS) dikonfirmasi admin.
+// Pemantauan pembayaran (gateway Sumopod, manual, dll.)
+export const listPayments = ({ status, q } = {}) => data(api('/payments/admin', { query: { status, q } }));
+export const getPayment = (id) => data(api(`/payments/admin/${id}`));
+/** Khusus sandbox Sumopod: simulasikan QRIS dibayar. */
+export const simulateSumopodPaid = (orderId) => data(api(`/payments/${orderId}/sumopod/simulate-paid`, { method: 'POST' }));
 export const confirmPayment = (id, body) => data(api(`/payments/${id}/confirm-manual`, { method: 'POST', body }));
 export const getResources = (order) =>
   data(api('/availability/resources', { query: { carTypeId: order.carTypeId, startTime: order.startTime, endTime: order.endTime, excludeOrderId: order.id } }));
