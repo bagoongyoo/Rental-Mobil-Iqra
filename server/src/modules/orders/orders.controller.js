@@ -1,4 +1,5 @@
 const ordersService = require('./orders.service');
+const { assertAttendanceForStatus } = require('../drivers/drivers.attendance.service');
 
 /**
  * GET /api/orders
@@ -92,6 +93,8 @@ async function updateStatus(req, res, next) {
           message: 'Driver hanya diizinkan mengubah status menjadi ONGOING atau COMPLETED.',
         });
       }
+      // Jalur ini tidak boleh jadi pintu belakang untuk melewati absen.
+      await assertAttendanceForStatus(order.id, status);
     } else if (role !== 'ADMIN') {
       return res.status(403).json({
         success: false,

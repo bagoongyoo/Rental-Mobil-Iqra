@@ -7,7 +7,7 @@ const { isProd } = require('../config/env');
 // ---------- Header keamanan ----------
 
 // Sumber eksternal yang memang dipakai website:
-// - Midtrans Snap (pembayaran), peta OpenStreetMap + Nominatim (alamat), Leaflet dari unpkg (peta admin).
+// - Midtrans Snap (pembayaran), peta OpenStreetMap + Nominatim (alamat). Leaflet di-bundle dari npm (bukan unpkg).
 const MIDTRANS = ['https://*.midtrans.com', 'https://*.veritrans.co.id'];
 const OSM_TILES = ['https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org'];
 
@@ -23,9 +23,11 @@ function securityHeaders(inlineScriptHashes = []) {
       useDefaults: true,
       directives: {
         'default-src': ["'self'"],
-        'script-src': ["'self'", ...inlineScriptHashes.map((h) => `'${h}'`), ...MIDTRANS, 'https://unpkg.com'],
-        'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
-        'img-src': ["'self'", 'data:', 'blob:', ...OSM_TILES, 'https://unpkg.com', ...MIDTRANS],
+        // Tanpa CDN umum (unpkg dll.): CDN menyajikan paket npm siapa pun, jadi mengizinkannya
+        // sama dengan membuka CSP untuk skrip buatan penyerang. Leaflet di-bundle dari npm.
+        'script-src': ["'self'", ...inlineScriptHashes.map((h) => `'${h}'`), ...MIDTRANS],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'img-src': ["'self'", 'data:', 'blob:', ...OSM_TILES, ...MIDTRANS],
         'font-src': ["'self'", 'data:'],
         'connect-src': ["'self'", 'wss:', 'https://nominatim.openstreetmap.org', ...MIDTRANS],
         'frame-src': ["'self'", ...MIDTRANS],

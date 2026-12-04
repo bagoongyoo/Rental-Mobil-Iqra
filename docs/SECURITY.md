@@ -99,7 +99,7 @@ Teruji: 30 pemesanan serentak untuk stok 1 menghasilkan tepat 1 pesanan (sebelum
 | Serangan | Perlindungan |
 |---|---|
 | SQL injection | Semua query lewat Prisma (parameterized), tanpa SQL mentah dari input pengguna. |
-| XSS (menyisipkan skrip) | React meng-escape semua teks. Content-Security-Policy hanya mengizinkan skrip dari website sendiri, Midtrans, dan unpkg (Leaflet). Data pengguna di email juga di-escape. |
+| XSS (menyisipkan skrip) | React meng-escape semua teks. Content-Security-Policy hanya mengizinkan skrip dari website sendiri dan Midtrans (Leaflet di-bundle dari npm; CDN umum seperti unpkg sengaja tidak diizinkan karena menyajikan paket npm siapa pun). Data pengguna di email juga di-escape. |
 | Clickjacking | `X-Frame-Options: SAMEORIGIN` dan `frame-ancestors 'self'`. |
 | CSRF | Login memakai token di header, bukan cookie, jadi situs lain tidak bisa mengirim permintaan atas nama pengguna. |
 | Path traversal | Nama file foto divalidasi ketat sebelum dibaca dari disk. |

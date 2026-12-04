@@ -65,6 +65,25 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | GET | `/tracking/drivers` | admin | posisi terakhir semua driver |
 | GET | `/tracking/bookings/:id` | admin/pemilik | posisi driver + jejak order |
 
+## Absen driver (Dev 3)
+
+Urutan per tugas: **absen masuk di pool** (CONFIRMED) → foto kondisi mobil → mulai → **absen jemput di lokasi pelanggan** (ONGOING) → **absen pulang di pool** (ONGOING) → selesai.
+Server menghitung jarak dari koordinat yang dikirim dan menolak di luar radius (`422`). Pool & radius diatur di `server/.env`: `POOL_NAME`, `POOL_LAT`, `POOL_LNG`, `POOL_RADIUS_METERS` (default 150), `PICKUP_RADIUS_METERS` (default 200). Absen jemput tanpa pin pelanggan diterima dengan `withinRadius: null` (dicek admin).
+Mulai tugas oleh driver ditolak (`409`) tanpa absen masuk + foto kondisi; selesai ditolak tanpa absen jemput + pulang. Berlaku juga untuk `PATCH /orders/:id/status` oleh driver. Admin tidak terkena aturan ini.
+Wajah **tidak** dicocokkan otomatis: setiap absen `PENDING` sampai admin menyetujui/menolak.
+
+| Method | Path | Peran | Keterangan |
+|---|---|---|---|
+| GET | `/drivers/me/tasks/:orderId/attendance` | driver (tugasnya) / admin | `{ config: { pool, pickup }, records: { CHECK_IN, PICKUP, CHECK_OUT } }` |
+| POST | `/drivers/me/tasks/:orderId/attendance` | driver | multipart `type` (CHECK_IN\|PICKUP\|CHECK_OUT), `photo` (≤ 1 MB), `lat`, `lng`, `accuracy?`, `notes?`. Ganti foto boleh selama belum disetujui |
+| POST | `/drivers/me/tasks/:orderId/attendance/condition` | driver | multipart `photo`, `odometerKm?`, `notes?` → ditempel ke absen masuk |
+| GET | `/drivers/attendance/:id/photo?kind=face\|condition` | pemilik / admin | foto WebP privat |
+| GET | `/drivers/attendance?status=PENDING\|APPROVED\|REJECTED\|ALL&type=` | admin | antrian verifikasi + data driver & pesanan |
+| PATCH | `/drivers/attendance/:id/review` | admin | `{ status: APPROVED\|REJECTED, reviewNote }` (tolak wajib alasan) |
+| GET | `/drivers/:id/photo` | admin | foto profil driver (pembanding wajah) |
+
+Socket: `attendance:new` (server → admin) saat absen masuk; `attendance:reviewed` (server → driver) setelah admin memutuskan.
+
 ## Catatan order
 
 - Kolom order: `pickupLat`, `pickupLng` (titik jemput akurat), `cancelReason` (alasan batal), selain `notes` dari pelanggan.

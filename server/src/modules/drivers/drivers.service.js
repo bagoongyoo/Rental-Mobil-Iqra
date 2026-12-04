@@ -4,4 +4,5 @@ module.exports = {
   ...require('./drivers.account.service'),
   ...require('./drivers.tasks.service'),
   ...require('./drivers.photos.service'),
+  ...require('./drivers.attendance.service'),
 };

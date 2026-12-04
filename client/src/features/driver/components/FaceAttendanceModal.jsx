@@ -108,15 +108,23 @@ function analyzeOvalFallback(video, probeCanvas) {
 
 export function FaceAttendanceModal({
   open,
-  mode = 'check_in', // 'check_in' | 'check_out'
+  // 'check_in' (masuk di pool) | 'pickup' (jemput di lokasi pelanggan) | 'check_out' (pulang di pool)
+  mode = 'check_in',
   driverName = 'Mitra Driver',
   orderCode = '',
   plateNumber = '',
   coords = null,
+  // Titik pool dari server (GET .../attendance → config.pool); kosong = nilai .env client
+  poolConfig = null,
   requirePoolGeofence = false,
+  // Absen jemput: driver harus berada di titik jemput pelanggan (null = pelanggan tidak memasang pin)
+  requirePickupGeofence = false,
+  pickupPoint = null,
   onRefreshGps,
-  onSimulatePoolCoords,
-  isSimulatedPool = false,
+  // Khusus development: pindahkan GPS ke titik tujuan absen saat ini
+  onSimulateTarget,
+  isSimulated = false,
+  // async (payload) => void. Bila melempar error (mis. ditolak server), pop-up tetap terbuka & pesan ditampilkan.
   onConfirm,
   onClose,
 }) {
@@ -136,10 +144,23 @@ export function FaceAttendanceModal({
   const [capturing, setCapturing] = useState(false);
   const [captured, setCaptured] = useState(null);
   const [gpsRefreshing, setGpsRefreshing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
-  const geofence = evaluatePoolGeofence(coords);
-  const isGeofenceBlocked = requirePoolGeofence && !geofence.withinRadius;
   const isCheckOut = mode === 'check_out';
+  const isPickup = mode === 'pickup';
+  const usePickup = isPickup && requirePickupGeofence;
+  // Absen masuk & pulang → titik pool; absen jemput → titik jemput pelanggan.
+  const geofence = evaluatePoolGeofence(coords, usePickup ? pickupPoint || undefined : poolConfig || undefined);
+  const showGeofence = usePickup ? Boolean(pickupPoint) : !isPickup && requirePoolGeofence;
+  const pickupWithoutPin = usePickup && !pickupPoint;
+  const isGeofenceBlocked = showGeofence && !geofence.withinRadius;
+  const targetLabel = isPickup ? 'titik jemput' : 'pool';
+  const TEXT = {
+    check_in: { eyebrow: 'Lokasi Pool & Foto Wajah', title: 'Absen Masuk', badge: 'ABSEN MASUK · POOL', capture: 'Ambil Foto Absen Masuk', confirm: 'Kirim Absen Masuk', prefix: 'absen-masuk' },
+    pickup: { eyebrow: 'Lokasi Jemput & Foto Wajah', title: 'Absen Jemput', badge: 'ABSEN JEMPUT · LOKASI PELANGGAN', capture: 'Ambil Foto Absen Jemput', confirm: 'Kirim Absen Jemput', prefix: 'absen-jemput' },
+    check_out: { eyebrow: 'Lokasi Pool & Foto Wajah', title: 'Absen Pulang', badge: 'ABSEN PULANG · POOL', capture: 'Ambil Foto Absen Pulang', confirm: 'Kirim & Selesaikan Trip', prefix: 'absen-pulang' },
+  }[mode] || {};
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -166,6 +187,8 @@ export function FaceAttendanceModal({
       clearCaptured();
       setCameraState('idle');
       setCameraError('');
+      setSubmitError('');
+      setSubmitting(false);
       return undefined;
     }
 
@@ -341,17 +364,17 @@ export function FaceAttendanceModal({
     setCapturing(true);
     try {
       const result = await applyWatermarkToImage(videoRef.current, {
-        badge: isCheckOut ? 'ABSEN PULANG · POOL' : 'ABSEN MULAI TRIP',
+        badge: TEXT.badge,
         driverName,
         orderCode,
         plateNumber,
         coords,
-        locationLabel: isCheckOut ? geofence.pool.name : 'Lokasi Tugas',
-        extraLine: isCheckOut
-          ? `Geofence Pool: ${geofence.formattedDistance} (batas ${geofence.pool.radiusMeters} m)`
-          : 'Verifikasi Wajah Oval: Terdeteksi',
+        locationLabel: showGeofence ? geofence.pool.name : 'Lokasi Tugas',
+        extraLine: showGeofence
+          ? `Jarak ke ${targetLabel}: ${geofence.formattedDistance} (batas ${geofence.pool.radiusMeters} m) · Menunggu verifikasi admin`
+          : 'Wajah terdeteksi · Menunggu verifikasi admin',
         mirrorHorizontal: true,
-        fileNamePrefix: isCheckOut ? 'absen-pulang' : 'absen-mulai',
+        fileNamePrefix: TEXT.prefix,
       });
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = result.previewUrl;
@@ -365,32 +388,51 @@ export function FaceAttendanceModal({
 
   const handleRetake = () => {
     clearCaptured();
+    setSubmitError('');
     setFaceStatus({ ok: false, message: 'Posisikan kembali wajah Anda di dalam bingkai oval.' });
   };
 
-  const handleConfirmSubmit = () => {
-    if (!captured || isGeofenceBlocked) return;
+  const handleConfirmSubmit = async () => {
+    if (!captured || isGeofenceBlocked || submitting) return;
     const payload = {
       ...captured,
       mode,
       coords: coords ? { lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy } : null,
-      faceVerified: true,
+      // Hanya "ada satu wajah di bingkai", BUKAN bukti wajah ini milik driver.
+      // Pencocokan dengan foto profil dilakukan admin (status awal PENDING_ADMIN).
+      faceDetected: true,
+      verificationStatus: 'PENDING_ADMIN',
+      syncedToServer: false,
       detectorMode: detectorKindRef.current,
-      geofence: requirePoolGeofence
+      pickupWithoutPin,
+      geofence: showGeofence
         ? {
+            target: isPickup ? 'PICKUP' : 'POOL',
             poolName: geofence.pool.name,
             distanceMeters: geofence.distanceMeters,
             radiusMeters: geofence.pool.radiusMeters,
             withinRadius: geofence.withinRadius,
-            isSimulated: isSimulatedPool,
+            isSimulated,
           }
         : null,
     };
-    // Lepas kepemilikan previewUrl ke parent agar tidak langsung di-revoke saat modal tutup
+    setSubmitting(true);
+    setSubmitError('');
+    // Serahkan previewUrl ke parent SEBELUM menunggu: parent bisa menutup pop-up (yang membersihkan
+    // previewUrlRef) sebelum baris setelah await sempat berjalan.
+    const ownedUrl = previewUrlRef.current;
     previewUrlRef.current = null;
-    stopCamera();
-    setCaptured(null);
-    onConfirm?.(payload);
+    try {
+      // Parent mengirim ke server. Ditolak (mis. di luar radius menurut server) → pop-up tetap terbuka.
+      await onConfirm?.(payload);
+      stopCamera();
+      setCaptured(null);
+    } catch (err) {
+      previewUrlRef.current = ownedUrl; // gagal: foto tetap milik pop-up supaya bisa dikirim ulang
+      setSubmitError(err?.message || 'Gagal mengirim absen. Coba lagi.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -398,17 +440,17 @@ export function FaceAttendanceModal({
       className="fixed inset-0 z-[1200] flex items-end justify-center bg-slate-950/75 p-2 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={isCheckOut ? 'Absen Selesai Trip di Pool' : 'Absen Mulai Trip'}
+      aria-label={TEXT.title}
     >
       <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[26px] border border-slate-200/80 bg-white text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
         {/* Header pop-up */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3.5 dark:border-slate-800">
           <div className="min-w-0">
             <p className="text-[11px] font-bold tracking-wide text-brand-700 uppercase dark:text-brand-400">
-              {isCheckOut ? 'Validasi Pool & Wajah' : 'Verifikasi Wajah Driver'}
+              {TEXT.eyebrow}
             </p>
             <h2 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
-              {isCheckOut ? 'Absen Selesai Trip' : 'Absen Mulai Trip'}
+              {TEXT.title}
               {orderCode ? ` · #${orderCode}` : ''}
             </h2>
           </div>
@@ -424,8 +466,19 @@ export function FaceAttendanceModal({
 
         {/* Konten scrollable */}
         <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
-          {/* Panel Geofencing Pool — HANYA tampil saat pop-up Absen Selesai Trip ditekan */}
-          {requirePoolGeofence && (
+          {/* Pelanggan tidak memasang pin: lokasi absen mulai tidak bisa dicek otomatis */}
+          {pickupWithoutPin && (
+            <div role="status" className="flex items-start gap-2 rounded-2xl border border-amber-400/50 bg-amber-50 p-3.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                <span className="font-bold">Pelanggan tidak memasang pin lokasi.</span> Jarak ke titik jemput tidak bisa
+                dicek otomatis; koordinat Anda tetap dicatat dan dicek admin.
+              </p>
+            </div>
+          )}
+
+          {/* Panel geofencing: titik jemput (absen mulai) atau pool (absen pulang) */}
+          {showGeofence && (
             <div
               role="status"
               className={`space-y-2.5 rounded-2xl border p-3.5 text-xs ${
@@ -451,8 +504,8 @@ export function FaceAttendanceModal({
                     </p>
                     <p className="mt-0.5 tabular-nums opacity-90">
                       {geofence.hasLocation
-                        ? `Jarak ke pool: ${geofence.formattedDistance} (batas maksimal ${geofence.pool.radiusMeters} m)`
-                        : `Aktifkan GPS untuk memverifikasi radius ${geofence.pool.radiusMeters} m dari titik pool.`}
+                        ? `Jarak ke ${targetLabel}: ${geofence.formattedDistance} (batas maksimal ${geofence.pool.radiusMeters} m)`
+                        : `Aktifkan GPS untuk mengecek radius ${geofence.pool.radiusMeters} m dari ${targetLabel}.`}
                     </p>
                   </div>
                 </div>
@@ -476,17 +529,17 @@ export function FaceAttendanceModal({
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-current/20 bg-white/80 px-3 text-xs font-semibold text-slate-900 transition hover:bg-white dark:bg-slate-900/70 dark:text-white"
                   >
                     <Navigation className="h-3.5 w-3.5" />
-                    Arahkan ke Pool
+                    {isPickup ? 'Arahkan ke Titik Jemput' : 'Arahkan ke Pool'}
                   </a>
                 )}
-                {import.meta.env.DEV && onSimulatePoolCoords && (
+                {import.meta.env.DEV && onSimulateTarget && (
                   <button
                     type="button"
-                    onClick={onSimulatePoolCoords}
+                    onClick={() => onSimulateTarget(geofence.pool)}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-brand-700 dark:hover:bg-brand-600"
                   >
                     <MapPin className="h-3.5 w-3.5" />
-                    {isSimulatedPool ? 'Pakai GPS Asli' : 'Uji Titik Pool (Dev)'}
+                    {isSimulated ? 'Pakai GPS Asli' : `Uji di ${targetLabel} (Dev)`}
                   </button>
                 )}
               </div>
@@ -496,18 +549,15 @@ export function FaceAttendanceModal({
           {/* Area Kamera Live atau Hasil Pratinjau Foto */}
           {captured ? (
             <div className="space-y-2.5">
+              {/* Driver hanya melihat foto absennya sendiri. Pembandingan dengan foto profil hanya di panel admin. */}
               <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-brand-500/50 bg-slate-950">
-                <img
-                  src={captured.previewUrl}
-                  alt="Hasil foto absen wajah"
-                  className="h-full w-full object-cover"
-                />
-                <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-brand-700/95 px-2.5 py-1 text-[11px] font-bold text-white">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Wajah terverifikasi
+                <img src={captured.previewUrl} alt="Hasil foto absen wajah" className="h-full w-full object-cover" />
+                <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-white">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Foto absen siap dikirim
                 </span>
               </div>
               <p className="text-center text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                Watermark otomatis tercetak · Ukuran file {Math.max(1, Math.round(captured.size / 1024))} KB
+                Watermark tercetak · {Math.max(1, Math.round(captured.size / 1024))} KB
               </p>
             </div>
           ) : (
@@ -579,19 +629,26 @@ export function FaceAttendanceModal({
         </div>
 
         {/* Footer tombol aksi */}
+        {submitError && (
+          <div role="alert" className="mx-4 mb-0 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
         <div className="flex items-center gap-2 border-t border-slate-200/80 p-4 dark:border-slate-800">
           {captured ? (
             <>
-              <Button variant="secondary" className="min-h-11 flex-1" onClick={handleRetake}>
+              <Button variant="secondary" className="min-h-11 flex-1" onClick={handleRetake} disabled={submitting}>
                 <RotateCcw className="h-4 w-4" /> Ulangi
               </Button>
               <Button
                 className="min-h-11 flex-1"
                 disabled={isGeofenceBlocked}
+                loading={submitting}
                 onClick={handleConfirmSubmit}
               >
-                <CheckCircle2 className="h-4 w-4" />
-                {isCheckOut ? 'Selesaikan Trip' : 'Simpan Absen'}
+                {!submitting && <CheckCircle2 className="h-4 w-4" />}
+                {submitting ? 'Mengirim ke server…' : TEXT.confirm}
               </Button>
             </>
           ) : (
@@ -604,12 +661,12 @@ export function FaceAttendanceModal({
             >
               {!capturing && <Camera className="h-4 w-4" />}
               {isGeofenceBlocked
-                ? 'Harus berada di area Pool'
+                ? isPickup
+                  ? 'Harus berada di titik jemput'
+                  : 'Harus berada di area Pool'
                 : !faceStatus.ok
                   ? 'Posisikan wajah di dalam oval'
-                  : isCheckOut
-                    ? 'Ambil Foto Absen Pulang'
-                    : 'Ambil Foto Absen Mulai'}
+                  : TEXT.capture}
             </Button>
           )}
         </div>

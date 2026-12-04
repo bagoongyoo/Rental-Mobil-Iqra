@@ -1,4 +1,6 @@
-// Utilitas geofencing titik pool untuk absen pulang driver (Dev 3).
+// Utilitas geofencing: titik pool (absen pulang) dan titik jemput pelanggan (absen mulai) — Dev 3.
+// Catatan: pengecekan di sini hanya untuk tampilan. Penentu akhirnya harus di server
+// (koordinat bisa dipalsukan dari browser).
 // Koordinat & radius dibaca dari variabel lingkungan (.env):
 //   VITE_POOL_NAME, VITE_POOL_LAT, VITE_POOL_LNG, VITE_POOL_RADIUS_METERS
 
@@ -65,4 +67,37 @@ export function evaluatePoolGeofence(coords, customPool) {
 
 export function buildPoolDirectionsUrl(pool = getPoolConfig()) {
   return `https://www.google.com/maps/dir/?api=1&destination=${pool.lat},${pool.lng}`;
+}
+
+// ---------- Titik penjemputan (absen mulai trip) ----------
+
+/** Radius absen di titik jemput (meter), dari VITE_PICKUP_RADIUS_METERS, default 200 m. */
+export function getPickupRadiusMeters() {
+  const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+  return Math.max(30, parseEnvNumber(env.VITE_PICKUP_RADIUS_METERS, 200));
+}
+
+/**
+ * Titik jemput pesanan. Server menyimpan pin pelanggan sebagai tautan Google Maps di `notes`
+ * ("Titik lokasi: https://maps.google.com/?q=lat,lng"), jadi dibaca dari sana bila kolom lat/lng belum ada.
+ * @returns {{ name, lat, lng, radiusMeters } | null}  null bila pelanggan hanya mengisi alamat manual
+ */
+export function getPickupPoint(order) {
+  if (!order) return null;
+  let lat = order.pickupLat != null ? Number(order.pickupLat) : null;
+  let lng = order.pickupLng != null ? Number(order.pickupLng) : null;
+  if (lat == null || lng == null) {
+    const m = String(order.notes || '').match(/maps\.google\.com\/\?q=(-?[\d.]+),(-?[\d.]+)/);
+    if (m) {
+      lat = Number(m[1]);
+      lng = Number(m[2]);
+    }
+  }
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return {
+    name: order.pickupAddress ? `Titik jemput (${order.pickupAddress})` : 'Titik jemput pelanggan',
+    lat,
+    lng,
+    radiusMeters: getPickupRadiusMeters(),
+  };
 }
