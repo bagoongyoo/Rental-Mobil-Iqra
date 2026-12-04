@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, ScanFace } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, CreditCard, ScanFace } from 'lucide-react';
 import { Logo, ThemeToggle, LangToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
@@ -35,6 +35,7 @@ export function AdminLayout() {
   const items = [
     { to: '/admin', end: true, icon: LayoutDashboard, label: t('admin.nav.dashboard') },
     { to: '/admin/pesanan', icon: ReceiptText, label: t('admin.nav.orders'), count: todo.needAssign },
+    { to: '/admin/pembayaran', icon: CreditCard, label: t('admin.nav.payments') },
     { to: '/admin/mobil', icon: CarFront, label: t('admin.nav.cars') },
     { to: '/admin/keuangan', icon: Wallet, label: t('admin.nav.finance') },
     { to: '/admin/perawatan', icon: Wrench, label: t('admin.nav.maintenance') },
@@ -44,9 +45,10 @@ export function AdminLayout() {
     { to: '/admin/akun', icon: UserCog, label: t('admin.nav.account') },
   ];
   // HP: 4 menu utama + "Lainnya" agar tombol tetap besar dan mudah ditekan.
-  const moreActive = ['/admin/perawatan', '/admin/pengguna', '/admin/absen', '/admin/peta', '/admin/akun', '/admin/menu'].some((p) => pathname.startsWith(p));
+  const moreActive = ['/admin/pembayaran', '/admin/perawatan', '/admin/pengguna', '/admin/absen', '/admin/peta', '/admin/akun', '/admin/menu'].some((p) => pathname.startsWith(p));
   const moreCount = items.slice(4).reduce((s, i) => s + (i.count || 0), 0);
-  const mobile = [...items.slice(0, 4), { to: '/admin/menu', icon: Menu, label: t('admin.nav.more'), count: moreCount, forceActive: moreActive }];
+  // Navigasi bawah HP: 4 menu utama; Pembayaran & lainnya ada di menu "Lainnya".
+  const mobile = [...items.filter((i) => i.to !== '/admin/pembayaran').slice(0, 4), { to: '/admin/menu', icon: Menu, label: t('admin.nav.more'), count: moreCount, forceActive: moreActive }];
 
   const Count = ({ n }) => (n > 0 ? <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] leading-5 font-bold text-white">{n > 99 ? '99+' : n}</span> : null);
 
@@ -129,6 +131,7 @@ export function AdminMenuPage() {
   const { data } = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: getDashboard });
   const todo = data?.todo || {};
   const links = [
+    { to: '/admin/pembayaran', icon: CreditCard, label: t('admin.nav.payments'), sub: t('admin.menu.paymentsSub') },
     { to: '/admin/perawatan', icon: Wrench, label: t('admin.nav.maintenance'), sub: t('admin.menu.maintenanceSub') },
     { to: '/admin/pengguna', icon: Users, label: t('admin.nav.users'), sub: t('admin.menu.usersSub'), count: (todo.pendingDocs || 0) + (todo.pendingDrivers || 0) },
     { to: '/admin/absen', icon: ScanFace, label: t('admin.nav.attendance'), sub: t('admin.menu.attendanceSub'), count: todo.pendingAttendance || 0 },

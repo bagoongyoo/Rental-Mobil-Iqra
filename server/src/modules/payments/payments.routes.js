@@ -1,7 +1,8 @@
-// Pembayaran (Dev 2): mulai bayar, simulasi lunas, webhook Midtrans.
+// Pembayaran (Dev 2): mulai bayar, simulasi lunas, webhook Midtrans & Sumopod, pemantauan admin.
 const express = require('express');
 const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
 const paymentsService = require('./payments.service');
+const sumopod = require('./sumopod');
 
 const router = express.Router();
 
@@ -9,7 +10,33 @@ const router = express.Router();
 router.get('/config', (req, res) => {
   const { mode, clientKey, isProduction } = paymentsService.config();
   const manual = mode === 'manual' ? paymentsService.manualInfo() : undefined;
-  res.json({ success: true, data: { mode, clientKey, isProduction, manual } });
+  const sandbox = mode === 'sumopod' ? sumopod.config().sandbox : undefined;
+  res.json({ success: true, data: { mode, clientKey, isProduction, manual, sandbox } });
+});
+
+// ---------- Admin: pemantauan pembayaran ----------
+// GET /api/payments/admin?status=PENDING|PAID|EXPIRED|FAILED|REFUNDED&provider=&q=
+router.get('/admin', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  const { status, provider, q } = req.query;
+  const okStatus = ['PENDING', 'PAID', 'EXPIRED', 'FAILED', 'REFUNDED'].includes(status) ? status : undefined;
+  res.json({ success: true, data: await paymentsService.adminListPayments({ status: okStatus, provider: provider ? String(provider).slice(0, 20) : undefined, q: q ? String(q).trim().slice(0, 60) : undefined }) });
+});
+
+// GET /api/payments/admin/:paymentId — detail + bukti + riwayat event
+router.get('/admin/:paymentId', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  res.json({ success: true, data: await paymentsService.adminPaymentDetail(req.params.paymentId) });
+});
+
+// POST /api/payments/sumopod/webhook — atur di Sumopod → Managed Payment → Settings → Webhook
+router.post('/sumopod/webhook', async (req, res) => {
+  const check = sumopod.verifyWebhook(req.headers, req.rawBody);
+  const result = await paymentsService.handleSumopodWebhook(req.body || {}, check);
+  res.json({ success: true, data: result });
+});
+
+// POST /api/payments/:orderId/sumopod/simulate-paid  (ADMIN, KHUSUS SANDBOX)
+router.post('/:orderId/sumopod/simulate-paid', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  res.json({ success: true, data: await paymentsService.simulateSumopodPaid(req.user, req.params.orderId) });
 });
 
 // POST /api/payments/:orderId/confirm-manual  (ADMIN) { method: TRANSFER|CASH|QRIS|OTHER, reference? }

@@ -123,6 +123,31 @@ Mode `simulate` (tombol bayar palsu) **tidak pernah aktif di production**, meski
 3. Jalankan `docker compose up -d`.
 4. Uji satu transaksi kecil. Admin tetap bisa memakai **Konfirmasi pembayaran** untuk pelanggan yang membayar tunai.
 
+### Sumopod (QRIS)
+
+Sudah terpasang dan diuji dengan sandbox Sumopod. Alurnya:
+1. Pelanggan menekan **Bayar dengan QRIS** di halaman pesanan. Server membuat tagihan di Sumopod dan membuka halaman QRIS di tab baru. Tagihan yang masih berlaku dipakai ulang, bukan dibuat ganda.
+2. Pelanggan scan QR. Sumopod mengirim **webhook** ke server, dan pesanan otomatis menjadi *Dibayar*. Pemasukan tercatat di Keuangan, dan halaman pelanggan serta admin ikut berubah secara realtime.
+3. Admin memantau di **Admin → Pembayaran**: ringkasan, status, biaya gateway, dana bersih, bukti pembayaran (referensi `IDSMP-…`), dan riwayat webhook, termasuk webhook palsu yang ditolak.
+
+Cara mengaktifkan:
+1. Isi `.env`:
+   - `PAYMENT_MODE=sumopod`;
+   - `SUMOPOD_API_KEY` (dari Managed Payment → Quick Start);
+   - `SUMOPOD_BASE_URL`.
+2. Di Sumopod, buka Managed Payment → Settings → Webhook dan isi URL `https://DOMAIN-ANDA/api/payments/sumopod/webhook`. Salin **Webhook Token** ke `SUMOPOD_WEBHOOK_TOKEN`, atau **Signing Secret** ke `SUMOPOD_WEBHOOK_SECRET`.
+3. Masih di Settings, buka **Redirect URLs** dan isi `https://DOMAIN-ANDA/pesanan`. Server juga mengirim URL kembali per pesanan bila situs memakai https.
+4. Jalankan `docker compose up -d`, lalu tekan **Save & Test** di pengaturan webhook. Event uji akan muncul di log server, dan event untuk pembayaran yang dikenal muncul di riwayat pembayaran admin.
+
+Catatan sandbox:
+- QR sandbox tidak bisa dibayar dengan aplikasi sungguhan.
+- Selama memakai URL sandbox, admin bisa menekan **Simulasikan QRIS dibayar** di detail pembayaran. Tombol ini mengirim konfirmasi lewat jalur webhook yang sama. Saat memakai kunci Live, tombol itu hilang dan endpoint-nya ditolak.
+
+Beralih ke Live:
+1. Ajukan *Register for Live Access* di Sumopod.
+2. Ganti `SUMOPOD_API_KEY` dan token webhook dengan versi Live, dan `SUMOPOD_BASE_URL` dengan URL Live dari Sumopod.
+3. Uji satu transaksi kecil.
+
 ## 8. Keamanan
 
 Rincian lengkap perlindungan yang aktif dan hal yang harus dijaga tim ada di [SECURITY.md](SECURITY.md).

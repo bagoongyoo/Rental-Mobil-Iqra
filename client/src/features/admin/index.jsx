@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AdminLayout, AdminMenuPage } from './AdminLayout';
 import { AdminDashboardPage } from './AdminDashboardPage';
 import { AdminOrdersPage } from './AdminOrdersPage';
+import { AdminPaymentsPage } from './AdminPaymentsPage';
 import { AdminCarsPage } from './AdminCarsPage';
 import { AdminFinancePage } from './AdminFinancePage';
 import { AdminMaintenancePage } from './AdminMaintenancePage';
@@ -17,6 +18,7 @@ export default function AdminApp() {
       <Route element={<AdminLayout />}>
         <Route index element={<AdminDashboardPage />} />
         <Route path="pesanan" element={<AdminOrdersPage />} />
+        <Route path="pembayaran" element={<AdminPaymentsPage />} />
         <Route path="mobil" element={<AdminCarsPage />} />
         <Route path="keuangan" element={<AdminFinancePage />} />
         <Route path="perawatan" element={<AdminMaintenancePage />} />
