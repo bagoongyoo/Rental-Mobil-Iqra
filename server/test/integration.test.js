@@ -107,7 +107,8 @@ async function emptyTestDatabase() {
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
     for (const { name } of tables) await tx.$executeRawUnsafe(`TRUNCATE TABLE \`${name}\``);
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 1');
-  });
+    // TRUNCATE ±20 tabel bisa > 5 detik (batas bawaan Prisma) di MySQL Windows.
+  }, { timeout: 60_000, maxWait: 10_000 });
 }
 
 before(async () => {
