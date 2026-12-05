@@ -178,8 +178,11 @@ export function DriverAttendancePage() {
   const setAuthUser = useAuth((s) => s.setUser);
 
   const [profile, setProfile] = useState(null);
+  const currentDriverId = profile?.id || (authUser?.role === 'DRIVER' ? authUser.id : null);
   const [activeOrders, setActiveOrders] = useState([]);
-  const [demoOrder, setDemoOrder] = useState(() => (requestedDemo ? findDevDemoTaskById(demoParam) : null));
+  const [demoOrder, setDemoOrder] = useState(() =>
+    requestedDemo ? findDevDemoTaskById(authUser?.role === 'DRIVER' ? authUser.id : null, demoParam) : null
+  );
   const [selectedOrderId, setSelectedOrderId] = useState(requestedOrderId || null);
   const [completedOrderSnapshot, setCompletedOrderSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -232,8 +235,9 @@ export function DriverAttendancePage() {
 
       setActiveOrders(list);
 
+      const resolvedDriverId = nextProf?.id || (authUser?.role === 'DRIVER' ? authUser.id : null);
       if (requestedDemo) {
-        setDemoOrder(findDevDemoTaskById(demoParam));
+        setDemoOrder(findDevDemoTaskById(resolvedDriverId, demoParam));
       } else if (list.length > 0) {
         setSelectedOrderId((prev) => {
           if (requestedOrderId && list.some((o) => String(o.id) === String(requestedOrderId))) {
@@ -249,7 +253,7 @@ export function DriverAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, [demoParam, requestedDemo, requestedOrderId, setAuthUser]);
+  }, [authUser?.id, authUser?.role, demoParam, requestedDemo, requestedOrderId, setAuthUser]);
 
   useEffect(() => {
     loadOrders();
@@ -316,7 +320,7 @@ export function DriverAttendancePage() {
       ? { ...serverAttendance.config.pickup, name: `Titik jemput (${currentOrder?.pickupAddress || 'pelanggan'})` }
       : null
     : getPickupPoint(currentOrder);
-  const savedMeta = orderKey ? loadTripProgressMeta(orderKey) : null;
+  const savedMeta = orderKey ? loadTripProgressMeta(currentDriverId, orderKey) : null;
   const trip = (orderKey && tripByOrder[orderKey]) || {
     ...createEmptyTripRecord(),
     odometerKm: savedMeta?.odometerKm || '',
@@ -450,6 +454,9 @@ export function DriverAttendancePage() {
 
     if (mode === 'check_in') {
       keepLocal(mode, payload, server);
+      saveTripProgressMeta(currentDriverId, currentOrder.id, {
+        checkInAt: payload.formattedTime || new Date().toISOString(),
+      });
       setFaceModalMode(null);
       setRevisitCheckIn(false);
       setStatusNotice({ type: 'success', text: 'Absen masuk tersimpan. Lanjut ambil 1 foto kondisi mobil.' });
@@ -458,7 +465,7 @@ export function DriverAttendancePage() {
 
     if (mode === 'pickup') {
       keepLocal(mode, payload, server);
-      saveTripProgressMeta(currentOrder.id, { pickupAt: new Date().toISOString() });
+      saveTripProgressMeta(currentDriverId, currentOrder.id, { pickupAt: new Date().toISOString() });
       setFaceModalMode(null);
       setStatusNotice({ type: 'success', text: 'Absen jemput tersimpan. Lokasi terus terkirim otomatis sampai kembali ke pool.' });
       return;
@@ -482,10 +489,10 @@ export function DriverAttendancePage() {
       setCompletedOrderSnapshot(finishedSnapshot);
 
       if (currentOrder.isDemo) {
-        const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'COMPLETED');
+        const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'COMPLETED');
         if (updatedDemo) setDemoOrder(updatedDemo);
       } else {
-        clearTripProgressMeta(currentOrder.id);
+        clearTripProgressMeta(currentDriverId, currentOrder.id);
       }
 
       updateTrip({ completedAt });
@@ -512,7 +519,7 @@ export function DriverAttendancePage() {
       if (prev.conditionPhoto?.previewUrl) URL.revokeObjectURL(prev.conditionPhoto.previewUrl);
       return { ...prev, conditionPhoto: photoPayload };
     });
-    saveTripProgressMeta(currentOrder.id, { hasConditionPhoto: true });
+    saveTripProgressMeta(currentDriverId, currentOrder.id, { hasConditionPhoto: true });
     setStatusNotice({
       type: 'success',
       text: 'Foto kondisi mobil ber-watermark berhasil diambil. Anda siap memulai perjalanan.',
@@ -525,7 +532,7 @@ export function DriverAttendancePage() {
       if (prev.conditionPhoto?.previewUrl) URL.revokeObjectURL(prev.conditionPhoto.previewUrl);
       return { ...prev, conditionPhoto: null };
     });
-    saveTripProgressMeta(currentOrder.id, { hasConditionPhoto: false });
+    saveTripProgressMeta(currentDriverId, currentOrder.id, { hasConditionPhoto: false });
   };
 
   const handleStartTripAfterReport = async () => {
@@ -557,7 +564,7 @@ export function DriverAttendancePage() {
 
       const startedAt = new Date().toISOString();
       updateTrip({ tripStartedAt: startedAt });
-      saveTripProgressMeta(currentOrder.id, {
+      saveTripProgressMeta(currentDriverId, currentOrder.id, {
         tripStartedAt: startedAt,
         odometerKm: trip.odometerKm,
         notes: trip.notes,
@@ -565,7 +572,7 @@ export function DriverAttendancePage() {
       });
 
       if (currentOrder.isDemo) {
-        const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'ONGOING');
+        const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'ONGOING');
         if (updatedDemo) setDemoOrder(updatedDemo);
       } else {
         setActiveOrders((prev) =>
@@ -585,7 +592,9 @@ export function DriverAttendancePage() {
   };
 
   const handleCreateAnotherDemoTrip = () => {
-    const { created } = addDevDemoTask();
+    if (!currentDriverId) return;
+    const { created } = addDevDemoTask(currentDriverId);
+    if (!created) return;
     setDemoOrder(created);
     setCompletedOrderSnapshot(null);
     setRevisitCheckIn(false);
@@ -605,8 +614,8 @@ export function DriverAttendancePage() {
       if (prev.checkOut?.previewUrl) URL.revokeObjectURL(prev.checkOut.previewUrl);
       return createEmptyTripRecord();
     });
-    clearTripProgressMeta(currentOrder.id);
-    const updatedDemo = updateDevDemoTaskStatusById(currentOrder.id, 'CONFIRMED');
+    clearTripProgressMeta(currentDriverId, currentOrder.id);
+    const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'CONFIRMED');
     if (updatedDemo) setDemoOrder(updatedDemo);
     setCompletedOrderSnapshot(null);
     setRevisitCheckIn(false);
@@ -1004,7 +1013,7 @@ export function DriverAttendancePage() {
                     onChange={(e) => {
                       const val = e.target.value;
                       updateTrip({ odometerKm: val });
-                      saveTripProgressMeta(currentOrder.id, { odometerKm: val });
+                      saveTripProgressMeta(currentDriverId, currentOrder.id, { odometerKm: val });
                     }}
                     placeholder="Mis. 42510"
                     className="input tabular-nums"
@@ -1019,7 +1028,7 @@ export function DriverAttendancePage() {
                     onChange={(e) => {
                       const val = e.target.value;
                       updateTrip({ notes: val });
-                      saveTripProgressMeta(currentOrder.id, { notes: val });
+                      saveTripProgressMeta(currentDriverId, currentOrder.id, { notes: val });
                     }}
                     placeholder="Mis. BBM penuh, baret halus bumper kiri"
                     className="input"

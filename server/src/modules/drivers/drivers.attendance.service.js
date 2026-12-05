@@ -267,14 +267,23 @@ async function getAttendancePhotoPath(user, attendanceId, kind = 'face') {
 
 // ---------- Admin: antrian verifikasi ----------
 
-async function listAttendanceForAdmin({ status = 'PENDING', type } = {}) {
+async function listAttendanceForAdmin({ status = 'PENDING', type, driverId } = {}) {
   const s = String(status).toUpperCase();
   if (!['PENDING', 'APPROVED', 'REJECTED', 'ALL'].includes(s)) throw httpError(400, 'Status tidak valid.');
   const t = type ? String(type).toUpperCase() : null;
   if (t && !TYPES.includes(t)) throw httpError(400, 'Jenis absen tidak valid.');
+  let dId = null;
+  if (driverId != null && String(driverId).trim() !== '') {
+    dId = Number(driverId);
+    if (!Number.isInteger(dId) || dId <= 0) throw httpError(400, 'ID driver tidak valid.');
+  }
 
   const items = await prisma.driverAttendance.findMany({
-    where: { ...(s === 'ALL' ? {} : { status: s }), ...(t ? { type: t } : {}) },
+    where: {
+      ...(s === 'ALL' ? {} : { status: s }),
+      ...(t ? { type: t } : {}),
+      ...(dId ? { driverId: dId } : {}),
+    },
     include: {
       driver: { select: { id: true, name: true, phone: true, driverProfile: { select: { photoFilePath: true } } } },
       order: {

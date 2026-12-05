@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ExternalLink, Gauge, MapPin, ScanFace, UserRound } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast } from '../../components/ui';
 import { formatDateTime, timeAgo } from '../../lib/format';
 import { connectSocket } from '../../lib/socket';
 import { useAuth } from '../../lib/auth';
@@ -24,8 +24,18 @@ export function AdminAttendancePage() {
   const [params, setParams] = useSearchParams();
   const status = ['PENDING', 'APPROVED', 'REJECTED'].includes(params.get('status')) ? params.get('status') : 'PENDING';
   const type = TYPES.includes(params.get('type')) ? params.get('type') : '';
-  const query = { status, type: type || undefined };
+  const driverId = /^\d+$/.test(params.get('driverId') || '') ? params.get('driverId') : '';
+  const query = { status, type: type || undefined, driverId: driverId || undefined };
   const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'attendance', query], queryFn: () => A.listAttendance(query), refetchInterval: 60_000 });
+  const { data: driversList = [] } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers, staleTime: 60_000 });
+
+  const driverOptions = [
+    { value: '', label: t('admin.attendance.allDrivers') },
+    ...[...driversList]
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id'))
+      .map((d) => ({ value: String(d.id), label: d.name })),
+  ];
+  const selectedDriver = driverId ? driversList.find((d) => String(d.id) === driverId) : null;
 
   const setParam = (k, v) => {
     const next = new URLSearchParams(params);
@@ -55,13 +65,36 @@ export function AdminAttendancePage() {
         onChange={(v) => setParam('status', v === 'PENDING' ? '' : v)}
         options={['PENDING', 'APPROVED', 'REJECTED'].map((s) => ({ value: s, label: t(`admin.attendance.tab.${s}`) }))}
       />
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <Chips
           value={type}
           onChange={(v) => setParam('type', v)}
           options={[{ value: '', label: t('admin.all') }, ...TYPES.map((x) => ({ value: x, label: t(`admin.attendance.type.${x}`) }))]}
         />
+        <div className="w-full sm:ml-auto sm:w-56">
+          <Select
+            size="sm"
+            value={driverId}
+            onChange={(v) => setParam('driverId', v)}
+            options={driverOptions}
+            aria-label={t('admin.attendance.filterDriver')}
+          />
+        </div>
       </div>
+      {selectedDriver && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <span>
+            {t('admin.attendance.filteredDriver', { name: selectedDriver.name })}
+          </span>
+          <button
+            type="button"
+            onClick={() => setParam('driverId', '')}
+            className="font-semibold text-brand-700 hover:underline dark:text-brand-400"
+          >
+            {t('admin.attendance.allDrivers')}
+          </button>
+        </div>
+      )}
       {status === 'PENDING' && <p className="mb-3 text-sm text-slate-500">{t('admin.attendance.hint')}</p>}
 
       {isLoading ? (
