@@ -60,9 +60,9 @@ function checkEnv({ exitOnError = true } = {}) {
     }
 
     const smtpReady = env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.SMTP_USER !== 'email@gmail.com';
-    if (!smtpReady) warnings.push('SMTP belum diisi: email status pesanan dan kode lupa kata sandi tidak terkirim.');
-    if ((env.OTP_EMAIL_MODE || 'simulate') === 'simulate' && (env.OTP_WHATSAPP_MODE || 'simulate') === 'simulate') {
-      warnings.push('OTP_EMAIL_MODE dan OTP_WHATSAPP_MODE masih "simulate": pengguna tidak bisa menerima kode lupa kata sandi. Isi OTP_EMAIL_MODE=smtp.');
+    if (!smtpReady) warnings.push('SMTP belum diisi: email status pesanan dan link lupa kata sandi tidak terkirim.');
+    if ((env.OTP_EMAIL_MODE || 'simulate') !== 'smtp') {
+      warnings.push('OTP_EMAIL_MODE bukan "smtp": link lupa kata sandi tidak terkirim ke email kantor (RESET_LINK_RECIPIENT). Isi OTP_EMAIL_MODE=smtp.');
     }
     const twoFactorOn = String(env.ADMIN_2FA || 'email').toLowerCase() !== 'off';
     if (twoFactorOn && (env.OTP_EMAIL_MODE || 'simulate') !== 'smtp') {

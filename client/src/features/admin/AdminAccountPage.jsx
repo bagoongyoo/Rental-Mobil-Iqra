@@ -1,4 +1,4 @@
-// Akun admin: profil singkat dan ganti kata sandi dengan kode verifikasi.
+// Akun admin: profil singkat dan ganti kata sandi (pakai kata sandi lama).
 // Lupa kata sandi ada di halaman masuk (/lupa-sandi). Akun admin tidak bisa dihapus dari aplikasi.
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
