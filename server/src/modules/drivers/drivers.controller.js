@@ -255,7 +255,7 @@ async function getAttendancePhoto(req, res, next) {
   }
 }
 
-/** GET /api/drivers/attendance?status=PENDING|APPROVED|REJECTED|ALL&type= — admin */
+/** GET /api/drivers/attendance?status=PENDING|APPROVED|REJECTED|ALL&type=&driverId= — admin */
 async function listAttendance(req, res, next) {
   try {
     return res.json({ success: true, data: await driversService.listAttendanceForAdmin(req.query) });
