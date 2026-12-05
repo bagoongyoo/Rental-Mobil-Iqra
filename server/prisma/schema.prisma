@@ -160,13 +160,23 @@ model PasswordResetToken {
   userId      Int
   tokenHash   String    @unique @db.VarChar(64)
   expiresAt   DateTime
+  /// Dipakai untuk mengganti kata sandi
   usedAt      DateTime?
+  /// Hangus tanpa dipakai: diganti link yang lebih baru, atau kata sandi sudah diganti lewat cara lain
+  revokedAt   DateTime?
   requestIp   String?   @db.VarChar(64)
+  /// Nasib email ke kantor: PENDING | SENT | FAILED | SIMULATED, atau ADMIN bila link dibuat admin dari panel
+  /// (tidak dikirim lewat email, ditampilkan sekali ke admin). FAILED tampil di panel admin supaya tetap ditindaklanjuti.
+  emailStatus String    @default("PENDING") @db.VarChar(12)
+  emailError  String?   @db.VarChar(255)
+  /// Admin yang membuat link dari panel (null = diminta sendiri lewat halaman lupa kata sandi)
+  createdById Int?
   createdAt   DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([createdAt])
   @@map("password_reset_tokens")
 }
 

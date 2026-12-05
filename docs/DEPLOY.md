@@ -58,7 +58,9 @@ Server **menolak menyala** bila konfigurasi tidak aman, mis. `JWT_SECRET` kosong
 
 - [ ] Masuk sebagai admin di `/masuk`. Kode verifikasi (2FA) dikirim ke `SEED_ADMIN_EMAIL`, jadi pastikan email itu masuk ke kotak Gmail admin. Setelah berhasil, hapus `SEED_ADMIN_PASSWORD` dari `.env`.
 - [ ] Panel admin: tambah tipe mobil (foto, harga) dan unit (plat nomor).
+- [ ] Log server saat start menampilkan `📧 Email keamanan : SMTP terhubung`. Bila muncul `[email] SMTP GAGAL login`, ikuti saran di baris berikutnya (biasanya Sandi aplikasi Gmail salah).
 - [ ] Daftar akun pelanggan baru, buka `/lupa-sandi`, lalu pastikan email berisi link atur ulang masuk ke kotak `RESET_LINK_RECIPIENT` (iqrarentcarr@gmail.com) dan linknya bisa dipakai.
+- [ ] Panel admin → Pengguna → **Lupa kata sandi**: status email kantor tampil hijau, dan permintaan tadi berstatus *Email terkirim*. Bila email gagal, permintaan ditandai merah (juga di daftar tugas dashboard) dan admin bisa menekan **Buat link baru** lalu meneruskannya lewat WhatsApp.
 - [ ] Buat pesanan percobaan dan pastikan halaman pesanan menampilkan rekening dan tombol WhatsApp. Di panel admin, buka pesanan itu, tekan **Konfirmasi pembayaran**, lalu tugaskan unit dan driver.
 - [ ] Daftar sebagai driver di `/driver/daftar` dari HP, setujui di panel admin, lalu pastikan GPS menyala.
 - [ ] Footer menampilkan Syarat & Ketentuan dan Kebijakan Privasi. **Klien perlu membaca dan menyesuaikan isinya** (`client/src/locales/*/translation.json`, bagian `legal`), terutama ketentuan pembatalan dan tanggung jawab penyewa.

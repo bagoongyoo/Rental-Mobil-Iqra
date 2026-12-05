@@ -27,7 +27,26 @@ server.listen(PORT, () => {
   console.log(`💳 Pembayaran   : ${paymentMode()}`);
   console.log(`🌐 Website      : ${app.serveClient ? 'dilayani dari client/dist' : 'tidak dilayani (pakai Vite dev server)'}`);
   console.log(`==================================================`);
+  checkEmailLogin();
 });
+
+/**
+ * Cek login SMTP sekali saat menyala. Tidak menghentikan server: Gmail yang sedang gangguan sebentar
+ * tidak boleh membuat website mati. Kalau gagal, peringatan jelas di log dan di panel admin
+ * (Pengguna → Lupa kata sandi). Admin terkunci karena 2FA? Darurat: ADMIN_2FA=off lalu restart.
+ */
+function checkEmailLogin() {
+  const { verifySmtp } = require('./modules/account/notify');
+  verifySmtp().then((r) => {
+    if (r.skipped) return console.log('📧 Email keamanan : simulasi (kode / link dicetak di log, tidak dikirim)');
+    if (r.ok) return console.log('📧 Email keamanan : SMTP terhubung');
+    const twoFactorOn = String(process.env.ADMIN_2FA || 'email').toLowerCase() !== 'off';
+    console.error(`[email] SMTP GAGAL login: ${r.error}`);
+    console.error(`[email] ${r.hint}`);
+    console.error('[email] Akibatnya: link lupa kata sandi tidak sampai ke email kantor' + (twoFactorOn ? ' dan kode 2FA admin tidak terkirim (admin tidak bisa masuk).' : '.'));
+    if (twoFactorOn) console.error('[email] Darurat bila admin terkunci: isi ADMIN_2FA=off di .env, restart, perbaiki SMTP, lalu nyalakan lagi.');
+  });
+}
 
 // Error yang lolos dari semua try/catch: catat supaya terlihat di log, jangan diam-diam hilang.
 process.on('unhandledRejection', (reason) => {

@@ -6,12 +6,15 @@
 // POST   /api/account/password                    login   { oldPassword, newPassword }  balas token baru, perangkat lain keluar
 // GET    /api/account/delete-check                pelanggan  { canDelete, blocking[], pendingPayment }
 // DELETE /api/account                             pelanggan  { password, confirm: "HAPUS", reason? }  soft delete
+// GET    /api/account/admin/reset-requests         admin   riwayat lupa kata sandi 30 hari + status email kantor (SMTP)
+// POST   /api/account/admin/reset-link             admin   { userId }  buat link baru, ditampilkan SEKALI ke admin (tanpa email)
 // Admin menghapus akun pelanggan/driver lewat DELETE /api/users/:id (users.routes.js).
 const { Router } = require('express');
 const { z } = require('zod');
-const { requireAuth } = require('../../middleware/auth.middleware');
+const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
 const { signToken, publicUserSelect } = require('../auth/auth.service');
 const svc = require('./account.service');
+const { smtpStatus } = require('./notify');
 const { zPassword, passwordProblem } = require('../../utils/password');
 
 const router = Router();
@@ -92,6 +95,21 @@ router.post('/password', requireAuth, async (req, res) => {
   const user = await svc.findUser(updated.id, publicUserSelect);
   // Perangkat lain otomatis keluar; perangkat ini dapat token baru.
   res.json({ success: true, message: 'Kata sandi berhasil diganti.', data: { token: signToken(updated), user } });
+});
+
+// ---------- Admin: tindak lanjut lupa kata sandi ----------
+// Cadangan bila email ke kantor gagal terkirim, atau pemilik akun menghubungi admin langsung.
+
+router.get('/admin/reset-requests', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  const failedOnly = req.query.status === 'FAILED';
+  const [items, failed24h] = await Promise.all([svc.adminListResetRequests({ failedOnly }), svc.countFailedResetEmails()]);
+  res.json({ success: true, data: { email: smtpStatus(), failed24h, items } });
+});
+
+router.post('/admin/reset-link', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  const data = parse(z.object({ userId: z.coerce.number().int().positive('Akun tidak valid') }), req.body);
+  const result = await svc.adminCreateResetLink(req.user, data.userId);
+  res.json({ success: true, message: 'Link dibuat. Teruskan hanya ke pemilik akun.', data: result });
 });
 
 // ---------- Hapus akun sendiri (khusus pelanggan) ----------

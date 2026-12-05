@@ -107,20 +107,77 @@ async function requestResetLink(user, ip) {
     return { sent: false };
   }
 
+  const { record, link } = await createResetToken(user.id, { requestIp: ip });
+  // Dikirim di latar belakang: jawaban untuk email terdaftar tidak boleh lebih lambat dari email yang tidak terdaftar.
+  // Hasilnya dicatat di emailStatus; yang GAGAL muncul di panel admin (Pengguna → Lupa kata sandi).
+  const delivered = sendResetLinkToOffice({ user, link, ttlMin: RESET_TTL_MIN, ip })
+    .then((status) => prisma.passwordResetToken.update({ where: { id: record.id }, data: { emailStatus: status, emailError: null } }))
+    .catch(async (err) => {
+      console.error(`[link reset] GAGAL mengirim ke email kantor user=${user.id}:`, err.message);
+      await prisma.passwordResetToken
+        .update({ where: { id: record.id }, data: { emailStatus: 'FAILED', emailError: String(err.message || err).slice(0, 255) } })
+        .catch(() => {});
+    });
+  console.warn(`[security] link reset dibuat user=${user.id}`);
+  return { sent: true, delivered, ...(exposeDevCode() ? { devLink: link } : {}) };
+}
+
+/** Buat token baru; link lama milik akun ini yang belum dipakai otomatis hangus. */
+async function createResetToken(userId, { requestIp = null, emailStatus = 'PENDING', createdById = null } = {}) {
   const token = crypto.randomBytes(32).toString('base64url');
-  await prisma.$transaction([
-    prisma.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+  const expiresAt = new Date(Date.now() + RESET_TTL_MIN * 60_000);
+  const [, record] = await prisma.$transaction([
+    prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } }),
     prisma.passwordResetToken.create({
-      data: { userId: user.id, tokenHash: hashToken(token), expiresAt: new Date(now + RESET_TTL_MIN * 60_000), requestIp: ip ? String(ip).slice(0, 64) : null },
+      data: { userId, tokenHash: hashToken(token), expiresAt, requestIp: requestIp ? String(requestIp).slice(0, 64) : null, emailStatus, createdById },
     }),
   ]);
-  const link = resetLinkFor(token);
-  // Dikirim di latar belakang: jawaban untuk email terdaftar tidak boleh lebih lambat dari email yang tidak terdaftar.
-  sendResetLinkToOffice({ user, link, ttlMin: RESET_TTL_MIN, ip }).catch((err) => {
-    console.error(`[link reset] GAGAL mengirim ke email kantor user=${user.id}:`, err.message);
+  return { record, link: resetLinkFor(token), expiresAt };
+}
+
+/**
+ * Admin membuat link dari panel, mis. karena email ke kantor gagal terkirim atau pemilik akun menelepon langsung.
+ * Link TIDAK dikirim lewat email: ditampilkan sekali ke admin untuk diteruskan ke pemilik akun.
+ * Akun admin lain tidak bisa diatur ulang dari sini (pakai halaman lupa kata sandi).
+ */
+async function adminCreateResetLink(admin, userId) {
+  const user = await prisma.user.findUnique({ where: { id: Number(userId) || 0 } });
+  if (!user || user.deletedAt) throw httpError(404, 'Akun tidak ditemukan.');
+  if (user.role === 'ADMIN') throw httpError(403, 'Link untuk akun admin hanya bisa diminta lewat halaman lupa kata sandi.');
+  if (!user.isActive) throw httpError(400, 'Akun ini sedang nonaktif. Aktifkan dulu sebelum membuat link.');
+  const { link, expiresAt } = await createResetToken(user.id, { emailStatus: 'ADMIN', createdById: admin.id });
+  console.warn(`[security] link reset dibuat admin=${admin.id} untuk user=${user.id}`);
+  return { link, expiresAt, ttlMin: RESET_TTL_MIN, user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role } };
+}
+
+/** Status link untuk panel admin. */
+function resetState(r, now = new Date()) {
+  if (r.usedAt) return 'USED';
+  if (r.revokedAt) return 'REPLACED';
+  if (r.expiresAt < now) return 'EXPIRED';
+  return 'ACTIVE';
+}
+
+/** Riwayat permintaan lupa kata sandi (30 hari terakhir) untuk panel admin, terbaru di atas. */
+async function adminListResetRequests({ failedOnly = false } = {}) {
+  const since = new Date(Date.now() - 30 * 24 * 3600_000);
+  const rows = await prisma.passwordResetToken.findMany({
+    where: { createdAt: { gte: since }, ...(failedOnly ? { emailStatus: 'FAILED' } : {}) },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+    select: {
+      id: true, createdAt: true, expiresAt: true, usedAt: true, revokedAt: true, requestIp: true, emailStatus: true, emailError: true, createdById: true,
+      user: { select: { id: true, name: true, email: true, phone: true, role: true, isActive: true, deletedAt: true } },
+    },
   });
-  console.warn(`[security] link reset dibuat user=${user.id}`);
-  return { sent: true, ...(exposeDevCode() ? { devLink: link } : {}) };
+  const now = new Date();
+  return rows.map(({ user, ...r }) => ({ ...r, state: resetState(r, now), user: { ...user, deleted: Boolean(user.deletedAt), deletedAt: undefined } }));
+}
+
+/** Jumlah email link yang gagal terkirim dan belum ditindaklanjuti (link masih bisa diganti admin). */
+async function countFailedResetEmails() {
+  const since = new Date(Date.now() - 24 * 3600_000);
+  return prisma.passwordResetToken.count({ where: { emailStatus: 'FAILED', usedAt: null, revokedAt: null, createdAt: { gte: since } } });
 }
 
 /** Token → { record, user } yang masih sah, atau error 400 yang sama untuk semua kasus (salah, kedaluwarsa, terpakai). */
@@ -128,7 +185,7 @@ async function findValidResetToken(token) {
   const invalid = () => httpError(400, 'Link tidak berlaku, sudah dipakai, atau kedaluwarsa. Minta link baru.', { token: 'invalid' });
   if (!isTokenShape(token)) throw invalid();
   const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });
-  if (!record || record.usedAt || record.expiresAt < new Date()) throw invalid();
+  if (!record || record.usedAt || record.revokedAt || record.expiresAt < new Date()) throw invalid();
   const { user } = record;
   if (!user.isActive || user.deletedAt) throw invalid();
   return { record, user };
@@ -146,21 +203,24 @@ async function resetPasswordWithToken(token, newPassword, assertPassword) {
   assertPassword?.(newPassword, user.email);
   // Tandai terpakai secara atomik: dua klik bersamaan tidak bisa sama-sama berhasil.
   const claimed = await prisma.passwordResetToken.updateMany({
-    where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+    where: { id: record.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
     data: { usedAt: new Date() },
   });
   if (claimed.count !== 1) throw httpError(400, 'Link tidak berlaku, sudah dipakai, atau kedaluwarsa. Minta link baru.', { token: 'invalid' });
   await setPassword(user.id, newPassword);
-  await prisma.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
   console.warn(`[security] kata sandi diatur ulang lewat link user=${user.id}`);
 }
 
-/** Simpan kata sandi baru dan naikkan versi kata sandi (token lama tidak berlaku). */
+/** Simpan kata sandi baru dan naikkan versi kata sandi (token login lama tidak berlaku, link reset yang tersisa hangus). */
 async function setPassword(userId, newPassword) {
-  return prisma.user.update({
-    where: { id: userId },
-    data: { password: await bcrypt.hash(newPassword, 10), passwordChangedAt: new Date() },
-  });
+  const [user] = await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { password: await bcrypt.hash(newPassword, 10), passwordChangedAt: new Date() },
+    }),
+    prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } }),
+  ]);
+  return user;
 }
 
 // ---------- Hapus akun ----------
@@ -261,6 +321,9 @@ module.exports = {
   issueOtp,
   consumeOtp,
   requestResetLink,
+  adminCreateResetLink,
+  adminListResetRequests,
+  countFailedResetEmails,
   checkResetToken,
   resetPasswordWithToken,
   setPassword,

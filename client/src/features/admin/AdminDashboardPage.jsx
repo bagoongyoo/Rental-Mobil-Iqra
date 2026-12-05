@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, CarFront, ChevronRight, CircleAlert, FileCheck2, PlayCircle, TrendingDown, TrendingUp, UserCheck, Wallet, Wrench, ScanFace } from 'lucide-react';
+import { CalendarClock, CarFront, ChevronRight, CircleAlert, FileCheck2, PlayCircle, TrendingDown, TrendingUp, UserCheck, Wallet, Wrench, ScanFace, KeyRound } from 'lucide-react';
 import { ErrorNote, Spinner, StatusBadge, Badge } from '../../components/ui';
 import { formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
@@ -26,6 +26,7 @@ export function AdminDashboardPage() {
     { n: todo.pendingDocs, to: '/admin/pengguna?tab=docs', icon: FileCheck2, text: t('admin.todoDocs', { count: todo.pendingDocs }) },
     { n: todo.pendingDrivers, to: '/admin/pengguna?tab=drivers', icon: UserCheck, text: t('admin.todoDrivers', { count: todo.pendingDrivers }) },
     { n: todo.pendingAttendance || 0, to: '/admin/absen', icon: ScanFace, text: t('admin.todoAttendance', { count: todo.pendingAttendance }) },
+    { n: todo.failedResetEmails || 0, to: '/admin/pengguna?tab=reset', icon: KeyRound, text: t('admin.todoResetFailed', { count: todo.failedResetEmails || 0 }) },
   ].filter((x) => x.n > 0);
 
   return (

@@ -132,6 +132,8 @@ Keuangan otomatis: pembayaran lunas → pemasukan "Sewa Mobil"; status `REFUNDED
 | POST | `/account/password` | login | `{ oldPassword, newPassword }`, balas token baru (token lama di perangkat lain tidak berlaku) |
 | GET | `/account/delete-check` | pelanggan | `{ canDelete, blocking[], pendingPayment }` |
 | DELETE | `/account` | pelanggan | `{ password, confirm: "HAPUS", reason? }`, soft delete |
+| GET | `/account/admin/reset-requests?status=FAILED` | admin | Riwayat lupa kata sandi 30 hari: `{ email: { mode, recipient, ok, error?, hint? }, failed24h, items[] }`. Tiap item: `state` (ACTIVE/USED/REPLACED/EXPIRED), `emailStatus` (SENT/FAILED/SIMULATED/ADMIN/PENDING), `emailError`, `user` |
+| POST | `/account/admin/reset-link` | admin | `{ userId }` (pelanggan/driver, bukan admin). Link baru **ditampilkan sekali ke admin**, tidak dikirim email; link lama akun itu hangus. Cadangan bila email ke kantor gagal |
 
 Kata sandi baru minimal 8 karakter (sama dengan pendaftaran).
 

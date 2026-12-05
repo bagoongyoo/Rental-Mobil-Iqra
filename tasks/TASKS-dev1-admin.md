@@ -40,6 +40,9 @@ Centang `[x]` saat selesai dan ikutkan perubahan file ini di commit kamu.
 - [x] Migrasi `account_security`: kolom keamanan di `users` + tabel `otp_codes`
 - [x] Lupa kata sandi di halaman masuk (`/lupa-sandi`), berlaku untuk semua peran
 - [x] OTP lupa/ganti sandi dihapus: link sementara (30 menit, sekali pakai) dikirim ke email kantor iqrarentcarr@gmail.com, admin meneruskannya; halaman `/atur-ulang-sandi`
+- [x] Cadangan lupa kata sandi: status email (terkirim/gagal/simulasi) tercatat, tab Pengguna → Lupa kata sandi, admin bisa buat link baru (tampil sekali, kirim via WhatsApp), angka di dashboard bila email gagal
+- [x] Cek login SMTP saat server menyala (peringatan jelas + saran perbaikan di log & panel admin)
+- [ ] Isi Sandi aplikasi Gmail `iqrarentcarr@gmail.com` di `server/.env` (SMTP_PASS) lalu OTP_EMAIL_MODE=smtp, uji kirim sungguhan
 - [x] Ganti kata sandi admin pakai kata sandi lama (menu Lainnya → Akun saya); perangkat lain otomatis keluar
 - [x] Admin hapus akun pelanggan/driver (soft delete) + tab Akun terhapus + tanda "Pernah hapus akun"
 - [ ] Tampilan pelanggan (ganti sandi & hapus akun sendiri di halaman Akun) — bagian Dev 2, API-nya sudah siap

@@ -84,7 +84,7 @@ async function sendResetLinkToOffice({ user, link, ttlMin, ip }) {
 
   if (emailMode() === 'simulate') {
     console.log(`[Link reset simulasi] ke ${to} untuk ${user.email} (${user.role}): ${link}`);
-    return;
+    return 'SIMULATED';
   }
   if (emailMode() !== 'smtp') throw new Error(`OTP_EMAIL_MODE tidak dikenal: ${emailMode()}`);
   await sendMail({
@@ -98,6 +98,46 @@ async function sendResetLinkToOffice({ user, link, ttlMin, ip }) {
 <p style="font-size:12px;color:#64748b;word-break:break-all">${escapeHtml(link)}</p>
 <p>Rental Mobil Iqra, Palu</p>`,
   });
+  return 'SENT';
 }
 
-module.exports = { emailMode, exposeDevCode, resetLinkRecipient, sendOtp, sendResetLinkToOffice };
+/** Saran perbaikan yang mudah dipahami untuk error SMTP yang paling sering. */
+function smtpHint(err) {
+  const code = err?.responseCode || err?.code;
+  if (code === 535 || code === 'EAUTH') {
+    return 'Gmail menolak login. SMTP_USER harus alamat Gmail lengkap dan SMTP_PASS harus Sandi aplikasi 16 huruf tanpa spasi (Akun Google > Keamanan > Verifikasi 2 Langkah > Sandi aplikasi), bukan kata sandi akun.';
+  }
+  if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS', 'ENOTFOUND'].includes(code)) {
+    return 'Server email tidak bisa dihubungi. Periksa SMTP_HOST/SMTP_PORT dan koneksi internet server (sebagian hosting memblokir port 587/465).';
+  }
+  return 'Periksa SMTP_HOST, SMTP_PORT, SMTP_USER, dan SMTP_PASS di .env.';
+}
+
+/**
+ * Coba login ke server SMTP tanpa mengirim email. Dipanggil saat server menyala bila OTP_EMAIL_MODE=smtp.
+ * @returns {Promise<{ ok: boolean, skipped?: boolean, error?: string, hint?: string }>}
+ */
+let lastCheck = null;
+/** Hasil cek SMTP terakhir (untuk panel admin). */
+const smtpStatus = () => ({ mode: emailMode(), recipient: resetLinkRecipient(), ...(lastCheck || { ok: null }) });
+
+async function verifySmtp() {
+  const result = await checkSmtp();
+  lastCheck = { ...result, checkedAt: new Date().toISOString() };
+  return result;
+}
+
+async function checkSmtp() {
+  if (emailMode() !== 'smtp') return { ok: true, skipped: true };
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS || process.env.SMTP_USER === 'email@gmail.com') {
+    return { ok: false, error: 'SMTP_USER / SMTP_PASS belum diisi.', hint: smtpHint({ code: 'EAUTH' }) };
+  }
+  try {
+    await smtp().verify();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err).split('\n')[0], hint: smtpHint(err) };
+  }
+}
+
+module.exports = { emailMode, exposeDevCode, resetLinkRecipient, sendOtp, sendResetLinkToOffice, verifySmtp, smtpStatus };

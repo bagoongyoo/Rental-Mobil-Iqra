@@ -960,6 +960,50 @@
       "hideRaw": "Sembunyikan data mentah",
       "noEvents": "Belum ada riwayat.",
       "financeNote": "Pemasukan otomatis tercatat di Keuangan."
+    },
+    "todoResetFailed": "{{count}} link lupa kata sandi gagal terkirim ke email kantor",
+    "reset": {
+      "tab": "Lupa kata sandi",
+      "hint": "Permintaan lupa kata sandi 30 hari terakhir. Link dikirim ke email kantor; bila gagal terkirim, buat link baru di sini lalu teruskan sendiri ke pemilik akun.",
+      "emailOk": "Email kantor terhubung. Link dikirim ke {{to}}.",
+      "emailUnknown": "Email kantor diatur ke {{to}} (belum dicek sejak server menyala).",
+      "emailBad": "Email kantor GAGAL terhubung: link lupa kata sandi tidak sampai.",
+      "emailSimulate": "Email masih mode simulasi: link tidak dikirim, hanya dicetak di log server.",
+      "emailSimulateHint": "Untuk mengirim sungguhan, isi SMTP_* dan OTP_EMAIL_MODE=smtp di .env server. Sementara itu, buat link dari daftar di bawah.",
+      "filterAll": "Semua",
+      "filterFailed": "Email gagal",
+      "empty": "Belum ada permintaan lupa kata sandi",
+      "noFailed": "Tidak ada email yang gagal terkirim",
+      "makeLink": "Buat link baru",
+      "role": {
+        "ADMIN": "Admin",
+        "CUSTOMER": "Pelanggan",
+        "DRIVER": "Driver"
+      },
+      "state": {
+        "ACTIVE": "Link aktif",
+        "USED": "Sandi sudah diganti",
+        "REPLACED": "Diganti link baru",
+        "EXPIRED": "Kedaluwarsa"
+      },
+      "email": {
+        "SENT": "Email terkirim",
+        "FAILED": "Email gagal",
+        "SIMULATED": "Simulasi",
+        "ADMIN": "Dibuat admin",
+        "PENDING": "Belum diketahui"
+      },
+      "modalTitle": "Link atur ulang untuk {{name}}",
+      "step1": "Pastikan dulu yang meminta benar pemilik akun: hubungi {{phone}}, jangan nomor lain.",
+      "step2": "Teruskan link ini HANYA ke pemilik akun. Berlaku {{min}} menit dan hanya bisa dipakai sekali.",
+      "linkLabel": "Link atur ulang kata sandi",
+      "expires": "Berlaku sampai pukul {{time}}.",
+      "copy": "Salin link",
+      "copied": "Link disalin",
+      "sendWa": "Kirim lewat WhatsApp",
+      "waText": "Halo {{name}}, ini link untuk mengatur ulang kata sandi akun Rental Mobil Iqra Anda: {{link}} (berlaku {{min}} menit, sekali pakai). Jangan berikan link ini kepada siapa pun.",
+      "onceNote": "Link hanya ditampilkan sekali. Bila tertutup, buat link baru: link sebelumnya otomatis tidak berlaku.",
+      "close": "Tutup"
     }
   },
   "security": {

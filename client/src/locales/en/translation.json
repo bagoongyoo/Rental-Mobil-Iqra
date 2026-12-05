@@ -975,6 +975,50 @@
       "hideRaw": "Hide raw data",
       "noEvents": "No history yet.",
       "financeNote": "Income is recorded in Finance automatically."
+    },
+    "todoResetFailed": "{{count}} password reset link(s) failed to reach the office email",
+    "reset": {
+      "tab": "Forgot password",
+      "hint": "Password reset requests from the last 30 days. Links go to the office email; if delivery fails, create a new link here and forward it to the account owner yourself.",
+      "emailOk": "Office email connected. Links are sent to {{to}}.",
+      "emailUnknown": "Office email set to {{to}} (not checked since the server started).",
+      "emailBad": "Office email FAILED to connect: reset links are not delivered.",
+      "emailSimulate": "Email is in simulation mode: links are not sent, only printed in the server log.",
+      "emailSimulateHint": "To send for real, set SMTP_* and OTP_EMAIL_MODE=smtp in the server .env. Meanwhile, create links from the list below.",
+      "filterAll": "All",
+      "filterFailed": "Email failed",
+      "empty": "No password reset requests yet",
+      "noFailed": "No failed emails",
+      "makeLink": "Create new link",
+      "role": {
+        "ADMIN": "Admin",
+        "CUSTOMER": "Customer",
+        "DRIVER": "Driver"
+      },
+      "state": {
+        "ACTIVE": "Link active",
+        "USED": "Password changed",
+        "REPLACED": "Replaced by newer link",
+        "EXPIRED": "Expired"
+      },
+      "email": {
+        "SENT": "Email sent",
+        "FAILED": "Email failed",
+        "SIMULATED": "Simulated",
+        "ADMIN": "Created by admin",
+        "PENDING": "Unknown"
+      },
+      "modalTitle": "Reset link for {{name}}",
+      "step1": "First make sure the requester is the account owner: contact {{phone}}, not any other number.",
+      "step2": "Forward this link ONLY to the account owner. Valid for {{min}} minutes and can be used once.",
+      "linkLabel": "Password reset link",
+      "expires": "Valid until {{time}}.",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "sendWa": "Send via WhatsApp",
+      "waText": "Hi {{name}}, here is the link to reset your Rental Mobil Iqra password: {{link}} (valid {{min}} minutes, single use). Do not share this link with anyone.",
+      "onceNote": "The link is shown only once. If closed, create a new one: the previous link stops working automatically.",
+      "close": "Close"
     }
   },
   "security": {
