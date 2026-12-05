@@ -25,7 +25,11 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | GET | `/bookings/dashboard` | pelanggan | ringkasan dashboard: sewa berjalan, jadwal terdekat, tagihan, dokumen, statistik |
 | POST | `/bookings/:id/cancel` | pelanggan | batalkan `{ reason? }`; yang sudah dibayar paling lambat 24 jam sebelum mulai. Alasan disimpan di `cancelReason` |
 | GET | `/payments/config` | publik | `{ mode: simulate|manual|midtrans, clientKey, isProduction, manual? }`; `manual` berisi rekening & WhatsApp untuk mode manual |
-| POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, atau token Midtrans Snap |
+| POST | `/payments/:bookingId/pay` | pelanggan | simulasi, info bayar manual, token Midtrans Snap, atau `{ mode: 'sumopod', paymentUrl }` (link QRIS, dipakai ulang selama berlaku) |
+| POST | `/payments/sumopod/webhook` | Sumopod | webhook QRIS (`X-Webhook-Token` atau tanda tangan Svix); semua kiriman dicatat di `payment_events` |
+| POST | `/payments/:bookingId/sumopod/simulate-paid` | admin | KHUSUS sandbox: simulasikan QRIS dibayar lewat jalur webhook yang sama |
+| GET | `/payments/admin?status=&q=` | admin | pemantauan pembayaran: daftar, ringkasan (lunas hari ini, menunggu, gagal) |
+| GET | `/payments/admin/:paymentId` | admin | detail pembayaran + bukti dari gateway + riwayat event |
 | POST | `/payments/:bookingId/confirm-manual` | admin | `{ method: TRANSFER|CASH|QRIS|OTHER, reference? }` tandai lunas pembayaran di luar gateway, catat pemasukan |
 | POST | `/payments/:bookingId/simulate-success` | pelanggan | hanya `PAYMENT_MODE=simulate` (tidak pernah aktif di production) |
 | POST | `/payments/midtrans/notify` | Midtrans | webhook (cek signature SHA512) |
@@ -64,6 +68,25 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | POST | `/drivers/me/tasks/:id/start` / `finish` | driver | mulai / selesai tugas |
 | GET | `/tracking/drivers` | admin | posisi terakhir semua driver |
 | GET | `/tracking/bookings/:id` | admin/pemilik | posisi driver + jejak order |
+
+## Absen driver (Dev 3)
+
+Urutan per tugas: **absen masuk di pool** (CONFIRMED) → foto kondisi mobil → mulai → **absen jemput di lokasi pelanggan** (ONGOING) → **absen pulang di pool** (ONGOING) → selesai.
+Server menghitung jarak dari koordinat yang dikirim dan menolak di luar radius (`422`). Pool & radius diatur di `server/.env`: `POOL_NAME`, `POOL_LAT`, `POOL_LNG`, `POOL_RADIUS_METERS` (default 150), `PICKUP_RADIUS_METERS` (default 200). Absen jemput tanpa pin pelanggan diterima dengan `withinRadius: null` (dicek admin).
+Mulai tugas oleh driver ditolak (`409`) tanpa absen masuk + foto kondisi; selesai ditolak tanpa absen jemput + pulang. Berlaku juga untuk `PATCH /orders/:id/status` oleh driver. Admin tidak terkena aturan ini.
+Wajah **tidak** dicocokkan otomatis: setiap absen `PENDING` sampai admin menyetujui/menolak.
+
+| Method | Path | Peran | Keterangan |
+|---|---|---|---|
+| GET | `/drivers/me/tasks/:orderId/attendance` | driver (tugasnya) / admin | `{ config: { pool, pickup }, records: { CHECK_IN, PICKUP, CHECK_OUT } }` |
+| POST | `/drivers/me/tasks/:orderId/attendance` | driver | multipart `type` (CHECK_IN\|PICKUP\|CHECK_OUT), `photo` (≤ 1 MB), `lat`, `lng`, `accuracy?`, `notes?`. Ganti foto boleh selama belum disetujui |
+| POST | `/drivers/me/tasks/:orderId/attendance/condition` | driver | multipart `photo`, `odometerKm?`, `notes?` → ditempel ke absen masuk |
+| GET | `/drivers/attendance/:id/photo?kind=face\|condition` | pemilik / admin | foto WebP privat |
+| GET | `/drivers/attendance?status=PENDING\|APPROVED\|REJECTED\|ALL&type=` | admin | antrian verifikasi + data driver & pesanan |
+| PATCH | `/drivers/attendance/:id/review` | admin | `{ status: APPROVED\|REJECTED, reviewNote }` (tolak wajib alasan) |
+| GET | `/drivers/:id/photo` | admin | foto profil driver (pembanding wajah) |
+
+Socket: `attendance:new` (server → admin) saat absen masuk; `attendance:reviewed` (server → driver) setelah admin memutuskan.
 
 ## Catatan order
 

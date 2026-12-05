@@ -18,6 +18,7 @@ function paymentMode() {
   const raw = String(process.env.PAYMENT_MODE || '').trim().toLowerCase();
   if (raw === 'midtrans') return 'midtrans';
   if (raw === 'manual') return 'manual';
+  if (raw === 'sumopod') return 'sumopod';
   if (raw === 'simulate' && !isProd()) return 'simulate';
   return isProd() ? 'manual' : 'simulate';
 }
@@ -46,6 +47,13 @@ function checkEnv({ exitOnError = true } = {}) {
     if (paymentMode() === 'midtrans') {
       if (!env.MIDTRANS_SERVER_KEY || !env.MIDTRANS_CLIENT_KEY) errors.push('PAYMENT_MODE=midtrans tetapi MIDTRANS_SERVER_KEY / MIDTRANS_CLIENT_KEY belum diisi.');
       if (env.MIDTRANS_IS_PRODUCTION !== 'true') warnings.push('Midtrans masih memakai sandbox (MIDTRANS_IS_PRODUCTION bukan "true").');
+    }
+    if (paymentMode() === 'sumopod') {
+      if (!env.SUMOPOD_API_KEY) errors.push('PAYMENT_MODE=sumopod tetapi SUMOPOD_API_KEY belum diisi.');
+      if (!env.SUMOPOD_WEBHOOK_TOKEN && !env.SUMOPOD_WEBHOOK_SECRET) {
+        errors.push('PAYMENT_MODE=sumopod tetapi SUMOPOD_WEBHOOK_TOKEN / SUMOPOD_WEBHOOK_SECRET kosong: pembayaran tidak akan pernah terkonfirmasi. Isi dari Sumopod → Managed Payment → Settings → Webhook.');
+      }
+      if (/sandbox/i.test(env.SUMOPOD_BASE_URL || 'sandbox')) warnings.push('Sumopod masih memakai SANDBOX (SUMOPOD_BASE_URL). Ganti ke URL & API key Live setelah akun disetujui.');
     }
     if (paymentMode() === 'manual' && !env.MANUAL_BANK_ACCOUNT) {
       warnings.push('Mode bayar manual aktif tetapi MANUAL_BANK_ACCOUNT kosong; pelanggan hanya diarahkan menghubungi admin.');

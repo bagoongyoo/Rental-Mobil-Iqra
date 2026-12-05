@@ -299,7 +299,14 @@
     "manualContact": "Hubungi admin untuk membayar",
     "manualProofMessage": "Halo admin Iqra, saya sudah membayar pesanan {{code}} sebesar {{amount}}. Berikut bukti pembayarannya.",
     "manualNoInfo": "Admin akan menghubungi Anda untuk cara pembayaran.",
-    "cancelReason": "Alasan batal:"
+    "cancelReason": "Alasan batal:",
+    "payQris": "Bayar dengan QRIS",
+    "qrisHint": "Pembayaran memakai QRIS lewat Sumopod. Tekan tombol di atas, scan QR dengan aplikasi bank atau e-wallet, dan status pesanan berubah otomatis setelah pembayaran diterima.",
+    "qrisActive": "Link QRIS sudah dibuat. Selesaikan pembayaran di halaman Sumopod; status pesanan akan berubah otomatis begitu pembayaran diterima.",
+    "qrisOpen": "Buka halaman pembayaran QRIS",
+    "qrisReturned": "Terima kasih! Kami sedang menunggu konfirmasi dari payment gateway. Halaman ini akan diperbarui otomatis.",
+    "qrisCancelled": "Pembayaran belum selesai. Anda bisa mencoba lagi sebelum batas waktu habis.",
+    "qrisSandbox": "Mode uji (sandbox): QR tidak bisa dibayar dengan aplikasi sungguhan. Admin dapat menyimulasikan pembayaran dari panel Pembayaran."
   },
   "account": {
     "title": "Akun saya",
@@ -562,7 +569,9 @@
       "finance": "Keuangan",
       "maintenance": "Perawatan",
       "more": "Lainnya",
-      "account": "Akun saya"
+      "account": "Akun saya",
+      "attendance": "Verifikasi absen",
+      "payments": "Pembayaran"
     },
     "newPaidOrder": "Pesanan {{code}} sudah dibayar",
     "todoAssign": "{{count}} pesanan perlu unit & driver",
@@ -726,7 +735,9 @@
       "maintenanceSub": "Jadwal servis berkala per unit",
       "usersSub": "Verifikasi KTP/SIM, driver, pelanggan",
       "mapSub": "Posisi driver secara langsung",
-      "accountSub": "Profil dan ganti kata sandi"
+      "accountSub": "Profil dan ganti kata sandi",
+      "attendanceSub": "Cocokkan foto absen driver dengan profil",
+      "paymentsSub": "Pantau pembayaran QRIS & bukti pembayaran"
     },
     "greet": {
       "morning": "Selamat pagi",
@@ -849,7 +860,107 @@
     "payReference": "No. referensi / catatan (opsional)",
     "payReferenceHint": "mis. 4 digit akhir rekening pengirim",
     "confirmPaymentButton": "Tandai lunas {{amount}}",
-    "cancelReasonLabel": "Alasan batal:"
+    "cancelReasonLabel": "Alasan batal:",
+    "todoAttendance": "{{count}} absen driver menunggu verifikasi",
+    "attendance": {
+      "sub": "Cocokkan foto absen driver dengan foto profilnya",
+      "hint": "Periksa wajah di foto absen sama dengan foto profil, dan lokasinya sesuai. Setujui bila cocok; tolak dengan alasan bila tidak (driver akan diminta absen ulang).",
+      "tab": {
+        "PENDING": "Menunggu",
+        "APPROVED": "Disetujui",
+        "REJECTED": "Ditolak"
+      },
+      "type": {
+        "CHECK_IN": "Masuk pool",
+        "PICKUP": "Jemput di lokasi",
+        "CHECK_OUT": "Pulang pool"
+      },
+      "emptyPending": "Tidak ada absen yang menunggu verifikasi",
+      "empty": "Belum ada absen",
+      "allDrivers": "Semua driver",
+      "filterDriver": "Filter per driver",
+      "filteredDriver": "Menampilkan riwayat absen khusus: {{name}}",
+      "profilePhoto": "Foto profil",
+      "attendancePhoto": "Foto absen",
+      "noProfilePhoto": "Driver belum punya foto profil. Hubungi driver sebelum menyetujui.",
+      "conditionPhoto": "Foto kondisi mobil",
+      "odometer": "Odometer {{km}} km",
+      "targetPool": "pool",
+      "targetPickup": "titik jemput",
+      "within": "{{m}} m dari {{target}} (batas {{max}} m)",
+      "noPin": "Pelanggan tanpa pin: cek lokasi manual",
+      "accuracy": "Akurasi GPS ±{{m}} m",
+      "openMap": "Buka lokasi",
+      "approveMatch": "Wajah cocok, setujui",
+      "approved": "Absen disetujui",
+      "rejected": "Absen ditolak, driver diminta absen ulang",
+      "reviewedBy": "Diputuskan {{name}} · {{when}}",
+      "rejectHint": "Wajib diisi. Driver akan melihat alasan ini dan diminta absen ulang, jadi tulis netral (jangan sebut pencocokan foto profil).",
+      "rejectPlaceholder": "mis. Foto buram, wajah tertutup, lokasi tidak sesuai"
+    },
+    "pay": {
+      "sub": "Pantau pembayaran masuk, status gateway, dan bukti pembayaran.",
+      "sandbox": "Sandbox",
+      "mode": {
+        "sumopod": "Sumopod QRIS",
+        "manual": "Bayar manual",
+        "midtrans": "Midtrans",
+        "simulate": "Simulasi"
+      },
+      "paidToday": "Lunas hari ini",
+      "paidTodayHint": "{{count}} transaksi · bersih {{net}}",
+      "pending": "Menunggu bayar",
+      "failedExpired": "Gagal / kedaluwarsa",
+      "search": "Cari kode pesanan, pelanggan, atau ID pembayaran",
+      "empty": "Belum ada pembayaran",
+      "feeShort": "biaya {{fee}}",
+      "status": {
+        "PENDING": "Menunggu",
+        "PAID": "Lunas",
+        "EXPIRED": "Kedaluwarsa",
+        "FAILED": "Gagal",
+        "REFUNDED": "Dikembalikan"
+      },
+      "provider": {
+        "SUMOPOD": "QRIS Sumopod",
+        "MANUAL": "Konfirmasi manual",
+        "MIDTRANS": "Midtrans",
+        "SIMULATE": "Simulasi (development)",
+        "SYSTEM": "Sistem",
+        "UNKNOWN": "Belum dipilih"
+      },
+      "detailTitle": "Pembayaran",
+      "customer": "Pelanggan",
+      "amount": "Tagihan",
+      "fee": "Biaya gateway",
+      "net": "Diterima bersih",
+      "created": "Dibuat",
+      "expires": "Berlaku sampai",
+      "paidAt": "Dibayar",
+      "providerId": "ID pembayaran gateway",
+      "reference": "Referensi",
+      "proofTitle": "Bukti pembayaran",
+      "proofRef": "Referensi QRIS",
+      "proofEvent": "Kejadian",
+      "confirmedBy": "Dikonfirmasi oleh",
+      "proofPending": "Bukti akan muncul otomatis setelah gateway mengirim konfirmasi pembayaran (webhook).",
+      "proofNone": "Belum ada bukti pembayaran.",
+      "simulatedNote": "Disimulasikan di sandbox, bukan uang sungguhan.",
+      "openLink": "Buka halaman QRIS",
+      "openOrder": "Lihat pesanan",
+      "simulateTitle": "Mode uji (sandbox)",
+      "simulateText": "QR sandbox tidak bisa dibayar dengan aplikasi sungguhan. Tombol ini mengirim konfirmasi \"QRIS dibayar\" lewat jalur webhook yang sama dengan pembayaran asli.",
+      "simulateButton": "Simulasikan QRIS dibayar",
+      "simulateAsk": "Simulasikan pembayaran berhasil untuk pesanan ini? (sandbox, tanpa uang sungguhan)",
+      "simulated": "Pembayaran sandbox berhasil disimulasikan",
+      "eventsTitle": "Riwayat pembayaran",
+      "verified": "terverifikasi",
+      "unverified": "TIDAK terverifikasi (ditolak)",
+      "showRaw": "Lihat data mentah",
+      "hideRaw": "Sembunyikan data mentah",
+      "noEvents": "Belum ada riwayat.",
+      "financeNote": "Pemasukan otomatis tercatat di Keuangan."
+    }
   },
   "security": {
     "changeTitle": "Ganti kata sandi",

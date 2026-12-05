@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, Clock3, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink, Copy, Landmark, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink, Copy, Landmark, MessageCircle, QrCode, Info } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { myBooking } from '../../lib/adapters';
@@ -55,6 +55,26 @@ function ManualPayment({ info = {}, booking }) {
   );
 }
 
+/** Status pembayaran QRIS (Sumopod): link aktif, kembali dari halaman pembayaran, info sandbox. */
+function SumopodPending({ booking, returnedFrom, sandbox }) {
+  const { t } = useTranslation();
+  const p = booking.payment;
+  const linkActive = p?.provider === 'SUMOPOD' && p.status === 'PENDING' && p.redirectUrl;
+  return (
+    <div className="mt-4 space-y-2 border-t border-amber-200 pt-4 text-sm text-amber-900 dark:border-amber-900 dark:text-amber-100">
+      {returnedFrom === 'selesai' && <p className="flex gap-2 font-semibold"><Info className="mt-0.5 h-4 w-4 shrink-0" />{t('detail.qrisReturned')}</p>}
+      {returnedFrom === 'batal' && <p className="flex gap-2 font-semibold"><Info className="mt-0.5 h-4 w-4 shrink-0" />{t('detail.qrisCancelled')}</p>}
+      <p>{linkActive ? t('detail.qrisActive') : t('detail.qrisHint')}</p>
+      {linkActive && (
+        <a href={p.redirectUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold underline">
+          <ExternalLink className="h-4 w-4" /> {t('detail.qrisOpen')}
+        </a>
+      )}
+      {sandbox && <p className="text-xs opacity-80">{t('detail.qrisSandbox')}</p>}
+    </div>
+  );
+}
+
 function useCountdown(to) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -93,6 +113,12 @@ export function BookingDetailPage() {
   // Mode bayar: simulate (development), manual (transfer/tunai dikonfirmasi admin), midtrans.
   const payConfig = useQuery({ queryKey: ['payment-config'], queryFn: () => api('/payments/config').then((r) => r.data), staleTime: 5 * 60_000 });
   const isManual = payConfig.data?.mode === 'manual';
+  const isSumopod = payConfig.data?.mode === 'sumopod';
+  // Kembali dari halaman pembayaran Sumopod: ?bayar=selesai | batal
+  const [searchParams] = useSearchParams();
+  const returnedFrom = searchParams.get('bayar');
+  // Tab untuk halaman pembayaran dibuka saat tombol ditekan (sebelum menunggu server) supaya tidak diblokir browser.
+  const payTab = useRef(null);
   const b = data?.booking;
   const hasPin = b?.pickupLat != null && b?.pickupLng != null;
   const countdown = useCountdown(b?.status === 'PENDING_PAYMENT' ? b.expiresAt : null);
@@ -105,11 +131,34 @@ export function BookingDetailPage() {
   const pay = useMutation({
     mutationFn: () => api(`/payments/${id}/pay`, { method: 'POST' }),
     onSuccess: async ({ data: res }) => {
+      if (res.mode === 'sumopod') {
+        const tab = payTab.current;
+        payTab.current = null;
+        if (tab && !tab.closed) tab.location.href = res.paymentUrl;
+        else window.location.href = res.paymentUrl;
+        refetch();
+        return;
+      }
       if (res.mode === 'simulate') return setSimOpen(true);
       const snap = await loadSnap(res.clientKey, res.isProduction);
       snap.pay(res.token, { onSuccess: () => refetch(), onPending: () => refetch(), onClose: () => refetch() });
     },
   });
+  const startPay = () => {
+    if (isSumopod) {
+      try {
+        payTab.current = window.open('', '_blank');
+      } catch {
+        payTab.current = null;
+      }
+    }
+    pay.mutate(undefined, {
+      onError: () => {
+        payTab.current?.close();
+        payTab.current = null;
+      },
+    });
+  };
   const simulate = useMutation({
     mutationFn: () => api(`/payments/${id}/simulate-success`, { method: 'POST' }),
     onSuccess: () => {
@@ -170,12 +219,13 @@ export function BookingDetailPage() {
               <p className="flex items-center gap-1.5 text-2xl font-extrabold text-amber-900 tabular-nums dark:text-amber-100"><Clock3 className="h-5 w-5" />{countdown}</p>
             </div>
             {!isManual && (
-              <Button size="lg" onClick={() => pay.mutate()} loading={pay.isPending || payConfig.isPending}>
-                <CreditCard className="h-5 w-5" /> {t('detail.payNow')}
+              <Button size="lg" onClick={startPay} loading={pay.isPending || payConfig.isPending}>
+                {isSumopod ? <QrCode className="h-5 w-5" /> : <CreditCard className="h-5 w-5" />} {isSumopod ? t('detail.payQris') : t('detail.payNow')}
               </Button>
             )}
           </div>
           {isManual && <ManualPayment info={payConfig.data.manual} booking={b} />}
+          {isSumopod && <SumopodPending booking={b} returnedFrom={returnedFrom} sandbox={payConfig.data?.sandbox} />}
           <ErrorNote className="mt-3" error={pay.error} />
         </section>
       )}

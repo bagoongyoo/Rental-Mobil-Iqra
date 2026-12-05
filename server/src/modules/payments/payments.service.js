@@ -4,6 +4,7 @@
 // PAYMENT_MODE=manual   : pelanggan transfer / bayar tunai, admin menekan "Konfirmasi pembayaran".
 //                         Dipakai selama payment gateway belum aktif.
 // PAYMENT_MODE=midtrans : Midtrans Snap (sandbox/production) + webhook notifikasi.
+// PAYMENT_MODE=sumopod  : Sumopod Managed Payment (QRIS) + webhook (lihat ./sumopod.js).
 const crypto = require('crypto');
 const cron = require('node-cron');
 const prisma = require('../../config/db');
@@ -12,6 +13,16 @@ const ordersService = require('../orders/orders.service');
 const { paymentMode } = require('../../config/env');
 const { waNumber } = require('../site/site.service');
 const { httpError } = require('../../utils/httpError');
+const sumopod = require('./sumopod');
+
+/** Catat kejadian pembayaran (audit & bukti untuk admin). Tidak pernah menggagalkan proses utama. */
+async function logEvent(db, { paymentId = null, provider, event, status = null, verified = false, payload = null }) {
+  try {
+    await db.paymentEvent.create({ data: { paymentId, provider, event: String(event).slice(0, 60), status: status ? String(status).slice(0, 40) : null, verified, payload } });
+  } catch (err) {
+    console.error('[payment] gagal mencatat event:', err.message);
+  }
+}
 
 /** Rekening / cara bayar untuk mode manual (ditampilkan ke pelanggan). */
 const manualInfo = () => ({
@@ -49,6 +60,7 @@ async function startPayment(customerId, orderId) {
   const order = await getPayableOrder(customerId, orderId);
   const { mode, serverKey, clientKey, isProduction } = config();
   if (mode === 'manual') return { mode, manual: manualInfo(), expiresAt: order.paymentExpiresAt };
+  if (mode === 'sumopod') return startSumopodPayment(order);
   if (mode !== 'midtrans') return { mode: 'simulate' };
   if (!serverKey) throw httpError(500, 'MIDTRANS_SERVER_KEY belum diisi.');
 
@@ -99,6 +111,50 @@ async function startPayment(customerId, orderId) {
   return { mode, token: body.token, redirectUrl: body.redirect_url, clientKey, isProduction };
 }
 
+/**
+ * Sumopod: pakai ulang link QRIS yang masih berlaku, atau buat yang baru.
+ * order_id ke Sumopod diberi akhiran unik supaya pelanggan bisa membuat link baru bila yang lama kedaluwarsa.
+ */
+async function startSumopodPayment(order) {
+  const p = order.payment;
+  if (p && p.provider === 'SUMOPOD' && p.status === 'PENDING' && p.redirectUrl && (!p.expiresAt || p.expiresAt > new Date())) {
+    return { mode: 'sumopod', paymentUrl: p.redirectUrl, expiresAt: p.expiresAt, sandbox: sumopod.config().sandbox };
+  }
+
+  const minutesLeft = Math.max(1, Math.round((order.paymentExpiresAt - Date.now()) / 60000));
+  const providerOrderId = `${order.orderCode}-${Date.now().toString(36).toUpperCase()}`;
+  const site = String(process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/$/, '');
+  const res = await sumopod.createPayment({
+    orderId: providerOrderId,
+    amount: order.totalPrice,
+    expiresInHours: Math.max(1, Math.ceil(minutesLeft / 60)),
+    successUrl: site && `${site}/pesanan/${order.id}?bayar=selesai`,
+    cancelUrl: site && `${site}/pesanan/${order.id}?bayar=batal`,
+  });
+
+  // Link berlaku sampai yang lebih dulu: batas bayar pesanan atau batas link Sumopod.
+  const linkExpiry = res.expires_at ? new Date(res.expires_at) : null;
+  const expiresAt = linkExpiry && order.paymentExpiresAt ? new Date(Math.min(linkExpiry, order.paymentExpiresAt)) : linkExpiry || order.paymentExpiresAt;
+  const data = {
+    midtransOrderId: providerOrderId, // kolom referensi gateway (nama lama dari Midtrans)
+    provider: 'SUMOPOD',
+    providerPaymentId: res.payment_id,
+    providerStatus: res.status || 'pending',
+    redirectUrl: res.payment_link_url,
+    snapToken: null,
+    amount: order.totalPrice,
+    fee: res.fee ?? null,
+    netAmount: res.net_amount ?? null,
+    paymentType: 'sumopod_qris',
+    status: 'PENDING',
+    paidAt: null,
+    expiresAt,
+  };
+  const payment = await prisma.payment.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...data }, update: data });
+  await logEvent(prisma, { paymentId: payment.id, provider: 'SUMOPOD', event: 'payment.created', status: res.status, verified: true, payload: res });
+  return { mode: 'sumopod', paymentUrl: res.payment_link_url, expiresAt, sandbox: sumopod.config().sandbox };
+}
+
 /** Alasan yang tampil ke admin & pelanggan saat uang masuk setelah pesanan tidak berlaku lagi. */
 const LATE_PAYMENT_REASON = 'Pembayaran diterima setelah pesanan kedaluwarsa/dibatalkan. Dana perlu dikembalikan (refund) oleh admin.';
 
@@ -113,7 +169,7 @@ const LATE_PAYMENT_REASON = 'Pembayaran diterima setelah pesanan kedaluwarsa/dib
  * dan muncul tombol "Tandai refund" di panel admin.
  * Aman dipanggil berulang.
  */
-async function markPaid(orderId, { paymentType = null, reference = null, note = null } = {}) {
+async function markPaid(orderId, { paymentType = null, reference = null, note = null, provider = null, proof = null } = {}) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) throw httpError(404, 'Pesanan tidak ditemukan.');
 
@@ -123,19 +179,22 @@ async function markPaid(orderId, { paymentType = null, reference = null, note = 
     if (fresh.payment?.status === 'PAID') return { result: 'already' };
     if (!['WAITING_PAYMENT', 'EXPIRED', 'CANCELLED'].includes(fresh.status)) return { result: 'already' };
 
-    await tx.payment.upsert({
+    const payment = await tx.payment.upsert({
       where: { orderId: order.id },
       create: {
         orderId: order.id,
         midtransOrderId: reference || order.orderCode,
         amount: order.totalPrice,
         paymentType,
+        provider,
         status: 'PAID',
         paidAt,
         expiresAt: order.paymentExpiresAt,
+        ...(proof ? { proof } : {}),
       },
-      update: { status: 'PAID', paidAt, paymentType },
+      update: { status: 'PAID', paidAt, paymentType, ...(provider ? { provider } : {}), ...(proof ? { proof } : {}) },
     });
+    await logEvent(tx, { paymentId: payment.id, provider: provider || 'SYSTEM', event: 'payment.paid', status: 'PAID', verified: true, payload: { paymentType, note } });
 
     const recorded = await tx.transaction.count({ where: { orderId: order.id, type: 'INCOME' } });
     if (!recorded) {
@@ -176,7 +235,7 @@ async function markExpired(orderId) {
 async function simulateSuccess(customerId, orderId) {
   if (config().mode !== 'simulate') throw httpError(403, 'Mode simulasi tidak aktif.');
   const order = await getPayableOrder(customerId, orderId);
-  return markPaid(order.id, { paymentType: 'simulate', reference: `SIM-${order.orderCode}` });
+  return markPaid(order.id, { paymentType: 'simulate', reference: `SIM-${order.orderCode}`, provider: 'SIMULATE' });
 }
 
 const MANUAL_METHODS = { TRANSFER: 'transfer bank', CASH: 'tunai', QRIS: 'QRIS', OTHER: 'lainnya' };
@@ -196,6 +255,8 @@ async function confirmManual(admin, orderId, { method, reference } = {}) {
     paymentType: `manual_${method.toLowerCase()}`,
     reference: `MANUAL-${order.orderCode}`,
     note,
+    provider: 'MANUAL',
+    proof: { method, reference: ref || null, confirmedBy: admin.name, confirmedAt: new Date().toISOString() },
   });
 }
 
@@ -214,10 +275,173 @@ async function handleMidtransNotification(n = {}) {
   const status = n.transaction_status;
   const paid = status === 'settlement' || (status === 'capture' && n.fraud_status === 'accept');
   if (paid && Number(n.gross_amount) === order.totalPrice) {
-    await markPaid(order.id, { paymentType: n.payment_type || null });
+    await markPaid(order.id, { paymentType: n.payment_type || null, provider: 'MIDTRANS', proof: n });
   } else if (['expire', 'cancel', 'deny'].includes(status) && order.status === 'WAITING_PAYMENT') {
     await markExpired(order.id);
   }
+}
+
+/**
+ * Webhook Sumopod (payment.completed / payment.failed / payment.expired).
+ * Semua kiriman dicatat sebagai PaymentEvent; hanya yang terverifikasi (token / tanda tangan) yang diproses.
+ * @param body     isi webhook (JSON)
+ * @param meta     { verified, method, simulated }
+ */
+async function handleSumopodWebhook(body, { verified = false, method = 'none', simulated = false } = {}) {
+  const n = sumopod.parseWebhook(body);
+  const payment = await prisma.payment.findFirst({
+    where: { OR: [n.paymentId ? { providerPaymentId: String(n.paymentId) } : undefined, n.orderId ? { midtransOrderId: String(n.orderId) } : undefined].filter(Boolean) },
+    include: { order: true },
+  });
+  await logEvent(prisma, {
+    paymentId: payment?.id ?? null,
+    provider: 'SUMOPOD',
+    event: simulated ? `${n.event} (simulasi sandbox)` : n.event,
+    status: n.status || n.outcome,
+    verified,
+    payload: { ...body, _verification: simulated ? 'simulasi-admin' : method },
+  });
+
+  if (!verified) throw httpError(401, 'Webhook tidak terverifikasi.');
+  if (!payment) {
+    console.warn(`[sumopod] webhook untuk pembayaran tidak dikenal: payment_id=${n.paymentId} order_id=${n.orderId}`);
+    return { ignored: true };
+  }
+
+  // Data dari gateway disimpan sebagai bukti pembayaran.
+  const proof = {
+    provider: 'SUMOPOD',
+    event: n.event,
+    status: n.status,
+    payment_id: n.paymentId,
+    order_id: n.orderId,
+    amount: n.amount,
+    fee: n.fee,
+    net_amount: n.netAmount,
+    paid_at: n.paidAt ? n.paidAt.toISOString() : null,
+    reference: n.paymentId ? `IDSMP-${n.paymentId}` : null,
+    simulated,
+    received_at: new Date().toISOString(),
+  };
+  await prisma.payment.update({
+    where: { id: payment.id },
+    data: {
+      providerStatus: n.status || n.outcome,
+      ...(n.fee != null ? { fee: n.fee } : {}),
+      ...(n.netAmount != null ? { netAmount: n.netAmount } : {}),
+      proof,
+    },
+  });
+
+  if (n.outcome === 'paid') {
+    // Jumlah harus sesuai tagihan (atau tagihan + biaya bila "Charge fee to customer" aktif).
+    const total = payment.order.totalPrice;
+    if (n.amount != null && n.amount !== total && n.amount - (n.fee || 0) !== total) {
+      console.error(`[sumopod] jumlah tidak cocok untuk ${payment.order.orderCode}: ${n.amount} vs ${total}`);
+      throw httpError(400, 'Jumlah pembayaran tidak sesuai tagihan.');
+    }
+    await markPaid(payment.orderId, {
+      paymentType: 'sumopod_qris',
+      provider: 'SUMOPOD',
+      proof,
+      note: `QRIS Sumopod ${n.paymentId || ''}${simulated ? ', simulasi sandbox' : ''}`.trim(),
+    });
+    if (n.paidAt) await prisma.payment.update({ where: { id: payment.id }, data: { paidAt: n.paidAt } });
+    return { processed: 'paid' };
+  }
+
+  if ((n.outcome === 'expired' || n.outcome === 'failed') && payment.status === 'PENDING') {
+    // Link QRIS tidak berlaku lagi; pelanggan bisa membuat link baru selama pesanan masih menunggu bayar.
+    await prisma.payment.update({ where: { id: payment.id }, data: { status: n.outcome === 'expired' ? 'EXPIRED' : 'FAILED' } });
+    ordersService.announceOrder(await ordersService.getOrderById(payment.orderId));
+    return { processed: n.outcome };
+  }
+  return { processed: 'none' };
+}
+
+/**
+ * KHUSUS SANDBOX: admin menyimulasikan "QRIS dibayar". QR di sandbox Sumopod tidak bisa dibayar
+ * dengan aplikasi sungguhan, jadi ini mengirim data berbentuk webhook payment.completed ke
+ * pemroses webhook yang SAMA dengan webhook asli. Ditolak bila memakai kunci Live.
+ */
+async function simulateSumopodPaid(admin, orderId) {
+  if (!sumopod.config().sandbox) throw httpError(403, 'Simulasi hanya tersedia di mode sandbox Sumopod.');
+  const payment = await prisma.payment.findFirst({ where: { orderId: Number(orderId), provider: 'SUMOPOD' }, include: { order: true } });
+  if (!payment?.providerPaymentId) throw httpError(400, 'Pesanan ini belum punya link pembayaran QRIS Sumopod.');
+  if (payment.status !== 'PENDING') throw httpError(400, 'Pembayaran ini tidak sedang menunggu.');
+  const body = {
+    event: 'payment.completed',
+    data: {
+      payment_id: payment.providerPaymentId,
+      order_id: payment.midtransOrderId,
+      amount: payment.amount,
+      fee: payment.fee,
+      net_amount: payment.netAmount,
+      status: 'completed',
+      paid_at: new Date().toISOString(),
+      settled_at: null,
+      simulated_by: admin.name,
+    },
+  };
+  await handleSumopodWebhook(body, { verified: true, simulated: true });
+  return ordersService.getOrderById(payment.orderId);
+}
+
+// ---------- Pemantauan pembayaran (admin) ----------
+
+const ADMIN_PAYMENT_INCLUDE = {
+  order: {
+    select: {
+      id: true,
+      orderCode: true,
+      status: true,
+      totalPrice: true,
+      startTime: true,
+      cancelReason: true,
+      customer: { select: { id: true, name: true, email: true, phone: true } },
+      carType: { select: { name: true } },
+    },
+  },
+};
+
+async function adminListPayments({ status, provider, q } = {}) {
+  const where = {
+    ...(status ? { status } : {}),
+    ...(provider ? { provider } : {}),
+    ...(q
+      ? {
+          OR: [
+            { midtransOrderId: { contains: q } },
+            { providerPaymentId: { contains: q } },
+            { order: { orderCode: { contains: q } } },
+            { order: { customer: { name: { contains: q } } } },
+          ],
+        }
+      : {}),
+  };
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const [payments, grouped, paidToday] = await Promise.all([
+    prisma.payment.findMany({ where, include: ADMIN_PAYMENT_INCLUDE, orderBy: { updatedAt: 'desc' }, take: 200 }),
+    prisma.payment.groupBy({ by: ['status'], _count: { _all: true }, _sum: { amount: true } }),
+    prisma.payment.aggregate({ where: { status: 'PAID', paidAt: { gte: startOfDay } }, _sum: { amount: true, netAmount: true }, _count: { _all: true } }),
+  ]);
+  const summary = Object.fromEntries(grouped.map((g) => [g.status, { count: g._count._all, amount: g._sum.amount || 0 }]));
+  return {
+    payments,
+    summary,
+    paidToday: { count: paidToday._count._all, amount: paidToday._sum.amount || 0, net: paidToday._sum.netAmount || 0 },
+    gateway: { mode: paymentMode(), sumopodSandbox: paymentMode() === 'sumopod' && sumopod.config().sandbox },
+  };
+}
+
+async function adminPaymentDetail(paymentId) {
+  const payment = await prisma.payment.findUnique({
+    where: { id: Number(paymentId) },
+    include: { ...ADMIN_PAYMENT_INCLUDE, events: { orderBy: { createdAt: 'desc' }, take: 50 } },
+  });
+  if (!payment) throw httpError(404, 'Pembayaran tidak ditemukan.');
+  return payment;
 }
 
 /** Order yang lewat batas bayar otomatis jadi EXPIRED (cek tiap menit). */
@@ -249,5 +473,9 @@ module.exports = {
   simulateSuccess,
   confirmManual,
   handleMidtransNotification,
+  handleSumopodWebhook,
+  simulateSumopodPaid,
+  adminListPayments,
+  adminPaymentDetail,
   startExpiryJob,
 };

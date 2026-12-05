@@ -23,6 +23,9 @@ Object.assign(process.env, {
   PAYMENT_MODE: 'simulate',
   OTP_EMAIL_MODE: 'simulate',
   MIDTRANS_SERVER_KEY: 'SB-Mid-server-test',
+  SUMOPOD_WEBHOOK_TOKEN: 'whtok_test_1234567890',
+  SUMOPOD_WEBHOOK_SECRET: `whsec_${Buffer.from('rahasia-svix-uji-0123456789').toString('base64')}`,
+  SUMOPOD_BASE_URL: 'https://api-pay-sandbox.sumopod.com',
   SMTP_HOST: '',
   CLIENT_URL: 'http://localhost:5173',
 });
@@ -104,7 +107,8 @@ async function emptyTestDatabase() {
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 0');
     for (const { name } of tables) await tx.$executeRawUnsafe(`TRUNCATE TABLE \`${name}\``);
     await tx.$executeRawUnsafe('SET FOREIGN_KEY_CHECKS = 1');
-  });
+    // TRUNCATE ±20 tabel bisa > 5 detik (batas bawaan Prisma) di MySQL Windows.
+  }, { timeout: 60_000, maxWait: 10_000 });
 }
 
 before(async () => {
@@ -368,5 +372,45 @@ describe('Lupa & ganti kata sandi (link sementara lewat email kantor)', () => {
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     assert.ok(ok.json.data.token);
     await login(cust.email, 'BaruSekali2026');
+  });
+});
+
+describe('Webhook Sumopod (QRIS)', () => {
+  async function sumopodPayment(daysAhead) {
+    const cust = await customer();
+    const o = (await call('/bookings', { method: 'POST', token: cust.token, body: bookingBody(typeTwo.id, slot(daysAhead)) })).json.data;
+    const p = await prisma.payment.create({
+      data: { orderId: o.id, midtransOrderId: `${o.orderCode}-T`, provider: 'SUMOPOD', providerPaymentId: crypto.randomUUID(), amount: o.totalPrice, fee: 3450, netAmount: o.totalPrice - 3450, status: 'PENDING', redirectUrl: 'https://contoh/link' },
+    });
+    return { o, p };
+  }
+  const hook = (body, headers) => fetch(`${base}/api/payments/sumopod/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+  test('token salah ditolak & tetap tercatat; token benar → lunas + bukti + pemasukan', async () => {
+    const { o, p } = await sumopodPayment(56);
+    const body = { event: 'payment.completed', data: { payment_id: p.providerPaymentId, order_id: p.midtransOrderId, amount: o.totalPrice, fee: 3450, net_amount: o.totalPrice - 3450, status: 'completed', paid_at: new Date().toISOString() } };
+    assert.equal((await hook(body, { 'X-Webhook-Token': 'whtok_salah' })).status, 401);
+    assert.equal((await prisma.order.findUnique({ where: { id: o.id } })).status, 'WAITING_PAYMENT');
+    assert.equal(await prisma.paymentEvent.count({ where: { paymentId: p.id, verified: false } }), 1);
+
+    assert.equal((await hook(body, { 'X-Webhook-Token': process.env.SUMOPOD_WEBHOOK_TOKEN })).status, 200);
+    const fresh = await prisma.order.findUnique({ where: { id: o.id }, include: { payment: true } });
+    assert.equal(fresh.status, 'PAID');
+    assert.equal(fresh.payment.provider, 'SUMOPOD');
+    assert.equal(fresh.payment.proof.reference, `IDSMP-${p.providerPaymentId}`);
+    assert.equal(await prisma.transaction.count({ where: { orderId: o.id, type: 'INCOME' } }), 1);
+  });
+
+  test('tanda tangan Svix sah diterima, tanda tangan palsu ditolak', async () => {
+    const { o, p } = await sumopodPayment(58);
+    const raw = JSON.stringify({ payment_id: p.providerPaymentId, order_id: p.midtransOrderId, amount: o.totalPrice, status: 'completed' });
+    const id = 'msg_uji';
+    const ts = String(Math.floor(Date.now() / 1000));
+    const key = Buffer.from(process.env.SUMOPOD_WEBHOOK_SECRET.replace(/^whsec_/, ''), 'base64');
+    const sig = crypto.createHmac('sha256', key).update(`${id}.${ts}.${raw}`).digest('base64');
+    const send = (signature) => fetch(`${base}/api/payments/sumopod/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'svix-id': id, 'svix-timestamp': ts, 'svix-signature': signature }, body: raw });
+    assert.equal((await send('v1,AAAApalsu')).status, 401);
+    assert.equal((await send(`v1,${sig}`)).status, 200);
+    assert.equal((await prisma.order.findUnique({ where: { id: o.id } })).status, 'PAID');
   });
 });

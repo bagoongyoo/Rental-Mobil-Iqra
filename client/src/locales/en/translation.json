@@ -305,7 +305,14 @@
     "manualContact": "Contact the admin to pay",
     "manualProofMessage": "Hello Iqra admin, I have paid booking {{code}} for {{amount}}. Here is the payment receipt.",
     "manualNoInfo": "The admin will contact you about how to pay.",
-    "cancelReason": "Cancellation reason:"
+    "cancelReason": "Cancellation reason:",
+    "payQris": "Pay with QRIS",
+    "qrisHint": "Payment uses QRIS via Sumopod. Tap the button above, scan the QR with your bank or e-wallet app, and the booking updates automatically once payment is received.",
+    "qrisActive": "Your QRIS link is ready. Complete the payment on the Sumopod page; the booking updates automatically once payment is received.",
+    "qrisOpen": "Open QRIS payment page",
+    "qrisReturned": "Thank you! We are waiting for confirmation from the payment gateway. This page updates automatically.",
+    "qrisCancelled": "Payment not completed yet. You can try again before the deadline.",
+    "qrisSandbox": "Test mode (sandbox): the QR cannot be paid with a real app. The admin can simulate the payment from the Payments panel."
   },
   "account": {
     "title": "My account",
@@ -568,7 +575,9 @@
       "finance": "Finance",
       "maintenance": "Maintenance",
       "more": "More",
-      "account": "My account"
+      "account": "My account",
+      "attendance": "Attendance check",
+      "payments": "Payments"
     },
     "newPaidOrder": "Booking {{code}} has been paid",
     "todoAssign_one": "{{count}} booking needs a car & driver",
@@ -737,7 +746,9 @@
       "maintenanceSub": "Regular service schedule per unit",
       "usersSub": "ID/licence checks, drivers, customers",
       "mapSub": "Live driver positions",
-      "accountSub": "Profile and change password"
+      "accountSub": "Profile and change password",
+      "attendanceSub": "Match driver attendance photos with profiles",
+      "paymentsSub": "Monitor QRIS payments & payment proof"
     },
     "greet": {
       "morning": "Good morning",
@@ -863,7 +874,108 @@
     "payReference": "Reference no. / note (optional)",
     "payReferenceHint": "e.g. last 4 digits of the sender account",
     "confirmPaymentButton": "Mark paid {{amount}}",
-    "cancelReasonLabel": "Cancellation reason:"
+    "cancelReasonLabel": "Cancellation reason:",
+    "todoAttendance_one": "{{count}} driver attendance awaiting review",
+    "todoAttendance_other": "{{count}} driver attendances awaiting review",
+    "attendance": {
+      "sub": "Match each driver attendance photo with their profile photo",
+      "hint": "Check that the face matches the profile photo and the location makes sense. Approve if it matches; reject with a reason if not (the driver will be asked to check in again).",
+      "tab": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "type": {
+        "CHECK_IN": "Check-in at pool",
+        "PICKUP": "Pickup on site",
+        "CHECK_OUT": "Check-out at pool"
+      },
+      "emptyPending": "No attendance waiting for review",
+      "empty": "No attendance yet",
+      "allDrivers": "All drivers",
+      "filterDriver": "Filter by driver",
+      "filteredDriver": "Showing attendance history for: {{name}}",
+      "profilePhoto": "Profile photo",
+      "attendancePhoto": "Attendance photo",
+      "noProfilePhoto": "This driver has no profile photo. Contact the driver before approving.",
+      "conditionPhoto": "Car condition photo",
+      "odometer": "Odometer {{km}} km",
+      "targetPool": "the pool",
+      "targetPickup": "the pickup point",
+      "within": "{{m}} m from {{target}} (limit {{max}} m)",
+      "noPin": "Customer set no pin: check location manually",
+      "accuracy": "GPS accuracy ±{{m}} m",
+      "openMap": "Open location",
+      "approveMatch": "Face matches, approve",
+      "approved": "Attendance approved",
+      "rejected": "Attendance rejected, driver asked to redo it",
+      "reviewedBy": "Decided by {{name}} · {{when}}",
+      "rejectHint": "Required. The driver sees this reason and is asked to redo the check-in, so keep it neutral (do not mention the profile photo check).",
+      "rejectPlaceholder": "e.g. Blurry photo, face covered, wrong location"
+    },
+    "pay": {
+      "sub": "Monitor incoming payments, gateway status, and payment proof.",
+      "sandbox": "Sandbox",
+      "mode": {
+        "sumopod": "Sumopod QRIS",
+        "manual": "Manual payment",
+        "midtrans": "Midtrans",
+        "simulate": "Simulation"
+      },
+      "paidToday": "Paid today",
+      "paidTodayHint": "{{count}} transactions · net {{net}}",
+      "pending": "Awaiting payment",
+      "failedExpired": "Failed / expired",
+      "search": "Search booking code, customer, or payment ID",
+      "empty": "No payments yet",
+      "feeShort": "fee {{fee}}",
+      "status": {
+        "PENDING": "Pending",
+        "PAID": "Paid",
+        "EXPIRED": "Expired",
+        "FAILED": "Failed",
+        "REFUNDED": "Refunded"
+      },
+      "provider": {
+        "SUMOPOD": "Sumopod QRIS",
+        "MANUAL": "Manual confirmation",
+        "MIDTRANS": "Midtrans",
+        "SIMULATE": "Simulation (development)",
+        "SYSTEM": "System",
+        "UNKNOWN": "Not chosen yet"
+      },
+      "detailTitle": "Payment",
+      "customer": "Customer",
+      "amount": "Amount due",
+      "fee": "Gateway fee",
+      "net": "Net received",
+      "created": "Created",
+      "expires": "Valid until",
+      "paidAt": "Paid at",
+      "providerId": "Gateway payment ID",
+      "reference": "Reference",
+      "proofTitle": "Payment proof",
+      "proofRef": "QRIS reference",
+      "proofEvent": "Event",
+      "confirmedBy": "Confirmed by",
+      "proofPending": "Proof appears automatically once the gateway sends the payment confirmation (webhook).",
+      "proofNone": "No payment proof yet.",
+      "simulatedNote": "Simulated in sandbox, not real money.",
+      "openLink": "Open QRIS page",
+      "openOrder": "View booking",
+      "simulateTitle": "Test mode (sandbox)",
+      "simulateText": "The sandbox QR cannot be paid with a real app. This button sends a \"QRIS paid\" confirmation through the same webhook path as real payments.",
+      "simulateButton": "Simulate QRIS paid",
+      "simulateAsk": "Simulate a successful payment for this booking? (sandbox, no real money)",
+      "simulated": "Sandbox payment simulated",
+      "eventsTitle": "Payment history",
+      "verified": "verified",
+      "unverified": "NOT verified (rejected)",
+      "showRaw": "Show raw data",
+      "hideRaw": "Hide raw data",
+      "noEvents": "No history yet.",
+      "financeNote": "Income is recorded in Finance automatically."
+    }
   },
   "security": {
     "changeTitle": "Change password",

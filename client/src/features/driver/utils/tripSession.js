@@ -1,11 +1,47 @@
 // Helper sesi lokal untuk menyinkronkan progres Absen Trip & daftar tugas simulasi (khusus mode dev)
 // antara Daftar Tugas (/driver) dan halaman Absen Trip (/driver/absen).
+// Seluruh data dipisah ketat per akun driver (driverId) agar riwayat tidak pernah tercampur antar driver.
 
-const LEGACY_DEMO_STORAGE_KEY = 'iqra-driver-dev-demo-task-v1';
-const DEMO_LIST_STORAGE_KEY = 'iqra-driver-dev-demo-tasks-v2';
-const PROGRESS_STORAGE_KEY = 'iqra-driver-trip-progress-v1';
+const LEGACY_KEYS_LOCAL = ['iqra-driver-dev-demo-tasks-v2'];
+const LEGACY_KEYS_SESSION = ['iqra-driver-dev-demo-task-v1', 'iqra-driver-trip-progress-v1'];
+
+const DEMO_LIST_KEY_PREFIX = 'iqra-driver-dev-demo-tasks-v3:driver-';
+const PROGRESS_KEY_PREFIX = 'iqra-driver-trip-progress-v2:driver-';
 
 export const IS_DEV_MODE = Boolean(import.meta.env.DEV);
+
+let legacyCleaned = false;
+
+/** Bersihkan key global lama agar setiap akun driver mulai dari kondisi bersih tanpa riwayat bocor. */
+function purgeLegacyGlobalKeys() {
+  if (legacyCleaned) return;
+  legacyCleaned = true;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      LEGACY_KEYS_LOCAL.forEach((k) => localStorage.removeItem(k));
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      LEGACY_KEYS_SESSION.forEach((k) => sessionStorage.removeItem(k));
+    }
+  } catch {
+    /* abaikan bila storage diblokir */
+  }
+}
+
+function normalizeDriverId(driverId) {
+  const n = Number(driverId);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function demoStorageKey(driverId) {
+  const id = normalizeDriverId(driverId);
+  return id ? `${DEMO_LIST_KEY_PREFIX}${id}` : null;
+}
+
+function progressStorageKey(driverId) {
+  const id = normalizeDriverId(driverId);
+  return id ? `${PROGRESS_KEY_PREFIX}${id}` : null;
+}
 
 const DEMO_TEMPLATES = [
   {
@@ -46,7 +82,8 @@ function extractDemoSeq(task) {
   return 1;
 }
 
-export function createDemoTaskOrder(existingTasks = []) {
+export function createDemoTaskOrder(existingTasks = [], driverId = null) {
+  const ownerId = normalizeDriverId(driverId);
   const maxSeq = existingTasks.reduce((max, item) => Math.max(max, extractDemoSeq(item)), 0);
   const nextSeq = maxSeq + 1;
   const tpl = DEMO_TEMPLATES[(nextSeq - 1) % DEMO_TEMPLATES.length];
@@ -55,7 +92,8 @@ export function createDemoTaskOrder(existingTasks = []) {
   const padded = String(nextSeq).padStart(3, '0');
 
   return {
-    id: `local-demo-trip-${nextSeq}`,
+    id: `local-demo-trip-${ownerId || 'u'}-${nextSeq}`,
+    driverId: ownerId,
     isDemo: true,
     orderCode: `SIM-TRIP-${padded}`,
     status: 'CONFIRMED',
@@ -73,62 +111,51 @@ export function createDemoTaskOrder(existingTasks = []) {
   };
 }
 
-function saveDevDemoTasks(list) {
-  if (!IS_DEV_MODE || typeof localStorage === 'undefined') return;
+function saveDevDemoTasks(driverId, list) {
+  const key = demoStorageKey(driverId);
+  if (!IS_DEV_MODE || !key || typeof localStorage === 'undefined') return;
   try {
     if (!Array.isArray(list) || list.length === 0) {
-      localStorage.removeItem(DEMO_LIST_STORAGE_KEY);
+      localStorage.removeItem(key);
     } else {
-      localStorage.setItem(DEMO_LIST_STORAGE_KEY, JSON.stringify(list));
+      localStorage.setItem(key, JSON.stringify(list));
     }
   } catch {
     /* abaikan bila localStorage diblokir */
   }
 }
 
-/** Baca seluruh daftar tugas simulasi dev (aktif & riwayat) dari localStorage. */
-export function loadDevDemoTasks() {
-  if (!IS_DEV_MODE) return [];
+/** Baca daftar tugas simulasi dev khusus milik driverId tertentu dari localStorage. */
+export function loadDevDemoTasks(driverId) {
+  purgeLegacyGlobalKeys();
+  const id = normalizeDriverId(driverId);
+  const key = demoStorageKey(id);
+  if (!IS_DEV_MODE || !key || typeof localStorage === 'undefined') return [];
   try {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(DEMO_LIST_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed.filter((item) => item && item.isDemo && item.id);
-      }
-    }
-
-    // Migrasi otomatis bila sebelumnya ada 1 tugas simulasi di sessionStorage agar Riwayat tidak hilang
-    if (typeof sessionStorage !== 'undefined') {
-      const legacyRaw = sessionStorage.getItem(LEGACY_DEMO_STORAGE_KEY);
-      if (legacyRaw) {
-        const legacyTask = JSON.parse(legacyRaw);
-        if (legacyTask && legacyTask.id) {
-          const migrated = [{ ...legacyTask, isDemo: true }];
-          saveDevDemoTasks(migrated);
-          sessionStorage.removeItem(LEGACY_DEMO_STORAGE_KEY);
-          return migrated;
-        }
-      }
-    }
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item) => item && item.isDemo && item.id && Number(item.driverId) === id);
   } catch {
-    /* abaikan */
+    return [];
   }
-  return [];
 }
 
-/** Tambah 1 tugas simulasi baru (CONFIRMED) tanpa menghapus tugas simulasi di Riwayat. */
-export function addDevDemoTask() {
-  const current = loadDevDemoTasks();
-  const created = createDemoTaskOrder(current);
+/** Tambah 1 tugas simulasi baru (CONFIRMED) khusus milik driverId tanpa menghapus riwayat akun tersebut. */
+export function addDevDemoTask(driverId) {
+  const id = normalizeDriverId(driverId);
+  if (!id) return { created: null, list: [] };
+  const current = loadDevDemoTasks(id);
+  const created = createDemoTaskOrder(current, id);
   const nextList = [created, ...current];
-  saveDevDemoTasks(nextList);
+  saveDevDemoTasks(id, nextList);
   return { created, list: nextList };
 }
 
-/** Cari 1 tugas simulasi berdasarkan ID (atau '1' untuk kompatibilitas URL lama). */
-export function findDevDemoTaskById(demoId) {
-  const list = loadDevDemoTasks();
+/** Cari 1 tugas simulasi milik driverId berdasarkan ID. */
+export function findDevDemoTaskById(driverId, demoId) {
+  const list = loadDevDemoTasks(driverId);
   if (list.length === 0) return null;
   if (!demoId || demoId === '1') {
     return list.find((t) => ['CONFIRMED', 'ONGOING'].includes(t.status)) || list[0];
@@ -136,9 +163,9 @@ export function findDevDemoTaskById(demoId) {
   return list.find((t) => String(t.id) === String(demoId)) || null;
 }
 
-/** Perbarui status 1 tugas simulasi berdasarkan ID tanpa memengaruhi tugas lainnya. */
-export function updateDevDemoTaskStatusById(demoId, status) {
-  const list = loadDevDemoTasks();
+/** Perbarui status 1 tugas simulasi milik driverId berdasarkan ID. */
+export function updateDevDemoTaskStatusById(driverId, demoId, status) {
+  const list = loadDevDemoTasks(driverId);
   let updatedTask = null;
   const nextList = list.map((item) => {
     if (String(item.id) === String(demoId)) {
@@ -152,24 +179,26 @@ export function updateDevDemoTaskStatusById(demoId, status) {
     return item;
   });
   if (updatedTask) {
-    saveDevDemoTasks(nextList);
+    saveDevDemoTasks(driverId, nextList);
   }
   return updatedTask;
 }
 
-/** Hapus 1 tugas simulasi tertentu (mis. yang aktif saja atau 1 item riwayat). */
-export function removeDevDemoTaskById(demoId) {
-  const list = loadDevDemoTasks();
+/** Hapus 1 tugas simulasi milik driverId tertentu. */
+export function removeDevDemoTaskById(driverId, demoId) {
+  const list = loadDevDemoTasks(driverId);
   const nextList = list.filter((item) => String(item.id) !== String(demoId));
-  saveDevDemoTasks(nextList);
-  clearTripProgressMeta(demoId);
+  saveDevDemoTasks(driverId, nextList);
+  clearTripProgressMeta(driverId, demoId);
   return nextList;
 }
 
-function readAllProgressMap() {
-  if (typeof sessionStorage === 'undefined') return {};
+function readAllProgressMap(driverId) {
+  purgeLegacyGlobalKeys();
+  const key = progressStorageKey(driverId);
+  if (!key || typeof sessionStorage === 'undefined') return {};
   try {
-    const raw = sessionStorage.getItem(PROGRESS_STORAGE_KEY);
+    const raw = sessionStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
@@ -177,31 +206,33 @@ function readAllProgressMap() {
   }
 }
 
-/** Baca ringkasan progres trip per orderId (non-blob) agar tetap terjaga saat pindah halaman. */
-export function loadTripProgressMeta(orderId) {
-  if (orderId == null) return null;
-  const map = readAllProgressMap();
+/** Baca ringkasan progres trip per driverId & orderId agar tidak bocor saat ganti akun. */
+export function loadTripProgressMeta(driverId, orderId) {
+  if (orderId == null || !normalizeDriverId(driverId)) return null;
+  const map = readAllProgressMap(driverId);
   return map[String(orderId)] || null;
 }
 
-export function saveTripProgressMeta(orderId, patch) {
-  if (orderId == null || typeof sessionStorage === 'undefined') return;
+export function saveTripProgressMeta(driverId, orderId, patch) {
+  const key = progressStorageKey(driverId);
+  if (orderId == null || !key || typeof sessionStorage === 'undefined') return;
   try {
-    const map = readAllProgressMap();
-    const key = String(orderId);
-    map[key] = { ...(map[key] || {}), ...patch };
-    sessionStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(map));
+    const map = readAllProgressMap(driverId);
+    const orderKey = String(orderId);
+    map[orderKey] = { ...(map[orderKey] || {}), ...patch };
+    sessionStorage.setItem(key, JSON.stringify(map));
   } catch {
     /* abaikan bila sessionStorage diblokir */
   }
 }
 
-export function clearTripProgressMeta(orderId) {
-  if (orderId == null || typeof sessionStorage === 'undefined') return;
+export function clearTripProgressMeta(driverId, orderId) {
+  const key = progressStorageKey(driverId);
+  if (orderId == null || !key || typeof sessionStorage === 'undefined') return;
   try {
-    const map = readAllProgressMap();
+    const map = readAllProgressMap(driverId);
     delete map[String(orderId)];
-    sessionStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(map));
+    sessionStorage.setItem(key, JSON.stringify(map));
   } catch {
     /* abaikan */
   }

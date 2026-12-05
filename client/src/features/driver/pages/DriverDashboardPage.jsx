@@ -321,7 +321,8 @@ export function DriverDashboardPage() {
   const [profile, setProfile] = useState(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(null);
   const [tasksByFilter, setTasksByFilter] = useState({ today: [], active: [], history: [] });
-  const [devDemoTasks, setDevDemoTasks] = useState(() => loadDevDemoTasks());
+  const currentDriverId = profile?.id || (authUser?.role === 'DRIVER' ? authUser.id : null);
+  const [devDemoTasks, setDevDemoTasks] = useState(() => loadDevDemoTasks(authUser?.role === 'DRIVER' ? authUser.id : null));
   const [taskFilter, setTaskFilter] = useState('today');
   const [chartRange, setChartRange] = useState('week'); // 'week' | 'month'
   const [selectedTask, setSelectedTask] = useState(null);
@@ -417,6 +418,20 @@ export function DriverDashboardPage() {
     [setAuthUser]
   );
 
+  // Isolasi penuh saat akun driver berganti (logout -> login driver lain di browser yang sama)
+  useEffect(() => {
+    const id = authUser?.role === 'DRIVER' ? authUser.id : null;
+    setProfile(null);
+    setTasksByFilter({ today: [], active: [], history: [] });
+    setSelectedTask(null);
+    setAlertMsg(null);
+    setDevDemoTasks(loadDevDemoTasks(id));
+    setProfilePhotoUrl((prevUrl) => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return null;
+    });
+  }, [authUser?.id, authUser?.role]);
+
   useEffect(() => {
     loadData();
     const socket = connectSocket(authToken);
@@ -434,20 +449,22 @@ export function DriverDashboardPage() {
 
   const handleManualRefresh = async () => {
     setAlertMsg(null);
-    setDevDemoTasks(loadDevDemoTasks());
+    setDevDemoTasks(loadDevDemoTasks(currentDriverId));
     await verifyConnectionBeforeAction();
     await loadData();
   };
 
   const handleAddDevDemoTask = () => {
-    const { created, list } = addDevDemoTask();
+    if (!currentDriverId) return;
+    const { created, list } = addDevDemoTask(currentDriverId);
+    if (!created) return;
     setDevDemoTasks(list);
     setTaskFilter('today');
     setAlertMsg({ type: 'success', text: `Tugas uji #${created.orderCode} ditambahkan.` });
   };
 
   const handleRemoveDevDemoTask = (taskId) => {
-    const nextList = removeDevDemoTaskById(taskId);
+    const nextList = removeDevDemoTaskById(currentDriverId, taskId);
     setDevDemoTasks(nextList);
     setSelectedTask((prev) => (prev?.id === taskId ? null : prev));
     setAlertMsg(null);
@@ -636,12 +653,17 @@ export function DriverDashboardPage() {
       {/* 3. Daftar Tugas Ringkas */}
       <section aria-label={t('driver.tasks.title')} className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-base font-bold tracking-tight text-[#102620] dark:text-white">Daftar Tugas</h2>
+          <h2 className="truncate text-base font-bold tracking-tight text-[#102620] dark:text-white">
+            {taskFilter === 'history' && displayProfile?.name
+              ? `Riwayat · ${displayProfile.name}`
+              : 'Daftar Tugas'}
+          </h2>
           {IS_DEV_MODE && (
             <button
               type="button"
               onClick={handleAddDevDemoTask}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[#CFDCD5] bg-[#EBF1EE] px-3 text-[11px] font-bold text-[#104A39] transition hover:bg-[#DCE6E1] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+              disabled={!currentDriverId}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[#CFDCD5] bg-[#EBF1EE] px-3 text-[11px] font-bold text-[#104A39] transition hover:bg-[#DCE6E1] disabled:opacity-50 dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
             >
               <FlaskConical className="h-3 w-3" /> + Uji
             </button>
@@ -733,7 +755,7 @@ export function DriverDashboardPage() {
               const isActiveOrder = ['CONFIRMED', 'ONGOING'].includes(task.status);
               const isOngoing = task.status === 'ONGOING';
               const isConfirmed = task.status === 'CONFIRMED';
-              const progressMeta = isActiveOrder ? loadTripProgressMeta(task.id) : null;
+              const progressMeta = isActiveOrder ? loadTripProgressMeta(currentDriverId, task.id) : null;
               const checkInDone = isOngoing || Boolean(progressMeta?.checkInAt);
               const attendanceUrl = buildAttendanceUrl(task);
 

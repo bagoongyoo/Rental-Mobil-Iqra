@@ -26,6 +26,11 @@ export const getOrder = (id) => data(api(`/orders/${id}`));
 export const setOrderStatus = (id, status, notes) => data(api(`/orders/${id}/status`, { method: 'PATCH', body: { status, notes } }));
 export const assignOrder = (id, body) => data(api(`/orders/${id}/assign`, { method: 'PATCH', body }));
 // Pembayaran di luar payment gateway (transfer/tunai/QRIS) dikonfirmasi admin.
+// Pemantauan pembayaran (gateway Sumopod, manual, dll.)
+export const listPayments = ({ status, q } = {}) => data(api('/payments/admin', { query: { status, q } }));
+export const getPayment = (id) => data(api(`/payments/admin/${id}`));
+/** Khusus sandbox Sumopod: simulasikan QRIS dibayar. */
+export const simulateSumopodPaid = (orderId) => data(api(`/payments/${orderId}/sumopod/simulate-paid`, { method: 'POST' }));
 export const confirmPayment = (id, body) => data(api(`/payments/${id}/confirm-manual`, { method: 'POST', body }));
 export const getResources = (order) =>
   data(api('/availability/resources', { query: { carTypeId: order.carTypeId, startTime: order.startTime, endTime: order.endTime, excludeOrderId: order.id } }));
@@ -64,3 +69,9 @@ export const documentImage = (id) => apiBlob(`/documents/${id}/file`);
 export const listDrivers = () => data(api('/drivers'));
 export const reviewDriver = (id, body) => data(api(`/drivers/${id}/approval`, { method: 'PATCH', body }));
 export const getDriverPositions = () => data(api('/tracking/drivers'));
+
+// Verifikasi absen driver (API modul driver, Dev 3): masuk pool → jemput di lokasi → pulang pool
+export const listAttendance = (query) => data(api('/drivers/attendance', { query }));
+export const reviewAttendance = (id, body) => data(api(`/drivers/attendance/${id}/review`, { method: 'PATCH', body }));
+export const attendancePhoto = (id, kind = 'face') => apiBlob(`/drivers/attendance/${id}/photo`, kind === 'condition' ? { kind } : undefined);
+export const driverProfilePhoto = (driverId) => apiBlob(`/drivers/${driverId}/photo`);
