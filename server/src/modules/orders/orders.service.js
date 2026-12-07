@@ -196,7 +196,9 @@ async function assignUnitAndDriver(orderId, { carUnitId, driverId }) {
 
   // Jika menggunakan driver, validasi driver sudah disetujui dan tidak bentrok jadwal
   if (driverId) {
-    const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id, tx);
+    const freeDrivers = await getFreeDrivers(order.startTime, order.endTime, order.id, tx, {
+      serviceType: order.serviceType,
+    });
     const isDriverFree = freeDrivers.some((d) => d.id === Number(driverId));
     if (!isDriverFree) {
       throw httpError(400, 'Driver yang dipilih belum disetujui, sedang tidak aktif, atau bentrok dengan jadwal order lain.');

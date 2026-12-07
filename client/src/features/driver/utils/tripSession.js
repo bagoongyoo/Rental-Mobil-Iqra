@@ -82,32 +82,36 @@ function extractDemoSeq(task) {
   return 1;
 }
 
-export function createDemoTaskOrder(existingTasks = [], driverId = null) {
+export function createDemoTaskOrder(existingTasks = [], driverId = null, serviceType = 'WITH_DRIVER') {
   const ownerId = normalizeDriverId(driverId);
   const maxSeq = existingTasks.reduce((max, item) => Math.max(max, extractDemoSeq(item)), 0);
   const nextSeq = maxSeq + 1;
   const tpl = DEMO_TEMPLATES[(nextSeq - 1) % DEMO_TEMPLATES.length];
   const now = new Date();
-  const end = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+  const isSelfDrive = serviceType === 'SELF_DRIVE';
+  const end = new Date(now.getTime() + (isSelfDrive ? 3 * 24 : 12) * 60 * 60 * 1000);
   const padded = String(nextSeq).padStart(3, '0');
 
   return {
     id: `local-demo-trip-${ownerId || 'u'}-${nextSeq}`,
     driverId: ownerId,
     isDemo: true,
-    orderCode: `SIM-TRIP-${padded}`,
+    orderCode: isSelfDrive ? `SIM-LK-${padded}` : `SIM-TRIP-${padded}`,
     status: 'CONFIRMED',
-    packageType: 'HOURS_12',
-    serviceType: 'WITH_DRIVER',
+    packageType: isSelfDrive ? 'DAILY' : 'HOURS_12',
+    serviceType: isSelfDrive ? 'SELF_DRIVE' : 'WITH_DRIVER',
     pickupCity: tpl.pickupCity,
     pickupAddress: tpl.pickupAddress,
     startTime: now.toISOString(),
     endTime: end.toISOString(),
     createdAt: now.toISOString(),
-    notes: 'Tugas simulasi khusus development untuk menguji alur Scan Wajah → Foto Kondisi → Selesai di Pool.',
+    notes: isSelfDrive
+      ? 'Tugas simulasi Lepas Kunci (Ambil Kunci di Pool → Foto Kondisi → Serah Terima Kunci + Client).'
+      : 'Tugas simulasi Dengan Driver (Absen Jemput + Foto Kondisi → Absen Pulang di Pool).',
     carType: tpl.carType,
     carUnit: tpl.carUnit,
     customer: tpl.customer,
+    driverHandoverDone: false,
   };
 }
 
@@ -143,11 +147,11 @@ export function loadDevDemoTasks(driverId) {
 }
 
 /** Tambah 1 tugas simulasi baru (CONFIRMED) khusus milik driverId tanpa menghapus riwayat akun tersebut. */
-export function addDevDemoTask(driverId) {
+export function addDevDemoTask(driverId, serviceType = 'WITH_DRIVER') {
   const id = normalizeDriverId(driverId);
   if (!id) return { created: null, list: [] };
   const current = loadDevDemoTasks(id);
-  const created = createDemoTaskOrder(current, id);
+  const created = createDemoTaskOrder(current, id, serviceType);
   const nextList = [created, ...current];
   saveDevDemoTasks(id, nextList);
   return { created, list: nextList };
@@ -158,13 +162,13 @@ export function findDevDemoTaskById(driverId, demoId) {
   const list = loadDevDemoTasks(driverId);
   if (list.length === 0) return null;
   if (!demoId || demoId === '1') {
-    return list.find((t) => ['CONFIRMED', 'ONGOING'].includes(t.status)) || list[0];
+    return list.find((t) => ['CONFIRMED', 'ONGOING'].includes(t.status) && !t.driverHandoverDone) || list[0];
   }
   return list.find((t) => String(t.id) === String(demoId)) || null;
 }
 
 /** Perbarui status 1 tugas simulasi milik driverId berdasarkan ID. */
-export function updateDevDemoTaskStatusById(driverId, demoId, status) {
+export function updateDevDemoTaskStatusById(driverId, demoId, status, extra = {}) {
   const list = loadDevDemoTasks(driverId);
   let updatedTask = null;
   const nextList = list.map((item) => {
@@ -172,6 +176,7 @@ export function updateDevDemoTaskStatusById(driverId, demoId, status) {
       updatedTask = {
         ...item,
         status,
+        ...extra,
         ...(status === 'COMPLETED' ? { completedAt: new Date().toISOString() } : {}),
       };
       return updatedTask;

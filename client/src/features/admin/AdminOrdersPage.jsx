@@ -188,9 +188,28 @@ function OrderDetail({ id, onClose }) {
           {o.status === 'WAITING_PAYMENT' && <ConfirmPaymentForm order={o} onDone={refresh} />}
           {['PAID', 'CONFIRMED'].includes(o.status) && <AssignForm order={o} onDone={refresh} />}
 
+          {o.status === 'CONFIRMED' && o.driverId && (
+            <p className="rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              {t('admin.driverManagedOngoingHint', { name: o.driver?.name || t('admin.driver') })}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             {o.status === 'CONFIRMED' && (
-              <Button className="flex-1" loading={change.isPending} onClick={() => ask('ONGOING', t('admin.confirmHandOver'))}>{t('admin.handOver')}</Button>
+              <Button
+                className="flex-1"
+                loading={change.isPending}
+                onClick={() =>
+                  ask(
+                    'ONGOING',
+                    o.driverId
+                      ? t('admin.confirmHandOverWithDriver', { name: o.driver?.name || t('admin.driver') })
+                      : t('admin.confirmHandOver')
+                  )
+                }
+              >
+                {t('admin.handOver')}
+              </Button>
             )}
             {o.status === 'ONGOING' && (
               <Button className="flex-1" loading={change.isPending} onClick={() => ask('COMPLETED', t('admin.confirmReturned'))}>{t('admin.returned')}</Button>
@@ -306,15 +325,30 @@ function AssignForm({ order, onDone }) {
             <p className="text-sm text-red-600">{t('admin.noFreeUnit')}</p>
           )}
         </Group>
-        {needDriver && (
-          <Group label={t('admin.driver')}>
-            {drivers.length ? (
-              <Select required value={driverId} onChange={setDriverId} options={[{ value: '', label: t('admin.chooseDriver', { count: drivers.length }) }, ...drivers]} aria-label={t('admin.driver')} />
+        <Group label={needDriver ? t('admin.driver') : t('admin.deliveryDriverOptional')}>
+          {needDriver ? (
+            drivers.length ? (
+              <Select
+                required
+                value={driverId}
+                onChange={setDriverId}
+                options={[{ value: '', label: t('admin.chooseDriver', { count: drivers.length }) }, ...drivers]}
+                aria-label={t('admin.driver')}
+              />
             ) : (
               <p className="text-sm text-red-600">{t('admin.noFreeDriver')}</p>
-            )}
-          </Group>
-        )}
+            )
+          ) : drivers.length ? (
+            <Select
+              value={driverId}
+              onChange={setDriverId}
+              options={[{ value: '', label: t('admin.noDeliveryDriverSelfPickup') }, ...drivers]}
+              aria-label={t('admin.deliveryDriverOptional')}
+            />
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('admin.noFreeDriverOptionalHint')}</p>
+          )}
+        </Group>
       </div>
       <Button type="submit" className="mt-3 w-full" loading={assign.isPending} disabled={!units.length || (needDriver && !drivers.length)}>
         {t('admin.assignButton')}

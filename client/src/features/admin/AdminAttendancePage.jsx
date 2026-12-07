@@ -131,7 +131,20 @@ function AttendanceCard({ item: a }) {
     onError: (e) => toast(errorText(e, t), 'error'),
   });
 
-  const target = a.type === 'PICKUP' ? t('admin.attendance.targetPickup') : t('admin.attendance.targetPool');
+  const isSelfDrive = a.order?.serviceType === 'SELF_DRIVE';
+  const typeLabel = isSelfDrive
+    ? t(`admin.attendance.selfDriveType.${a.type}`, t(`admin.attendance.type.${a.type}`))
+    : t(`admin.attendance.withDriverType.${a.type}`, t(`admin.attendance.type.${a.type}`));
+  const target =
+    a.type === 'PICKUP'
+      ? isSelfDrive
+        ? t('admin.attendance.targetHandover')
+        : t('admin.attendance.targetPickup')
+      : t('admin.attendance.targetPool');
+  const photoCaption =
+    isSelfDrive && a.type === 'PICKUP'
+      ? t('admin.attendance.handoverPhoto')
+      : t('admin.attendance.attendancePhoto');
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}`;
 
   return (
@@ -147,14 +160,17 @@ function AttendanceCard({ item: a }) {
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <Badge tone={TYPE_TONE[a.type]}>{t(`admin.attendance.type.${a.type}`)}</Badge>
+          <Badge tone={TYPE_TONE[a.type]}>{typeLabel}</Badge>
           {a.status !== 'PENDING' && <Badge tone={STATUS_TONE[a.status]}>{t(`admin.attendance.tab.${a.status}`)}</Badge>}
         </div>
       </div>
 
-      <p className="mt-2 flex items-center gap-1.5 truncate text-sm text-slate-600 dark:text-slate-400">
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
         <CarFront className="h-4 w-4 shrink-0 text-slate-400" />
         <span className="font-mono text-xs font-semibold">{a.order.orderCode}</span>
+        {a.order.serviceType && (
+          <Badge tone={isSelfDrive ? 'blue' : 'slate'}>{t(`service.${a.order.serviceType}`)}</Badge>
+        )}
         {a.order.plateNumber && <span className="font-mono text-xs">· {a.order.plateNumber}</span>}
         {a.order.customerName && <span className="truncate">· {a.order.customerName}</span>}
       </p>
@@ -176,16 +192,16 @@ function AttendanceCard({ item: a }) {
           <PrivateImage
             load={() => A.attendancePhoto(a.id)}
             cacheKey={`att-${a.id}-${a.updatedAt}`}
-            alt={`${t(`admin.attendance.type.${a.type}`)} ${a.driver.name}`}
+            alt={`${typeLabel} ${a.driver.name}`}
             aspect="aspect-[3/4]"
             fit="object-cover"
           />
-          <figcaption className="mt-1 text-center text-xs font-semibold text-slate-500">{t('admin.attendance.attendancePhoto')}</figcaption>
+          <figcaption className="mt-1 text-center text-xs font-semibold text-slate-500">{photoCaption}</figcaption>
         </figure>
       </div>
 
-      {/* Foto kondisi mobil (khusus absen masuk) */}
-      {a.type === 'CHECK_IN' && a.hasConditionPhoto && (
+      {/* Foto kondisi mobil & odometer (SELF_DRIVE pada CHECK_IN; WITH_DRIVER pada PICKUP) */}
+      {a.hasConditionPhoto && (
         <div className="mt-3">
           <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
             <Gauge className="h-3.5 w-3.5" /> {t('admin.attendance.conditionPhoto')}

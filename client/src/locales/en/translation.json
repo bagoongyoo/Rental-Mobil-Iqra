@@ -642,6 +642,9 @@
     "reassignTitle": "Change car / driver",
     "unit": "Car",
     "driver": "Driver",
+    "deliveryDriverOptional": "Delivery driver (optional)",
+    "noDeliveryDriverSelfPickup": "No driver (customer pickup at pool)",
+    "noFreeDriverOptionalHint": "No driver free during the delivery window — you can still save without a driver (pool pickup).",
     "chooseUnit": "Choose car ({{count}} available)",
     "chooseDriver": "Choose driver ({{count}} available)",
     "chooseUnitPlain": "Choose car",
@@ -844,6 +847,8 @@
     "noUnitYet": "No unit assigned yet",
     "pickup": "Pickup location",
     "confirmHandOver": "Has the car been handed over to the customer? The booking becomes Ongoing.",
+    "confirmHandOverWithDriver": "Warning: This booking is assigned to driver {{name}}. Status should switch to Ongoing automatically once the driver checks in (pool key pickup / customer pickup). Still switch to Ongoing manually?",
+    "driverManagedOngoingHint": "Note: This booking is assigned to driver {{name}}. Status updates to Ongoing automatically once the driver completes check-in.",
     "confirmReturned": "Has the car been returned? The booking becomes Completed.",
     "confirmRefund": "Mark the money as refunded? The amount will be recorded as a Refund expense.",
     "statusChanged": "Booking status: {{status}}",
@@ -913,9 +918,18 @@
         "REJECTED": "Rejected"
       },
       "type": {
+        "CHECK_IN": "Pool key pickup / Check-in",
+        "PICKUP": "Pickup / Key handover",
+        "CHECK_OUT": "Check-out at pool"
+      },
+      "withDriverType": {
         "CHECK_IN": "Check-in at pool",
         "PICKUP": "Pickup on site",
         "CHECK_OUT": "Check-out at pool"
+      },
+      "selfDriveType": {
+        "CHECK_IN": "Pool key pickup",
+        "PICKUP": "Key handover + client"
       },
       "emptyPending": "No attendance waiting for review",
       "empty": "No attendance yet",
@@ -924,11 +938,13 @@
       "filteredDriver": "Showing attendance history for: {{name}}",
       "profilePhoto": "Profile photo",
       "attendancePhoto": "Attendance photo",
+      "handoverPhoto": "Key handover photo",
       "noProfilePhoto": "This driver has no profile photo. Contact the driver before approving.",
       "conditionPhoto": "Car condition photo",
       "odometer": "Odometer {{km}} km",
       "targetPool": "the pool",
       "targetPickup": "the pickup point",
+      "targetHandover": "the handover point",
       "within": "{{m}} m from {{target}} (limit {{max}} m)",
       "noPin": "Customer set no pin: check location manually",
       "accuracy": "GPS accuracy ±{{m}} m",
