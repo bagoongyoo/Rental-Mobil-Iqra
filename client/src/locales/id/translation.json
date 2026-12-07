@@ -363,7 +363,9 @@
       "resendIn": "Kirim ulang ({{s}} dtk)",
       "back": "← Kembali",
       "devCode": "Mode pengembangan: kode = {{code}} (di server asli kode hanya dikirim ke email)."
-    }
+    },
+    "showPassword": "Lihat kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "driver": {
     "nav": {

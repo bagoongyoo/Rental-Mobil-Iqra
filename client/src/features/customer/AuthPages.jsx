@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { homeFor, useAuth } from '../../lib/auth';
-import { Button, Consent, ErrorNote, Field } from '../../components/ui';
+import { Button, Consent, ErrorNote, Field, PasswordInput } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { PASSWORD_PATTERN } from '../../lib/password';
@@ -62,7 +62,7 @@ export function LoginPage() {
         }}
       >
         <Field label="Email"><input className="input" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-        <Field label={t('auth.password')}><input className="input" type="password" autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
+        <Field label={t('auth.password')}><PasswordInput autoComplete="current-password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
         <p className="-mt-1 text-right text-sm"><Link to="/lupa-sandi" className="font-semibold text-brand-700 dark:text-brand-400">{t('security.forgotLink')}</Link></p>
         <ErrorNote error={m.error} />
         <Button type="submit" size="lg" className="w-full" loading={m.isPending}>{t('nav.login')}</Button>
@@ -201,7 +201,7 @@ export function RegisterPage() {
           <PhoneInput id="register-phone" required value={form.phone} onChange={(phone) => setForm((f) => ({ ...f, phone }))} />
           {err.phone ? <span className="mt-1 block text-xs text-red-600">{err.phone}</span> : <span className="mt-1 block text-xs text-slate-500">{t('auth.phoneHint')}</span>}
         </div>
-        <Field label={t('auth.password')} error={err.password} hint={t('auth.passwordHint')}><input className="input" type="password" autoComplete="new-password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={form.password} onChange={set('password')} /></Field>
+        <Field label={t('auth.password')} error={err.password} hint={t('auth.passwordHint')}><PasswordInput autoComplete="new-password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={form.password} onChange={set('password')} /></Field>
         <Consent i18nKey="legal.agreeAccount" checked={agree} onChange={setAgree} className="pt-1" />
         <ErrorNote error={m.error?.details ? null : m.error} />
         <Button type="submit" size="lg" className="w-full" loading={m.isPending}>{t('auth.registerButton')}</Button>

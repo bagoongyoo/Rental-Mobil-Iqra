@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyRound, Mail, MessageCircle, FlaskConical } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { Button, ErrorNote, Field, Segmented, toast } from '../../components/ui';
+import { Button, ErrorNote, Field, Segmented, toast, PasswordInput } from '../../components/ui';
 import { PASSWORD_PATTERN } from '../../lib/password';
 
 /** Hitung mundur detik (untuk tombol "kirim ulang"). */
@@ -147,10 +147,10 @@ export function ChangePasswordCard() {
             <input {...codeInputProps} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
           </Field>
           <Field label={t('security.newPassword')} error={err.newPassword} hint={t('security.passwordHint')}>
-            <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
+            <PasswordInput autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
           </Field>
           <Field label={t('security.confirmPassword')} error={mismatch ? t('security.mismatch') : null}>
-            <input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+            <PasswordInput autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
           </Field>
           <ErrorNote error={err.code || err.newPassword ? null : save.error} />
           <p className="text-xs text-slate-500">{t('security.otherDevices')}</p>
@@ -209,10 +209,10 @@ export function ForgotPasswordPage() {
               <input {...codeInputProps} required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, '') })} />
             </Field>
             <Field label={t('security.newPassword')} error={err.newPassword} hint={t('security.passwordHint')}>
-              <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
+              <PasswordInput autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
             </Field>
             <Field label={t('security.confirmPassword')} error={mismatch ? t('security.mismatch') : null}>
-              <input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+              <PasswordInput autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
             </Field>
             <ErrorNote error={err.code || err.newPassword ? null : reset.error} />
             <Button type="submit" size="lg" className="w-full" loading={reset.isPending} disabled={Boolean(mismatch)}>
