@@ -34,8 +34,8 @@ export const usePrefs = create(
         setTimeout(() => {
           apply();
           root.classList.remove('lang-out');
-          setTimeout(() => root.classList.remove('lang-switch'), 280);
-        }, 140);
+          setTimeout(() => root.classList.remove('lang-switch'), 260);
+        }, 80);
       },
     }),
     {

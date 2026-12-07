@@ -335,13 +335,19 @@ dialog[open]::backdrop {
   display: none;
 }
 
-/* Ganti bahasa: hanya huruf yang memudar lalu muncul lagi (ikon, gambar, latar tetap) */
+/* Ganti bahasa: hanya huruf yang memudar cepat lalu muncul lagi (ikon, gambar, latar, dan logo tetap) */
 html.lang-switch #root * {
-  transition: -webkit-text-fill-color 0.26s ease-out;
+  transition: -webkit-text-fill-color 0.16s cubic-bezier(0.4, 0, 0.2, 1);
 }
 html.lang-out #root * {
-  -webkit-text-fill-color: color-mix(in srgb, currentColor 15%, transparent);
-  transition-duration: 0.14s;
+  -webkit-text-fill-color: color-mix(in srgb, currentColor 20%, transparent);
+  transition-duration: 0.08s;
+}
+/* Logo "Rental Mobil Iqra" tidak ikut (warna huruf diwariskan, jadi ditetapkan ulang) */
+html.lang-switch #root [data-brand],
+html.lang-switch #root [data-brand] * {
+  -webkit-text-fill-color: currentColor;
+  transition: none;
 }
 
 /* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
