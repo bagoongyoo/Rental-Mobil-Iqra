@@ -127,7 +127,8 @@
     "step2Text": "Selesaikan pembayaran sebelum batas waktu agar unit terkunci untuk Anda.",
     "step3": "Mobil siap",
     "step3Text": "Admin menyiapkan unit dan driver. Pantau statusnya dari halaman Pesanan.",
-    "faqTitle": "Pertanyaan umum"
+    "faqTitle": "Pertanyaan umum",
+    "bookCar": "Pesan {{car}}"
   },
   "faq": {
     "q1": "Apa beda sewa dengan driver dan lepas kunci?",
@@ -179,7 +180,13 @@
     "docsRequired": "KTP & SIM belum disetujui",
     "docsRequiredText": "Sewa lepas kunci membutuhkan KTP dan SIM yang sudah diverifikasi admin.",
     "uploadDocs": "Unggah dokumen sekarang",
-    "deliveryFee": "Biaya antar unit"
+    "deliveryFee": "Biaya antar unit",
+    "change": "Ubah",
+    "changeSchedule": "Ubah jadwal & paket",
+    "applySchedule": "Terapkan",
+    "soldOutText": "Mobil ini habis di jadwal tersebut. Ubah tanggal, jam, atau paket untuk melihat unit yang tersedia.",
+    "notOffered": "Paket ini belum tersedia untuk mobil ini",
+    "notOfferedText": "Pilih layanan atau paket lain untuk mobil ini."
   },
   "pickup": {
     "driverHint": "Driver akan menghampiri Anda di titik ini.",
