@@ -26,7 +26,6 @@ import {
   getDriverTasksApi,
 } from '../api/driverApi';
 import { useAuth } from '../../../lib/auth';
-import { usePrefs } from '../../../lib/prefs';
 import { Badge, Button, Consent, Field, Segmented, Spinner } from '../../../components/ui';
 import { PhoneInput } from '../../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
@@ -237,7 +236,6 @@ export function DriverRegisterPage({ onLoginSuccess }) {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('user', JSON.stringify(res.data.user));
         setAuthLogin(res.data.token, res.data.user);
-        usePrefs.getState().setTheme('light');
       }
 
       if (typeof onLoginSuccess === 'function') onLoginSuccess(res.data);

@@ -13,7 +13,8 @@ export function applyTheme(theme) {
 export const usePrefs = create(
   persist(
     (set) => ({
-      theme: 'system', // system | light | dark
+      // Default terang untuk semua dashboard; pengguna bisa memilih gelap atau ikuti perangkat.
+      theme: 'light', // light | dark | system
       lang: 'id',
       setTheme: (theme) => {
         applyTheme(theme);
@@ -27,6 +28,9 @@ export const usePrefs = create(
     }),
     {
       name: 'iqra-prefs',
+      // v1: default berubah dari 'system' ke 'light'. Data lama 'system' adalah default lama (bukan pilihan), jadi diubah ke terang.
+      version: 1,
+      migrate: (state, version) => (version < 1 && state?.theme === 'system' ? { ...state, theme: 'light' } : state),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         applyTheme(state.theme);

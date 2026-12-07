@@ -33,7 +33,7 @@
     "title": "Display & language",
     "language": "Language",
     "theme": "Theme",
-    "system": "System",
+    "system": "Match device",
     "light": "Light",
     "dark": "Dark"
   },

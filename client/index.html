@@ -17,8 +17,11 @@
     <script>
       // Pasang tema sebelum render supaya tidak berkedip putih di mode gelap.
       try {
-        var p = JSON.parse(localStorage.getItem('iqra-prefs') || '{}').state || {};
-        var dark = p.theme === 'dark' || ((!p.theme || p.theme === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
+        // Default terang. 'system' dari versi lama (sebelum v1) dianggap default lama → terang.
+        var saved = JSON.parse(localStorage.getItem('iqra-prefs') || '{}');
+        var theme = (saved.state || {}).theme || 'light';
+        if ((saved.version || 0) < 1 && theme === 'system') theme = 'light';
+        var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
       } catch (e) {}
     </script>

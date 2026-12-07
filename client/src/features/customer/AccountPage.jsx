@@ -53,7 +53,7 @@ export function AccountPage() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold">{t('prefs.theme')}</span>
-          <Segmented value={theme} onChange={setTheme} options={['system', 'light', 'dark'].map((v) => ({ value: v, label: t(`prefs.${v}`) }))} />
+          <Segmented value={theme} onChange={setTheme} options={['light', 'dark', 'system'].map((v) => ({ value: v, label: t(`prefs.${v}`) }))} />
         </div>
       </section>
 
