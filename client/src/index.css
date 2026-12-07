@@ -327,6 +327,24 @@ dialog[open]::backdrop {
 }
 
 
+/* Deretan geser horizontal (armada): tepi memudar bila masih ada kartu di sisi itu */
+.h-scroller {
+  --fade: 2.5rem;
+  scrollbar-width: none;
+}
+.h-scroller::-webkit-scrollbar {
+  display: none;
+}
+.h-scroller.fade-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+}
+.h-scroller.fade-start {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+}
+.h-scroller.fade-start.fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
 /* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
 :root {
   --service-ease: cubic-bezier(0.65, 0, 0.35, 1);

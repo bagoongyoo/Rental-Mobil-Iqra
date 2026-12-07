@@ -1,7 +1,8 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ArrowRight } from 'lucide-react';
+import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR } from '../../lib/format';
 import { CarCardSkeleton, CarImage, CarSvg, RatingBadge } from '../../components/ui';
@@ -22,6 +23,81 @@ function closeFaqAnimated(e) {
     details.open = false;
     details.classList.remove('faq-closing');
   }, 200);
+}
+
+/**
+ * Deretan geser horizontal (semua ukuran layar). Di desktop, roda mouse saat kursor di atas deretan
+ * menggeser ke samping; di ujung deretan, roda kembali menggulir halaman seperti biasa.
+ */
+function HorizontalScroller({ children, className = '', label }) {
+  const { t } = useTranslation();
+  const ref = useRef(null);
+  const [edge, setEdge] = useState({ start: true, end: true });
+
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setEdge({ start: el.scrollLeft <= 2, end: el.scrollLeft >= max - 2 });
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    update();
+    const onWheel = (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; // geser horizontal asli / zoom: biarkan
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const delta = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+      const atStart = el.scrollLeft <= 0 && delta < 0;
+      const atEnd = el.scrollLeft >= max - 1 && delta > 0;
+      if (atStart || atEnd) return; // di ujung: lanjut gulir halaman
+      e.preventDefault();
+      el.scrollLeft += delta;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      ro.disconnect();
+    };
+  }, [update, children]);
+
+  const page = (dir) => {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+  };
+  const fade = `${edge.start ? '' : 'fade-start'} ${edge.end ? '' : 'fade-end'}`;
+
+  return (
+    <div className="group/scroller relative">
+      <div ref={ref} role="region" aria-label={label} tabIndex={0} className={`h-scroller ${fade} ${className}`}>
+        {children}
+      </div>
+      {/* Tombol geser untuk desktop/tablet dengan mouse */}
+      {[
+        { dir: -1, hidden: edge.start, icon: ChevronLeft, side: 'left-1 lg:-left-5', text: t('common.previous') },
+        { dir: 1, hidden: edge.end, icon: ChevronRight, side: 'right-1 lg:-right-5', text: t('common.next') },
+      ].map((b) => (
+        <button
+          key={b.dir}
+          type="button"
+          onClick={() => page(b.dir)}
+          aria-label={b.text}
+          tabIndex={-1}
+          className={`absolute top-[38%] z-10 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur transition-opacity duration-300 hover:bg-white [@media(hover:hover)]:grid dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 ${b.side} ${b.hidden ? 'pointer-events-none opacity-0' : 'opacity-0 group-hover/scroller:opacity-100 focus-visible:opacity-100'}`}
+        >
+          <b.icon className="h-5 w-5" />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function HomePage() {
@@ -86,15 +162,15 @@ export function HomePage() {
             <p className="text-sm text-slate-500">{t('home.fleetSubtitle')}</p>
           </div>
         </div>
-        {isLoading && <CarCardSkeleton count={4} className="no-scrollbar -mx-4 flex gap-3 overflow-x-hidden px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-4 [&>div]:w-60 [&>div]:shrink-0 sm:[&>div]:w-auto" />}
-        <div className="stagger no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        {isLoading && <CarCardSkeleton count={5} className="-mx-4 flex gap-3 overflow-hidden px-4 pb-2 [&>div]:w-60 [&>div]:shrink-0 sm:[&>div]:w-64 lg:[&>div]:w-72" />}
+        <HorizontalScroller label={t('home.fleetTitle')} className="stagger no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pt-1 pb-3 [@media(hover:hover)]:snap-none">
           {(data || []).map((type) => {
             const from = type.priceDaily ?? type.priceDriver12h;
             return (
               <Link
                 key={type.id}
                 to={`/cari?${toSearchParams({ service: type.priceDaily ? 'SELF_DRIVE' : 'WITH_DRIVER', package: type.priceDaily ? 'DAILY' : 'HOURS_12', city: DEFAULT_CITY, date: dateStrWIB(1), time: '08:00', qty: 1 })}`}
-                className="card group w-60 shrink-0 snap-start overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg sm:w-auto"
+                className="card lift group w-60 shrink-0 snap-start overflow-hidden sm:w-64 lg:w-72"
               >
                 <div className="overflow-hidden"><CarImage type={type} className="aspect-[16/9] transition duration-500 group-hover:scale-[1.04]" /></div>
                 <div className="p-3.5">
@@ -116,7 +192,7 @@ export function HomePage() {
               </Link>
             );
           })}
-        </div>
+        </HorizontalScroller>
       </section>
 
       {/* Cara pesan */}
