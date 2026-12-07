@@ -335,6 +335,15 @@ dialog[open]::backdrop {
   display: none;
 }
 
+/* Ganti bahasa: konten memudar sebentar lalu muncul lagi dengan teks baru */
+html.lang-out #root {
+  opacity: 0.35;
+  transition: opacity 0.13s ease-out;
+}
+html.lang-in #root {
+  animation: fade-in 0.26s ease-out;
+}
+
 /* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
 :root {
   --service-ease: cubic-bezier(0.65, 0, 0.35, 1);

@@ -21,9 +21,21 @@ export const usePrefs = create(
         set({ theme });
       },
       setLang: (lang) => {
-        i18n.changeLanguage(lang);
-        document.documentElement.lang = lang;
-        set({ lang });
+        const apply = () => {
+          i18n.changeLanguage(lang);
+          document.documentElement.lang = lang;
+          set({ lang });
+        };
+        // Transisi sederhana: konten memudar sebentar, bahasa berganti, lalu muncul lagi.
+        const root = document.documentElement;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || root.classList.contains('lang-out')) return apply();
+        root.classList.add('lang-out');
+        setTimeout(() => {
+          apply();
+          root.classList.remove('lang-out');
+          root.classList.add('lang-in');
+          setTimeout(() => root.classList.remove('lang-in'), 260);
+        }, 130);
       },
     }),
     {
