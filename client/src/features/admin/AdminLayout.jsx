@@ -79,7 +79,7 @@ export function AdminLayout() {
         <div className="border-t border-slate-200 p-3 dark:border-slate-800">
           <div className="flex items-center gap-1">
             <LangToggle />
-            <ThemeToggle />
+            <ThemeToggle up align="left" />
             <button onClick={logout} className="ml-auto grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label={t('admin.logout')} title={t('admin.logout')}>
               <LogOut className="h-5 w-5" />
             </button>

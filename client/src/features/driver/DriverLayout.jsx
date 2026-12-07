@@ -6,21 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { History, ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
 import { ErrorBoundary, LangToggle, Logo, Spinner, ThemeToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { usePrefs } from '../../lib/prefs';
 import { disconnectSocket } from '../../lib/socket';
 import './driverTheme.css';
-
-const DRIVER_INIT_LIGHT_KEY = 'iqra-driver-init-light-token';
 
 export function useDriverLogout() {
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
   return () => {
-    try {
-      sessionStorage.removeItem(DRIVER_INIT_LIGHT_KEY);
-    } catch {
-      /* abaikan bila sessionStorage diblokir */
-    }
     disconnectSocket();
     logout();
     navigate('/driver/daftar', { replace: true });
@@ -32,23 +24,8 @@ export function DriverLayout() {
   const { pathname, search } = useLocation();
   const isHistory = new URLSearchParams(search).get('tab') === 'history';
   const user = useAuth((s) => s.user);
-  const token = useAuth((s) => s.token);
   const isDriver = user?.role === 'DRIVER';
   const logout = useDriverLogout();
-
-  // Pastikan setiap sesi login baru driver selalu dimulai di Light Mode
-  // (driver tetap bisa mengganti tema secara manual setelah masuk).
-  useEffect(() => {
-    if (!isDriver || !token) return;
-    try {
-      if (sessionStorage.getItem(DRIVER_INIT_LIGHT_KEY) !== token) {
-        usePrefs.getState().setTheme('light');
-        sessionStorage.setItem(DRIVER_INIT_LIGHT_KEY, token);
-      }
-    } catch {
-      usePrefs.getState().setTheme('light');
-    }
-  }, [isDriver, token]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -121,7 +98,7 @@ export function DriverLayout() {
           <div className="border-t border-[#E0E5E2] p-3.5 dark:border-white/[0.08]">
             <div className="flex items-center gap-1">
               <LangToggle />
-              <ThemeToggle />
+              <ThemeToggle up align="left" />
               <button
                 onClick={logout}
                 className="ml-auto grid h-10 w-10 place-items-center rounded-full text-[#546B63] transition hover:bg-[#ECF0EE] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.08] dark:hover:text-white"
