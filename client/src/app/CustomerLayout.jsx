@@ -15,6 +15,8 @@ export function CustomerLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
   const isCustomer = user?.role === 'CUSTOMER';
+  // Menu Pesanan (daftar & detail) di HP: footer disembunyikan supaya tidak mengganggu; ruang navigasi bawah tetap ada.
+  const hideFooterMobile = pathname.startsWith('/pesanan');
   const site = useSite();
 
   // Pelanggan yang sudah masuk mendapat menu Dasbor. Item terakhir (Akun/Masuk) hanya tampil di navigasi bawah HP.
@@ -54,7 +56,7 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main className={`flex-1 ${hideFooterMobile ? 'pb-24 md:pb-0' : ''}`}>
         <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<Spinner className="min-h-[50dvh] items-center" />}>
             <div key={pathname} className="page-enter">
@@ -65,7 +67,7 @@ export function CustomerLayout() {
       </main>
 
       {/* Di HP ada ruang bawah untuk navigasi bawah (pb-24). */}
-      <footer className="border-t border-slate-200 bg-white pt-8 pb-24 text-sm text-slate-500 md:pb-8 dark:border-slate-800 dark:bg-slate-950">
+      <footer className={`${hideFooterMobile ? 'hidden md:block' : ''} border-t border-slate-200 bg-white pt-8 pb-24 text-sm text-slate-500 md:pb-8 dark:border-slate-800 dark:bg-slate-950`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <Logo small />
           <div className="space-y-1">
