@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, CarFront, ChevronRight, CircleAlert, FileCheck2, PlayCircle, TrendingDown, TrendingUp, UserCheck, Wallet, Wrench, ScanFace } from 'lucide-react';
-import { ErrorNote, StatusBadge, Badge, Skeleton } from '../../components/ui';
+import { ErrorNote, StatusBadge, Badge, Skeleton, ErrorState } from '../../components/ui';
 import { formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { getDashboard } from './adminApi';
@@ -11,10 +11,10 @@ import { StatTile, statusKey } from './ui';
 export function AdminDashboardPage() {
   const { t } = useTranslation();
   const user = useAuth((s) => s.user);
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: getDashboard, refetchInterval: 60_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: getDashboard, refetchInterval: 60_000 });
 
   if (isLoading) return <AdminDashboardSkeleton />;
-  if (error) return <ErrorNote error={error} />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const { todo, stats, month, latestOrders, serviceReminders } = data;
   const h = localHour();

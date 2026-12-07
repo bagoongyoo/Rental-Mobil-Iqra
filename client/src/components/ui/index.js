@@ -22,3 +22,4 @@ export * from './ErrorBoundary';
 export * from './usePresence';
 export * from './PasswordInput';
 export * from './InteractiveBackdrop';
+export * from './SlidingIndicator';

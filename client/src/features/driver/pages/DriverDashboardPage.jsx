@@ -42,7 +42,7 @@ import {
 import { connectSocket } from '../../../lib/socket';
 import { useAuth } from '../../../lib/auth';
 import { formatDateTime } from '../../../lib/format';
-import { Badge, Button, EmptyState, Modal, Skeleton } from '../../../components/ui';
+import { Badge, Button, EmptyState, Modal, Skeleton, SlidingIndicator } from '../../../components/ui';
 import { useDriverLogout } from '../DriverLayout';
 import { DriverRatingCard } from '../dashboard/DriverRatingCard';
 
@@ -343,6 +343,7 @@ export function DriverDashboardPage() {
   const [alertMsg, setAlertMsg] = useState(null);
 
   const profilePhotoUrlRef = useRef(profilePhotoUrl);
+  const taskTabsRef = useRef(null);
   profilePhotoUrlRef.current = profilePhotoUrl;
 
   const { isOnline, isChecking, verifyConnectionBeforeAction } = useNetworkStatus();
@@ -684,10 +685,12 @@ export function DriverDashboardPage() {
 
         {/* Pill Tabs */}
         <div
+          ref={taskTabsRef}
           role="tablist"
           aria-label="Filter tugas"
-          className="grid grid-cols-3 gap-1 rounded-full border border-[#D9E8E0] bg-[#E8ECEA] p-1 dark:border-white/[0.08] dark:bg-[#171D1B]"
+          className="relative grid grid-cols-3 gap-1 rounded-full border border-[#D9E8E0] bg-[#E8ECEA] p-1 dark:border-white/[0.08] dark:bg-[#171D1B]"
         >
+          <SlidingIndicator containerRef={taskTabsRef} selector='[aria-selected="true"]' watch={taskFilter} speed="tab" className="rounded-full bg-white shadow-xs dark:bg-[#D6E2DC]" />
           {[
             { id: 'today', label: 'Hari ini', count: mergedTasksByFilter.today.length },
             { id: 'active', label: 'Aktif', count: mergedTasksByFilter.active.length },
@@ -701,9 +704,9 @@ export function DriverDashboardPage() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setTaskFilter(tab.id)}
-                className={`btn-press flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors duration-200 ${
+                className={`btn-press segment-option relative flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap ${
                   selected
-                    ? 'bg-white text-[#103D30] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                    ? 'text-[#103D30] dark:text-[#121C19]'
                     : 'text-[#556B63] hover:text-[#102620] dark:text-[#8CA198] dark:hover:text-white'
                 }`}
               >

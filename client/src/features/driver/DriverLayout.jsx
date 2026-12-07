@@ -1,10 +1,10 @@
 // Kerangka halaman driver (Dev 3 — Light Mode lembut & Dark Mode Pine-Obsidian + Luminous Mint):
 // header ringkas (logo, bahasa, tema), floating pill dock di HP, sidebar bersih di desktop.
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { History, ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
-import { ErrorBoundary, InteractiveBackdrop, LangToggle, Logo, Spinner, ThemeToggle } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, LangToggle, Logo, SlidingIndicator, Spinner, ThemeToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import './driverTheme.css';
@@ -23,6 +23,9 @@ export function DriverLayout() {
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
   const isHistory = new URLSearchParams(search).get('tab') === 'history';
+  const sideRef = useRef(null);
+  const dockRef = useRef(null);
+  const navKey = `${pathname}${search}`;
   const user = useAuth((s) => s.user);
   const isDriver = user?.role === 'DRIVER';
   const logout = useDriverLogout();
@@ -76,7 +79,8 @@ export function DriverLayout() {
             </span>
           </div>
 
-          <nav className="flex-1 space-y-1.5 overflow-y-auto px-3.5 py-3">
+          <nav ref={sideRef} className="relative flex-1 space-y-1.5 overflow-y-auto px-3.5 py-3">
+            <SlidingIndicator containerRef={sideRef} selector='a[aria-current="page"]' watch={navKey} className="rounded-full bg-[#1F352E] shadow-xs dark:bg-[#D6E2DC]" />
             {items.map((n) => {
               const active = n.matches(pathname);
               return (
@@ -84,9 +88,9 @@ export function DriverLayout() {
                   key={n.to}
                   to={n.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`btn-press flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold transition ${
+                  className={`btn-press nav-item relative flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold ${
                     active
-                      ? 'bg-[#1F352E] text-[#FFFFFF] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                      ? 'text-[#FFFFFF] dark:text-[#121C19]'
                       : 'text-[#546B63] hover:bg-[#ECF0EE] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white'
                   }`}
                 >
@@ -145,9 +149,11 @@ export function DriverLayout() {
         {isDriver && (
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
             <nav
+              ref={dockRef}
               aria-label="Navigasi driver"
-              className="pointer-events-auto grid w-full max-w-md grid-cols-4 gap-1 rounded-[1.75rem] border border-[#D8DFDC] bg-white/95 p-1.5 shadow-[0_12px_30px_rgba(16,52,42,0.14)] backdrop-blur-xl dark:border-white/12 dark:bg-[#1B2220]/95 dark:shadow-[0_14px_34px_rgba(4,12,9,0.45)]"
+              className="pointer-events-auto relative grid w-full max-w-md grid-cols-4 gap-1 rounded-[1.75rem] border border-[#D8DFDC] bg-white/95 p-1.5 shadow-[0_12px_30px_rgba(16,52,42,0.14)] backdrop-blur-xl dark:border-white/12 dark:bg-[#1B2220]/95 dark:shadow-[0_14px_34px_rgba(4,12,9,0.45)]"
             >
+              <SlidingIndicator containerRef={dockRef} selector='a[aria-current="page"]' watch={navKey} className="rounded-[1.3rem] bg-[#1F352E] shadow-xs dark:bg-[#D6E2DC]" />
               {items.map((n) => {
                 const active = n.matches(pathname);
                 return (
@@ -155,9 +161,9 @@ export function DriverLayout() {
                     key={n.to}
                     to={n.to}
                     aria-current={active ? 'page' : undefined}
-                    className={`btn-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[1.3rem] text-[11px] font-bold transition-colors ${
+                    className={`btn-press nav-item relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[1.3rem] text-[11px] font-bold ${
                       active
-                        ? 'bg-[#1F352E] text-[#FFFFFF] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                        ? 'text-[#FFFFFF] dark:text-[#121C19]'
                         : 'text-[#546B63] hover:text-[#102620] dark:text-[#96ABA2] dark:hover:text-white'
                     }`}
                   >

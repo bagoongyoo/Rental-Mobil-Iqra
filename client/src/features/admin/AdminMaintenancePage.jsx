@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CheckCircle2, Plus, Wrench, XCircle } from 'lucide-react';
-import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { dateStrWIB, formatDate, formatIDR } from '../../lib/format';
 import * as A from './adminApi';
 import { Group, MoneyInput, PageHeader, toDateStr } from './ui';
@@ -16,7 +16,7 @@ export function AdminMaintenancePage() {
   const [tab, setTab] = useState('open');
   const [editing, setEditing] = useState(null);
   const [completing, setCompleting] = useState(null);
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'maintenance'], queryFn: () => A.listMaintenance() });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'maintenance'], queryFn: () => A.listMaintenance() });
 
   const open = (data || []).filter((m) => m.status === 'SCHEDULED' || m.status === 'IN_PROGRESS');
   const history = (data || []).filter((m) => m.status === 'COMPLETED' || m.status === 'CANCELLED').sort((a, b) => new Date(b.completedDate || b.updatedAt) - new Date(a.completedDate || a.updatedAt));
@@ -47,7 +47,7 @@ export function AdminMaintenancePage() {
       {isLoading ? (
         <ListSkeleton count={3} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : tab === 'open' ? (
         <>
           {overdue > 0 && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{t('admin.overdueCount', { count: overdue })}</p>}

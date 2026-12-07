@@ -103,7 +103,7 @@ export function LangToggle({ className = '' }) {
  * Pilihan segmen (tab kecil). sliding: sorotan putih bergeser ke pilihan aktif
  * (sama halusnya dengan pilihan Dengan driver / Lepas kunci di beranda).
  */
-export function Segmented({ value, onChange, options, className = '', sliding = false }) {
+export function Segmented({ value, onChange, options, className = '', sliding = true }) {
   const wrapRef = useRef(null);
   const [pill, setPill] = useState(null); // { left, width } posisi sorotan
   const [animate, setAnimate] = useState(false); // posisi pertama dipasang tanpa animasi

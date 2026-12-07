@@ -1,10 +1,10 @@
 // Kerangka panel admin: navigasi bawah di HP, sidebar di layar lebar.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, CreditCard, ScanFace, Star } from 'lucide-react';
-import { ErrorBoundary, InteractiveBackdrop, Logo, ThemeToggle, LangToggle } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, Logo, SlidingIndicator, ThemeToggle, LangToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import { getDashboard } from './adminApi';
@@ -51,6 +51,10 @@ export function AdminLayout() {
   // Navigasi bawah HP: 4 menu utama; Pembayaran & lainnya ada di menu "Lainnya".
   const mobile = [...items.filter((i) => i.to !== '/admin/pembayaran').slice(0, 4), { to: '/admin/menu', icon: Menu, label: t('admin.nav.more'), count: moreCount, forceActive: moreActive }];
 
+  const sideRef = useRef(null);
+  // Menu bawah HP yang aktif (Lainnya aktif untuk halaman di dalam menu Lainnya).
+  const mobileActive = mobile.findIndex((n) => n.forceActive || (n.end ? pathname === n.to : pathname === n.to || pathname.startsWith(`${n.to}/`)));
+
   const Count = ({ n }) => (n > 0 ? <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] leading-5 font-bold text-white">{n > 99 ? '99+' : n}</span> : null);
 
   return (
@@ -62,14 +66,16 @@ export function AdminLayout() {
         <div className="flex h-16 items-center px-4">
           <Logo to="/admin" small />
         </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+        <nav ref={sideRef} className="relative flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+          {/* Latar menu aktif bergeser ke menu yang dibuka */}
+          <SlidingIndicator containerRef={sideRef} selector='a[aria-current="page"]' watch={pathname} className="rounded-xl bg-brand-50 dark:bg-brand-900/40" />
           {items.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${isActive ? 'bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'}`
+                `nav-item relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${isActive ? 'text-brand-800 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900'}`
               }
             >
               <n.icon className="h-5 w-5" />
@@ -111,24 +117,29 @@ export function AdminLayout() {
 
         {/* Navigasi bawah HP */}
         <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-950/95">
-          <div className="grid grid-cols-5">
-            {mobile.map((n) => (
+          <div className="relative grid grid-cols-5">
+            {/* Satu penanda (garis atas + latar lembut di belakang ikon) bergeser ke menu aktif */}
+            <span
+              aria-hidden
+              className={`nav-slider pointer-events-none absolute inset-y-0 left-0 flex w-1/5 justify-center ${mobileActive < 0 ? 'opacity-0' : 'opacity-100'}`}
+              style={{ transform: `translateX(${Math.max(0, mobileActive) * 100}%)` }}
+            >
+              <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600" />
+              <span className="absolute top-2.5 h-7 w-12 rounded-full bg-brand-50 dark:bg-brand-900/50" />
+            </span>
+            {mobile.map((n, i) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.end}
-                className={({ isActive }) => `btn-press relative flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-semibold ${isActive || n.forceActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}
+                aria-current={i === mobileActive ? 'page' : undefined}
+                className={`btn-press nav-item relative flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-semibold ${i === mobileActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}
               >
-                {({ isActive }) => (
-                  <>
-                    <span className={`nav-dot absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600 ${isActive || n.forceActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'}`} aria-hidden />
-                    <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-300 ${isActive || n.forceActive ? 'bg-brand-50 dark:bg-brand-900/50' : ''}`}>
-                      <n.icon className="nav-icon h-5 w-5" />
-                    </span>
-                    {n.label}
+                <span className="grid h-7 w-12 place-items-center rounded-full">
+                  <n.icon className="nav-icon h-5 w-5" />
+                </span>
+                {n.label}
                 {n.count > 0 && <span className="absolute top-1.5 left-1/2 ml-2 h-2.5 w-2.5 animate-pulse rounded-full bg-red-600 ring-2 ring-white dark:ring-slate-950" />}
-                  </>
-                )}
               </NavLink>
             ))}
           </div>

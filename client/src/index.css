@@ -437,6 +437,14 @@ dialog[open]::backdrop {
   transition: color 0.3s var(--service-ease), transform 0.15s var(--ease-out);
 }
 
+/* Penanda geser umum (SlidingIndicator): menu samping & navigasi bawah (cepat), tab (sama dengan tab lain) */
+.slide-ind-nav {
+  transition: transform 0.3s var(--service-ease), width 0.3s var(--service-ease), height 0.3s var(--service-ease), opacity 0.2s ease;
+}
+.slide-ind-tab {
+  transition: transform var(--service-dur) var(--service-ease), width var(--service-dur) var(--service-ease), height var(--service-dur) var(--service-ease), opacity 0.2s ease;
+}
+
 /* Tab segmen bergeser (mis. Aktif / Riwayat di Pesanan saya): kurva & durasi sama dengan pilihan layanan */
 .segment-pill {
   transition: transform var(--service-dur) var(--service-ease), width var(--service-dur) var(--service-ease);
@@ -479,6 +487,6 @@ html.theme-vt::view-transition-new(root) {
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
-  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option *, .segment-pill, .segment-option, .nav-slider, .nav-item { transition: none !important; }
+  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option *, .segment-pill, .segment-option, .nav-slider, .nav-item, .slide-ind-nav, .slide-ind-tab { transition: none !important; }
   .lift:hover, .lift:active, .btn-press:active { transform: none !important; }
 }
