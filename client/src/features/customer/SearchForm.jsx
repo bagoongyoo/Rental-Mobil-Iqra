@@ -78,7 +78,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
 
   return (
     <form onSubmit={submit} className={compact ? '' : 'card p-4 shadow-xl shadow-slate-900/5 sm:p-5'}>
-      {/* Pilihan layanan: sorotan hijau meluncur ke pilihan yang aktif */}
+      {/* Pilihan layanan: sorotan hijau bergeser ke pilihan yang aktif */}
       <div className="relative mb-4 grid grid-cols-2 gap-2">
         <span
           aria-hidden
@@ -94,10 +94,10 @@ export function SearchForm({ initial, onSubmit, compact }) {
             key={s.key}
             onClick={() => setService(s.key)}
             aria-pressed={v.service === s.key}
-            className={`btn-press relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors duration-300 sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
+            className={`relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors duration-300 sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
           >
             <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors duration-300 ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
-              <s.icon key={v.service === s.key ? 'on' : 'off'} className={`h-[18px] w-[18px] ${v.service === s.key ? 'anim-pop' : ''}`} />
+              <s.icon className="h-[18px] w-[18px]" />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">{s.label}</span>
@@ -120,7 +120,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
           <label htmlFor="search-time" className="field-label">{t('search.time')} ({TZ_LABEL})</label>
           <TimePicker id="search-time" value={v.time} min={minTime} onChange={(time) => setV((s) => ({ ...s, time }))} />
         </div>
-        <div key={`pkg-${v.service}`} className="anim-swap">
+        <div>
           <label htmlFor="search-package" className="field-label">{t('search.package')}</label>
           <Select
             id="search-package"
@@ -129,7 +129,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
             onChange={(pkg) => setV((s) => ({ ...s, package: pkg, qty: 1 }))}
           />
         </div>
-        <div key={`qty-${v.service}`} className="anim-swap" style={{ animationDelay: '60ms' }}>
+        <div>
           <label htmlFor="search-duration" className="field-label">{t('search.duration')}</label>
           <Select
             id="search-duration"

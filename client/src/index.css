@@ -327,20 +327,13 @@ dialog[open]::backdrop {
 }
 
 
-/* Pilihan layanan (dengan driver / lepas kunci): sorotan meluncur + isian paket berganti lembut */
+/* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser sederhana */
 .service-slider {
-  transition: transform 0.38s var(--ease-spring), background-color 0.3s, border-color 0.3s;
-}
-.anim-swap {
-  animation: swap-in 0.32s var(--ease-out) backwards;
-}
-@keyframes swap-in {
-  from { opacity: 0; transform: translateY(6px); filter: blur(2px); }
-  to { opacity: 1; transform: none; filter: none; }
+  transition: transform 0.25s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anim-swap, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
