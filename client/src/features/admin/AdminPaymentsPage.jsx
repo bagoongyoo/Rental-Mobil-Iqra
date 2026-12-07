@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import * as A from './adminApi';
@@ -103,16 +103,16 @@ export function AdminPaymentsPage() {
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={5} />
       ) : error ? (
         <ErrorNote error={error} />
       ) : payments.length === 0 ? (
         <div className="card"><EmptyState icon={CreditCard} title={t('admin.pay.empty')} /></div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="stagger space-y-2">
           {payments.map((p) => (
             <li key={p.id}>
-              <button onClick={() => setParam('open', p.id)} className="card flex w-full items-start gap-3 p-3.5 text-left transition hover:border-brand-400">
+              <button onClick={() => setParam('open', p.id)} className="card lift flex w-full items-start gap-3 p-3.5 text-left hover:border-brand-400">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   {p.provider === 'SUMOPOD' ? <QrCode className="h-5 w-5" /> : <CreditCard className="h-5 w-5" />}
                 </span>

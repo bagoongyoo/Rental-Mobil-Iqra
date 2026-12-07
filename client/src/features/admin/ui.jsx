@@ -66,7 +66,7 @@ export function Chips({ value, onChange, options }) {
           type="button"
           onClick={() => onChange(o.value)}
           aria-pressed={value === o.value}
-          className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold transition ${
+          className={`btn-press h-9 shrink-0 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-200 ${
             value === o.value
               ? 'border-brand-700 bg-brand-700 text-white dark:border-brand-500 dark:bg-brand-600'
               : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'

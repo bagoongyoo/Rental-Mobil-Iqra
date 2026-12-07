@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download, Plus, Receipt, Trash2, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
-import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR } from '../../lib/format';
 import i18n from '../../lib/i18n';
 import * as A from './adminApi';
@@ -98,7 +98,7 @@ export function AdminFinancePage() {
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
         <ErrorNote error={error} className="mt-4" />
       ) : (
@@ -157,7 +157,7 @@ export function AdminFinancePage() {
 function CategoryBars({ items, totals }) {
   const { t } = useTranslation();
   return (
-    <ul className="space-y-3">
+    <ul className="stagger space-y-3">
       {items.map((c) => {
         const base = c.type === 'INCOME' ? totals.income : totals.expense;
         const pct = base ? Math.round((c.total / base) * 100) : 0;
@@ -194,7 +194,7 @@ function TransactionList({ items }) {
 
   if (items.length === 0) return <EmptyState icon={Receipt} title={t('admin.noTxnPeriod')} />;
   return (
-    <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+    <ul className="stagger mt-2 divide-y divide-slate-100 dark:divide-slate-800">
       {items.map((x) => {
         const ref = x.order?.orderCode || (x.maintenance && `${x.maintenance.carUnit?.plateNumber || ''}`);
         return (

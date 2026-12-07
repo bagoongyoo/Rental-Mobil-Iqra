@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CarFront, FileDown, MapPin, MessageCircle, Phone, ReceiptText, Search, Star, UserRound } from 'lucide-react';
-import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast } from '../../components/ui';
+import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton } from '../../components/ui';
 import { downloadInvoice } from '../../lib/reviews';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { mapsLink } from '../../lib/maps';
@@ -58,16 +58,16 @@ export function AdminOrdersPage() {
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={5} />
       ) : error ? (
         <ErrorNote error={error} />
       ) : shown.length === 0 ? (
         <div className="card"><EmptyState icon={ReceiptText} title={t('admin.noOrders')} /></div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="stagger space-y-2">
           {shown.map((o) => (
             <li key={o.id}>
-              <button onClick={() => setParam('open', o.id)} className="card flex w-full items-start gap-3 p-3.5 text-left transition hover:border-brand-400">
+              <button onClick={() => setParam('open', o.id)} className="card lift flex w-full items-start gap-3 p-3.5 text-left hover:border-brand-400">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-slate-500">{o.orderCode}</span>

@@ -115,11 +115,18 @@ export function AdminLayout() {
                 key={n.to}
                 to={n.to}
                 end={n.end}
-                className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive || n.forceActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}
+                className={({ isActive }) => `btn-press relative flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-semibold ${isActive || n.forceActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}
               >
-                <n.icon className="h-5 w-5" />
-                {n.label}
-                {n.count > 0 && <span className="absolute top-1 left-1/2 ml-1.5 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-slate-950" />}
+                {({ isActive }) => (
+                  <>
+                    <span className={`nav-dot absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600 ${isActive || n.forceActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'}`} aria-hidden />
+                    <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-300 ${isActive || n.forceActive ? 'bg-brand-50 dark:bg-brand-900/50' : ''}`}>
+                      <n.icon className="nav-icon h-5 w-5" />
+                    </span>
+                    {n.label}
+                {n.count > 0 && <span className="absolute top-1.5 left-1/2 ml-2 h-2.5 w-2.5 animate-pulse rounded-full bg-red-600 ring-2 ring-white dark:ring-slate-950" />}
+                  </>
+                )}
               </NavLink>
             ))}
           </div>
@@ -147,9 +154,9 @@ export function AdminMenuPage() {
   return (
     <div>
       <h1 className="mb-4 text-xl font-extrabold text-slate-900 dark:text-white">{t('admin.nav.more')}</h1>
-      <div className="card divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="stagger card divide-y divide-slate-100 dark:divide-slate-800">
         {links.map((l) => (
-          <NavLink key={l.to} to={l.to} className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <NavLink key={l.to} to={l.to} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 active:bg-slate-100 dark:hover:bg-slate-800/50">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
               <l.icon className="h-5 w-5" />
             </span>

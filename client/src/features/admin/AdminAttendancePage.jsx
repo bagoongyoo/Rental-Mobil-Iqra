@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ExternalLink, Gauge, MapPin, ScanFace, UserRound } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
 import { formatDateTime, timeAgo } from '../../lib/format';
 import { connectSocket } from '../../lib/socket';
 import { useAuth } from '../../lib/auth';
@@ -98,7 +98,7 @@ export function AdminAttendancePage() {
       {status === 'PENDING' && <p className="mb-3 text-sm text-slate-500">{t('admin.attendance.hint')}</p>}
 
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
         <ErrorNote error={error} />
       ) : data.length === 0 ? (
@@ -106,7 +106,7 @@ export function AdminAttendancePage() {
           <EmptyState icon={ScanFace} title={status === 'PENDING' ? t('admin.attendance.emptyPending') : t('admin.attendance.empty')} />
         </div>
       ) : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="stagger grid gap-3 lg:grid-cols-2">
           {data.map((a) => (
             <AttendanceCard key={a.id} item={a} />
           ))}

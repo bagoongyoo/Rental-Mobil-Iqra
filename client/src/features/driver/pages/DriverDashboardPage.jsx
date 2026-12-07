@@ -42,7 +42,7 @@ import {
 import { connectSocket } from '../../../lib/socket';
 import { useAuth } from '../../../lib/auth';
 import { formatDateTime } from '../../../lib/format';
-import { Badge, Button, EmptyState, Modal, Spinner } from '../../../components/ui';
+import { Badge, Button, EmptyState, Modal, Skeleton } from '../../../components/ui';
 import { useDriverLogout } from '../DriverLayout';
 import { DriverRatingCard } from '../dashboard/DriverRatingCard';
 
@@ -500,7 +500,7 @@ export function DriverDashboardPage() {
   const totalPeriodTrips = chartSeries.reduce((sum, item) => sum + item.count, 0);
 
   return (
-    <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
+    <div className="stagger mx-auto max-w-md space-y-4 md:max-w-2xl">
       {/* Banner offline */}
       {!isOnline && (
         <div
@@ -577,7 +577,7 @@ export function DriverDashboardPage() {
       </header>
 
       {/* 2. Dual Hero Cards Ringkas */}
-      <section aria-label="Ringkasan tugas" className="grid grid-cols-12 gap-3">
+      <section aria-label="Ringkasan tugas" className="stagger grid grid-cols-12 gap-3">
         <button
           type="button"
           onClick={() => setTaskFilter('today')}
@@ -701,7 +701,7 @@ export function DriverDashboardPage() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setTaskFilter(tab.id)}
-                className={`flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition ${
+                className={`btn-press flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors duration-200 ${
                   selected
                     ? 'bg-white text-[#103D30] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
                     : 'text-[#556B63] hover:text-[#102620] dark:text-[#8CA198] dark:hover:text-white'
@@ -724,8 +724,18 @@ export function DriverDashboardPage() {
 
         {/* Daftar Kotak Tugas */}
         {loading ? (
-          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-6 dark:border-white/[0.08] dark:bg-[#171D1B]">
-            <Spinner />
+          <div className="space-y-2.5" role="status" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="space-y-3 rounded-[24px] border border-[#E0E5E2] bg-white p-4 dark:border-white/[0.08] dark:bg-[#171D1B]">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/3" /></div>
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-9 w-full rounded-full" />
+              </div>
+            ))}
           </div>
         ) : fetchError ? (
           <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-2 dark:border-white/[0.08] dark:bg-[#171D1B]">
@@ -762,7 +772,7 @@ export function DriverDashboardPage() {
             </EmptyState>
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div key={taskFilter} className="stagger space-y-2.5">
             {tasks.map((task) => {
               const isActiveOrder = ['CONFIRMED', 'ONGOING'].includes(task.status);
               const isOngoing = task.status === 'ONGOING';
@@ -782,7 +792,7 @@ export function DriverDashboardPage() {
                 : 'text-[#5A7067] dark:text-[#94AAA0]';
 
               return (
-                <article key={task.id} className={`space-y-3 rounded-[24px] p-4 transition ${cardSurface}`}>
+                <article key={task.id} className={`lift space-y-3 rounded-[24px] p-4 ${cardSurface}`}>
                   {/* Baris 1: Ikon + Mobil & Plat + Status */}
                   <div className="flex items-center gap-3">
                     <span
