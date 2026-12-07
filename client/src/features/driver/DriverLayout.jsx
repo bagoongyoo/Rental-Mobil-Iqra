@@ -1,10 +1,10 @@
 // Kerangka halaman driver (Dev 3 — Light Mode lembut & Dark Mode Pine-Obsidian + Luminous Mint):
 // header ringkas (logo, bahasa, tema), floating pill dock di HP, sidebar bersih di desktop.
-import { useEffect } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ListChecks, LogOut, UserRound } from 'lucide-react';
-import { LangToggle, Logo, ThemeToggle } from '../../components/ui';
+import { History, ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
+import { ErrorBoundary, LangToggle, Logo, Spinner, ThemeToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { usePrefs } from '../../lib/prefs';
 import { disconnectSocket } from '../../lib/socket';
@@ -29,7 +29,8 @@ export function useDriverLogout() {
 
 export function DriverLayout() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const isHistory = new URLSearchParams(search).get('tab') === 'history';
   const user = useAuth((s) => s.user);
   const token = useAuth((s) => s.token);
   const isDriver = user?.role === 'DRIVER';
@@ -59,7 +60,21 @@ export function DriverLayout() {
       end: true,
       icon: ListChecks,
       label: t('driver.nav.tasks'),
-      matches: (path) => path === '/driver' || path.startsWith('/driver/absen'),
+      matches: (path) => path === '/driver' && !isHistory,
+    },
+    {
+      to: '/driver/absen',
+      end: false,
+      icon: ScanFace,
+      label: t('driver.nav.attendance'),
+      matches: (path) => path.startsWith('/driver/absen'),
+    },
+    {
+      to: '/driver?tab=history',
+      end: true,
+      icon: History,
+      label: t('driver.nav.history'),
+      matches: (path) => path === '/driver' && isHistory,
     },
     {
       to: '/driver/daftar',
@@ -86,11 +101,11 @@ export function DriverLayout() {
             {items.map((n) => {
               const active = n.matches(pathname);
               return (
-                <NavLink
+                <Link
                   key={n.to}
                   to={n.to}
-                  end={n.end}
-                  className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold transition ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`btn-press flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold transition ${
                     active
                       ? 'bg-[#1F352E] text-[#FFFFFF] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
                       : 'text-[#546B63] hover:bg-[#ECF0EE] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white'
@@ -98,7 +113,7 @@ export function DriverLayout() {
                 >
                   <n.icon className="h-4.5 w-4.5" />
                   {n.label}
-                </NavLink>
+                </Link>
               );
             })}
           </nav>
@@ -138,32 +153,38 @@ export function DriverLayout() {
         </header>
 
         <main className={`mx-auto max-w-3xl px-4 pt-4 md:px-8 md:pt-8 ${isDriver ? 'pb-28 md:pb-12' : 'pb-10'}`}>
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<Spinner className="min-h-[50dvh] items-center" />}>
+              <div key={pathname} className="page-enter">
+                <Outlet />
+              </div>
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
-        {/* Floating Pill Dock di HP (Putih kaca lembut di Light Mode, Obsidian kaca di Dark Mode) */}
+        {/* Navigasi bawah HP: dock kaca mengambang (Light: putih, Dark: obsidian), indikator aktif beranimasi */}
         {isDriver && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] md:hidden">
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
             <nav
               aria-label="Navigasi driver"
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[#D8DFDC] bg-white/95 p-1.5 shadow-[0_12px_30px_rgba(16,52,42,0.14)] backdrop-blur-xl dark:border-white/12 dark:bg-[#1B2220]/95 dark:shadow-[0_14px_34px_rgba(4,12,9,0.45)]"
+              className="pointer-events-auto grid w-full max-w-md grid-cols-4 gap-1 rounded-[1.75rem] border border-[#D8DFDC] bg-white/95 p-1.5 shadow-[0_12px_30px_rgba(16,52,42,0.14)] backdrop-blur-xl dark:border-white/12 dark:bg-[#1B2220]/95 dark:shadow-[0_14px_34px_rgba(4,12,9,0.45)]"
             >
               {items.map((n) => {
                 const active = n.matches(pathname);
                 return (
-                  <NavLink
+                  <Link
                     key={n.to}
                     to={n.to}
-                    end={n.end}
-                    className={`flex min-h-11 items-center gap-2 rounded-full px-5 text-xs font-bold transition ${
+                    aria-current={active ? 'page' : undefined}
+                    className={`btn-press relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[1.3rem] text-[11px] font-bold transition-colors ${
                       active
                         ? 'bg-[#1F352E] text-[#FFFFFF] shadow-xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
                         : 'text-[#546B63] hover:text-[#102620] dark:text-[#96ABA2] dark:hover:text-white'
                     }`}
                   >
-                    <n.icon className="h-4 w-4" />
+                    <n.icon className="nav-icon h-[18px] w-[18px]" />
                     <span>{n.label}</span>
-                  </NavLink>
+                  </Link>
                 );
               })}
             </nav>

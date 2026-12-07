@@ -2,7 +2,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router';
 import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Home, LayoutDashboard, ReceiptText, UserRound, LogIn } from 'lucide-react';
-import { Logo, ThemeToggle, LangToggle, Spinner } from '../components/ui';
+import { ErrorBoundary, Logo, ThemeToggle, LangToggle, Spinner } from '../components/ui';
 import { useSite } from '../lib/site';
 import { waLink } from '../features/customer/palu';
 import { homeFor, useAuth } from '../lib/auth';
@@ -55,9 +55,13 @@ export function CustomerLayout() {
       </header>
 
       <main className="flex-1">
-        <Suspense fallback={<Spinner className="min-h-[50dvh] items-center" />}>
-          <Outlet />
-        </Suspense>
+        <ErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<Spinner className="min-h-[50dvh] items-center" />}>
+            <div key={pathname} className="page-enter">
+              <Outlet />
+            </div>
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       {/* Di HP ada ruang bawah untuk navigasi bawah (pb-24). */}
@@ -82,9 +86,17 @@ export function CustomerLayout() {
       <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-950/95">
         <div className={`grid ${nav.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
           {nav.map((n) => (
-            <NavLink key={n.label} to={n.to} end={n.end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500'}`}>
-              <n.icon className="h-5 w-5" />
-              {n.label}
+            <NavLink key={n.label} to={n.to} end={n.end} className={({ isActive }) => `btn-press relative flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-semibold ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-500 active:text-slate-700'}`}>
+              {({ isActive }) => (
+                <>
+                  {/* Indikator aktif: garis di atas + latar lembut di belakang ikon */}
+                  <span className={`nav-dot absolute top-0 h-[3px] w-8 rounded-b-full bg-brand-600 ${isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'}`} aria-hidden />
+                  <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors duration-300 ${isActive ? 'bg-brand-50 dark:bg-brand-900/50' : ''}`}>
+                    <n.icon className="nav-icon h-5 w-5" />
+                  </span>
+                  {n.label}
+                </>
+              )}
             </NavLink>
           ))}
         </div>

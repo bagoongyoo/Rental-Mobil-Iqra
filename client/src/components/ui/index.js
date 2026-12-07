@@ -16,3 +16,6 @@ export * from './FormGuard';
 // PhoneInput sengaja tidak diekspor di sini: datanya besar (semua negara + bendera), jadi diimpor
 // langsung dari './PhoneInput' oleh halaman yang memakainya supaya tidak ikut termuat di halaman lain.
 export * from './Consent';
+export * from './Rating';
+export * from './OrderTimeline';
+export * from './ErrorBoundary';

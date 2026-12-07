@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Users, Briefcase, Cog, Fuel, SlidersHorizontal, CarFront, MapPin } from 'lucide-react';
 import { searchCars } from '../../lib/adapters';
 import { formatDateTime, formatIDR, wibToISO } from '../../lib/format';
-import { Badge, Button, CarImage, EmptyState, ErrorNote, Select, Spinner } from '../../components/ui';
+import { Badge, Button, CarCardSkeleton, CarImage, EmptyState, ErrorState, RatingBadge, Select } from '../../components/ui';
+import { useReviewSummary } from '../../lib/reviews';
+import { CarReviewsModal } from './ReviewSection';
 import { SearchForm, searchFromParams } from './SearchForm';
 import { toSearchParams } from './HomePage';
 
@@ -19,7 +21,9 @@ export function SearchPage() {
   const [sort, setSort] = useState('price');
   const qtyUnit = s.package === 'MONTHLY' ? 'month' : s.package === 'YEARLY' ? 'year' : 'day';
 
-  const { data, isLoading, error } = useQuery({
+  const ratings = useReviewSummary();
+  const [reviewsFor, setReviewsFor] = useState(null);
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['search', s],
     enabled: Boolean(s.city),
     queryFn: () => searchCars({ pkg: s.package, startISO: wibToISO(s.date, s.time), qty: s.qty }),
@@ -93,26 +97,37 @@ export function SearchPage() {
         </div>
       )}
 
-      {isLoading && <Spinner />}
-      <ErrorNote error={error} />
+      {isLoading && <CarCardSkeleton count={6} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" />}
+      {!data && <ErrorState error={error} onRetry={() => refetch()} />}
       {data && results.length === 0 && (
-        <EmptyState icon={CarFront} title={t('search.emptyTitle')}>{t('search.emptyText')}</EmptyState>
+        <EmptyState
+          icon={CarFront}
+          title={t('search.emptyTitle')}
+          action={<Button variant="secondary" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('search.changeSearch')}</Button>}
+        >
+          {t('search.emptyText')}
+        </EmptyState>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div key={`${category}-${sort}`} className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {results.map((r) => {
           const soldOut = r.available <= 0;
           return (
-            <article key={r.id} className={`card flex flex-col overflow-hidden ${soldOut ? 'opacity-60' : ''}`}>
+            <article key={r.id} className={`card lift group flex flex-col overflow-hidden ${soldOut ? 'opacity-60' : ''}`}>
               <div className="relative">
-                <CarImage type={r} credit className="aspect-[16/9]" />
+                <div className="overflow-hidden"><CarImage type={r} credit className="aspect-[16/9] transition duration-500 group-hover:scale-[1.03]" /></div>
                 <div className="absolute top-3 left-3">
                   {soldOut ? <Badge tone="red">{t('search.soldOut')}</Badge> : r.available <= 2 ? <Badge tone="amber">{t('search.left', { count: r.available })}</Badge> : <Badge tone="brand">{t('search.available')}</Badge>}
                 </div>
               </div>
               <div className="flex flex-1 flex-col p-4">
                 <p className="text-xs font-semibold text-slate-500">{r.brand} · {t(`category.${r.category}`)}</p>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">{r.name}</h3>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{r.name}</h3>
+                  <button type="button" onClick={() => setReviewsFor(r)} className="mt-1 shrink-0 rounded-lg px-1.5 py-0.5 transition hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={t('reviews.see', { car: r.name })}>
+                    <RatingBadge summary={ratings.data?.[r.id]} />
+                  </button>
+                </div>
                 {r.description && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{r.description}</p>}
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{t('car.seats', { count: r.seats })}</span>
@@ -134,6 +149,7 @@ export function SearchPage() {
           );
         })}
       </div>
+      <CarReviewsModal carType={reviewsFor} open={Boolean(reviewsFor)} onClose={() => setReviewsFor(null)} />
     </div>
   );
 }

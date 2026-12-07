@@ -89,17 +89,17 @@ enum MaintenanceStatus {
 // ==========================================
 
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String
-  email        String   @unique
-  password     String
-  phone        String?
-  address      String?  @db.Text
-  role         Role     @default(CUSTOMER)
-  isActive     Boolean  @default(true)
-  isApproved   Boolean  @default(true) // untuk DRIVER: false saat daftar, true setelah disetujui admin
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id         Int      @id @default(autoincrement())
+  name       String
+  email      String   @unique
+  password   String
+  phone      String?
+  address    String?  @db.Text
+  role       Role     @default(CUSTOMER)
+  isActive   Boolean  @default(true)
+  isApproved Boolean  @default(true) // untuk DRIVER: false saat daftar, true setelah disetujui admin
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   // Keamanan akun
   /// Token yang dibuat sebelum kata sandi diganti otomatis ditolak (perangkat lain keluar).
@@ -112,14 +112,16 @@ model User {
   deletedBy         String?   @db.VarChar(10)
 
   // Relasi
-  documents      UserDocument[]
-  driverProfile  DriverProfile?
-  customerOrders Order[]             @relation("CustomerOrders")
-  driverOrders   Order[]             @relation("DriverOrders")
-  locationLogs   DriverLocationLog[]
-  otpCodes       OtpCode[]
-  attendances       DriverAttendance[] @relation("DriverAttendances")
-  attendanceReviews DriverAttendance[] @relation("AttendanceReviews")
+  documents         UserDocument[]
+  driverProfile     DriverProfile?
+  customerOrders    Order[]             @relation("CustomerOrders")
+  driverOrders      Order[]             @relation("DriverOrders")
+  locationLogs      DriverLocationLog[]
+  otpCodes          OtpCode[]
+  attendances       DriverAttendance[]  @relation("DriverAttendances")
+  attendanceReviews DriverAttendance[]  @relation("AttendanceReviews")
+  reviewsWritten    Review[]            @relation("CustomerReviews")
+  reviewsReceived   Review[]            @relation("DriverReviews")
 
   @@index([deletedEmail])
   @@map("users")
@@ -171,8 +173,9 @@ model CarType {
   updatedAt             DateTime     @updatedAt
 
   // Relasi
-  units  CarUnit[]
-  orders Order[]
+  units   CarUnit[]
+  orders  Order[]
+  reviews Review[]
 
   @@map("car_types")
 }
@@ -255,28 +258,28 @@ model UserDocument {
 }
 
 model Payment {
-  id              Int           @id @default(autoincrement())
-  orderId         Int           @unique
-  midtransOrderId String        @unique
-  snapToken       String?
-  redirectUrl     String?
-  amount          Int
-  paymentType     String?
-  status          PaymentStatus @default(PENDING)
-  paidAt          DateTime?
-  expiresAt       DateTime?
+  id                Int           @id @default(autoincrement())
+  orderId           Int           @unique
+  midtransOrderId   String        @unique
+  snapToken         String?
+  redirectUrl       String?
+  amount            Int
+  paymentType       String?
+  status            PaymentStatus @default(PENDING)
+  paidAt            DateTime?
+  expiresAt         DateTime?
   /// Penyedia pembayaran: SUMOPOD | MIDTRANS | MANUAL | SIMULATE
-  provider        String?       @db.VarChar(20)
+  provider          String?       @db.VarChar(20)
   /// ID pembayaran di penyedia (mis. payment_id Sumopod) & status mentah dari penyedia
-  providerPaymentId String?     @unique @db.VarChar(100)
-  providerStatus  String?       @db.VarChar(40)
+  providerPaymentId String?       @unique @db.VarChar(100)
+  providerStatus    String?       @db.VarChar(40)
   /// Biaya gateway & dana bersih yang diterima (dari penyedia)
-  fee             Int?
-  netAmount       Int?
+  fee               Int?
+  netAmount         Int?
   /// Bukti pembayaran: data terakhir dari penyedia (webhook / konfirmasi)
-  proof           Json?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  proof             Json?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   // Relasi
   order  Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -342,6 +345,7 @@ model Order {
   transactions Transaction[]
   locationLogs DriverLocationLog[]
   attendances  DriverAttendance[]
+  review       Review?
 
   @@index([carTypeId, startTime, endTime, status])
   @@map("orders")
@@ -386,8 +390,8 @@ model DriverLocationLog {
 
 /// Jenis absen driver dalam satu tugas (urut).
 enum AttendanceType {
-  CHECK_IN  // absen masuk di pool saat mengambil mobil (+ foto kondisi mobil)
-  PICKUP    // absen jemput di titik pelanggan
+  CHECK_IN // absen masuk di pool saat mengambil mobil (+ foto kondisi mobil)
+  PICKUP // absen jemput di titik pelanggan
   CHECK_OUT // absen pulang di pool setelah mobil kembali
 }
 
@@ -430,4 +434,30 @@ model DriverAttendance {
   @@index([status, createdAt])
   @@index([driverId, createdAt])
   @@map("driver_attendances")
+}
+
+/// Rating & ulasan pelanggan setelah pesanan selesai (1 pesanan = 1 ulasan, bisa diubah 30 hari).
+model Review {
+  id           Int      @id @default(autoincrement())
+  orderId      Int      @unique
+  customerId   Int
+  carTypeId    Int
+  /// Driver yang dinilai (pesanan dengan driver). Kosong untuk lepas kunci.
+  driverId     Int?
+  carRating    Int      @db.TinyInt
+  driverRating Int?     @db.TinyInt
+  comment      String?  @db.Text
+  /// Disembunyikan admin (spam / kata kasar): tidak tampil publik & tidak dihitung rata-rata.
+  isHidden     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer User    @relation("CustomerReviews", fields: [customerId], references: [id])
+  carType  CarType @relation(fields: [carTypeId], references: [id], onDelete: Cascade)
+  driver   User?   @relation("DriverReviews", fields: [driverId], references: [id], onDelete: SetNull)
+
+  @@index([carTypeId, isHidden, createdAt])
+  @@index([driverId, isHidden])
+  @@map("reviews")
 }

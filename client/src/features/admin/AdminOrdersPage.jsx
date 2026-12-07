@@ -3,8 +3,9 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CarFront, MapPin, MessageCircle, Phone, ReceiptText, Search, UserRound } from 'lucide-react';
-import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, StatusBadge, errorText, toast } from '../../components/ui';
+import { CalendarClock, CarFront, FileDown, MapPin, MessageCircle, Phone, ReceiptText, Search, Star, UserRound } from 'lucide-react';
+import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast } from '../../components/ui';
+import { downloadInvoice } from '../../lib/reviews';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { mapsLink } from '../../lib/maps';
 import * as A from './adminApi';
@@ -172,6 +173,17 @@ function OrderDetail({ id, onClose }) {
             <span className="text-sm text-slate-500">{t('admin.col.total')}</span>
             <span className="text-lg font-extrabold">{formatIDR(o.totalPrice)}</span>
           </div>
+          {o.status !== 'EXPIRED' && <AdminInvoiceButton order={o} />}
+          {o.review && (
+            <div className="rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-800">
+              <p className="mb-1 flex items-center gap-2 font-semibold"><Star className="h-4 w-4 fill-sun-400 text-sun-400" />{t('admin.reviews.fromCustomer')}{o.review.isHidden ? ` · ${t('admin.reviews.hidden')}` : ''}</p>
+              <div className="flex flex-wrap gap-x-4 text-slate-500">
+                <span className="flex items-center gap-1.5">{t('reviews.car')} <Stars value={o.review.carRating} size="h-3.5 w-3.5" /></span>
+                {o.review.driverRating && <span className="flex items-center gap-1.5">{t('reviews.driver')} <Stars value={o.review.driverRating} size="h-3.5 w-3.5" /></span>}
+              </div>
+              {o.review.comment && <p className="mt-1.5 text-slate-700 dark:text-slate-200">{o.review.comment}</p>}
+            </div>
+          )}
 
           {o.status === 'WAITING_PAYMENT' && <ConfirmPaymentForm order={o} onDone={refresh} />}
           {['PAID', 'CONFIRMED'].includes(o.status) && <AssignForm order={o} onDone={refresh} />}
@@ -193,6 +205,16 @@ function OrderDetail({ id, onClose }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+function AdminInvoiceButton({ order: o }) {
+  const { t } = useTranslation();
+  const dl = useMutation({ mutationFn: () => downloadInvoice(o.id, o.orderCode), onError: (e) => toast(errorText(e, t), 'error') });
+  return (
+    <Button variant="soft" size="sm" loading={dl.isPending} onClick={() => dl.mutate()}>
+      {!dl.isPending && <FileDown className="h-4 w-4" />} {['PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'].includes(o.status) ? t('invoice.downloadFull') : t('invoice.download')}
+    </Button>
   );
 }
 

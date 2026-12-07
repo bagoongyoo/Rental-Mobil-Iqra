@@ -2,7 +2,7 @@
 // Minim teks agar mudah dibaca sekilas oleh driver: sapaan singkat, 2 kartu angka utama,
 // kotak tugas ringkas langsung ke Absen Wajah, dan grafik trip sederhana.
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -44,6 +44,7 @@ import { useAuth } from '../../../lib/auth';
 import { formatDateTime } from '../../../lib/format';
 import { Badge, Button, EmptyState, Modal, Spinner } from '../../../components/ui';
 import { useDriverLogout } from '../DriverLayout';
+import { DriverRatingCard } from '../dashboard/DriverRatingCard';
 
 const STATUS_TONE = { CONFIRMED: 'blue', ONGOING: 'brand', COMPLETED: 'slate', CANCELLED: 'red' };
 
@@ -323,7 +324,16 @@ export function DriverDashboardPage() {
   const [tasksByFilter, setTasksByFilter] = useState({ today: [], active: [], history: [] });
   const currentDriverId = profile?.id || (authUser?.role === 'DRIVER' ? authUser.id : null);
   const [devDemoTasks, setDevDemoTasks] = useState(() => loadDevDemoTasks(authUser?.role === 'DRIVER' ? authUser.id : null));
-  const [taskFilter, setTaskFilter] = useState('today');
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const [taskFilter, setTaskFilter] = useState(['today', 'active', 'history'].includes(tabParam) ? tabParam : 'today');
+  // Navigasi bawah "Riwayat" membuka /driver?tab=history: pilih tab & gulir ke daftar tugas.
+  useEffect(() => {
+    if (!['today', 'active', 'history'].includes(tabParam)) return;
+    setTaskFilter(tabParam);
+    const el = document.getElementById('daftar-tugas');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [tabParam]);
   const [chartRange, setChartRange] = useState('week'); // 'week' | 'month'
   const [selectedTask, setSelectedTask] = useState(null);
 
@@ -648,10 +658,12 @@ export function DriverDashboardPage() {
         </div>
       </section>
 
+      <DriverRatingCard />
+
       {alertMsg && <Notice type={alertMsg.type}>{alertMsg.text}</Notice>}
 
       {/* 3. Daftar Tugas Ringkas */}
-      <section aria-label={t('driver.tasks.title')} className="space-y-3">
+      <section id="daftar-tugas" aria-label={t('driver.tasks.title')} className="scroll-mt-20 space-y-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
           <h2 className="truncate text-base font-bold tracking-tight text-[#102620] dark:text-white">
             {taskFilter === 'history' && displayProfile?.name

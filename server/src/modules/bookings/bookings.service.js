@@ -166,7 +166,7 @@ async function cancelMyBooking(customerId, id, reason) {
 /** Ringkasan untuk dashboard pelanggan. */
 async function getDashboard(customerId) {
   const now = new Date();
-  const include = { carType: true, carUnit: true, payment: true, driver: { select: { id: true, name: true, phone: true } } };
+  const include = { carType: true, carUnit: true, payment: true, review: true, driver: { select: { id: true, name: true, phone: true } } };
   const [current, upcoming, pendingPayment, recent, documents, completedCount, activeCount, spent, user] = await Promise.all([
     prisma.order.findFirst({ where: { customerId, status: 'ONGOING' }, include, orderBy: { startTime: 'asc' } }),
     prisma.order.findMany({ where: { customerId, status: { in: ['PAID', 'CONFIRMED'] } }, include, orderBy: { startTime: 'asc' }, take: 3 }),

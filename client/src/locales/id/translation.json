@@ -11,7 +11,8 @@
     "previous": "Sebelumnya",
     "notFound": "Data tidak ditemukan",
     "networkError": "Tidak bisa terhubung ke server. Periksa koneksi internet Anda.",
-    "close": "Tutup"
+    "close": "Tutup",
+    "loading": "Memuat…"
   },
   "nav": {
     "home": "Beranda",
@@ -157,7 +158,8 @@
     "soldOut": "Habis",
     "choose": "Pilih",
     "emptyTitle": "Belum ada mobil yang cocok",
-    "emptyText": "Coba ganti tanggal, kota, atau paket sewa."
+    "emptyText": "Coba ganti tanggal, kota, atau paket sewa.",
+    "changeSearch": "Ubah pencarian"
   },
   "checkout": {
     "title": "Lengkapi pesanan",
@@ -210,7 +212,9 @@
     "history": "Riwayat",
     "empty": "Belum ada pesanan",
     "emptyText": "Pesanan yang Anda buat akan muncul di sini.",
-    "bookNow": "Cari mobil"
+    "bookNow": "Cari mobil",
+    "emptyHistory": "Riwayat masih kosong",
+    "emptyHistoryText": "Pesanan yang selesai, batal, atau kedaluwarsa akan tampil di sini."
   },
   "dashboard": {
     "greetMorning": "Selamat pagi",
@@ -358,7 +362,9 @@
     "nav": {
       "tasks": "Tugas",
       "profile": "Profil",
-      "logout": "Keluar"
+      "logout": "Keluar",
+      "attendance": "Absen",
+      "history": "Riwayat"
     },
     "offline": {
       "banner": "Koneksi terputus. Tugas & pengiriman data ditunda sementara.",
@@ -557,6 +563,10 @@
       "photosRequired": "Foto SIM dan foto diri wajib diunggah.",
       "notImage": "File yang dipilih harus berupa gambar.",
       "registered": "Pendaftaran terkirim! Akun aktif setelah disetujui admin."
+    },
+    "rating": {
+      "title": "Rating Anda",
+      "empty": "Belum ada penilaian dari pelanggan."
     }
   },
   "admin": {
@@ -571,7 +581,8 @@
       "more": "Lainnya",
       "account": "Akun saya",
       "attendance": "Verifikasi absen",
-      "payments": "Pembayaran"
+      "payments": "Pembayaran",
+      "reviews": "Ulasan"
     },
     "newPaidOrder": "Pesanan {{code}} sudah dibayar",
     "todoAssign": "{{count}} pesanan perlu unit & driver",
@@ -737,7 +748,8 @@
       "mapSub": "Posisi driver secara langsung",
       "accountSub": "Profil dan ganti kata sandi",
       "attendanceSub": "Cocokkan foto absen driver dengan profil",
-      "paymentsSub": "Pantau pembayaran QRIS & bukti pembayaran"
+      "paymentsSub": "Pantau pembayaran QRIS & bukti pembayaran",
+      "reviewsSub": "Rating mobil & driver dari pelanggan"
     },
     "greet": {
       "morning": "Selamat pagi",
@@ -960,6 +972,25 @@
       "hideRaw": "Sembunyikan data mentah",
       "noEvents": "Belum ada riwayat.",
       "financeNote": "Pemasukan otomatis tercatat di Keuangan."
+    },
+    "reviews": {
+      "total": "Total ulasan",
+      "carAvg": "Rata-rata mobil",
+      "driverAvg": "Rata-rata driver",
+      "byDriver": "Nilai per driver",
+      "search": "Cari kode, pelanggan, mobil, isi ulasan…",
+      "all": "Semua",
+      "visible": "Tampil",
+      "hidden": "Disembunyikan",
+      "allStars": "Semua bintang",
+      "empty": "Belum ada ulasan",
+      "emptyText": "Ulasan muncul setelah pelanggan menilai pesanan yang selesai.",
+      "hide": "Sembunyikan",
+      "show": "Tampilkan",
+      "confirmHide": "Sembunyikan ulasan ini dari halaman publik? Rata-rata rating akan dihitung ulang.",
+      "hiddenToast": "Ulasan disembunyikan",
+      "shownToast": "Ulasan ditampilkan lagi",
+      "fromCustomer": "Ulasan pelanggan"
     }
   },
   "security": {
@@ -1177,5 +1208,86 @@
         }
       ]
     }
+  },
+  "errors": {
+    "offlineTitle": "Anda sedang offline",
+    "authTitle": "Sesi berakhir",
+    "authText": "Silakan masuk lagi untuk melanjutkan.",
+    "forbiddenTitle": "Tidak punya akses",
+    "forbiddenText": "Halaman ini tidak tersedia untuk akun Anda.",
+    "notFoundTitle": "Data tidak ditemukan",
+    "notFoundText": "Mungkin sudah dihapus atau tautannya salah.",
+    "tooManyTitle": "Terlalu banyak percobaan",
+    "tooManyText": "Tunggu sebentar lalu coba lagi.",
+    "serverTitle": "Server sedang bermasalah",
+    "serverText": "Ini bukan kesalahan Anda. Coba lagi dalam beberapa saat.",
+    "genericTitle": "Terjadi kesalahan",
+    "genericText": "Permintaan tidak bisa diproses. Coba lagi.",
+    "retry": "Coba lagi"
+  },
+  "invoice": {
+    "download": "Unduh invoice (PDF)",
+    "downloadFull": "Unduh invoice & kontrak sewa (PDF)",
+    "downloaded": "Invoice diunduh"
+  },
+  "timeline": {
+    "title": "Progres pesanan",
+    "booked": "Dipesan",
+    "paid": "Dibayar",
+    "pickup": "Dijemput",
+    "handover": "Diserahkan",
+    "done": "Selesai",
+    "CANCELLED": "Dibatalkan",
+    "EXPIRED": "Kedaluwarsa",
+    "REFUNDED": "Dana kembali",
+    "CANCELLED_text": "Pesanan ini dibatalkan.",
+    "EXPIRED_text": "Batas waktu bayar terlewat, pesanan otomatis batal.",
+    "REFUNDED_text": "Dana pesanan ini sudah dikembalikan.",
+    "hintPay": "Selesaikan pembayaran sebelum batas waktu.",
+    "hintAssign": "Pembayaran diterima. Admin sedang menyiapkan unit & driver.",
+    "hintReadySelf": "Unit siap. Mobil diserahkan sesuai jadwal.",
+    "hintReadyDriver": "Unit & driver siap menjemput sesuai jadwal.",
+    "hintOngoingSelf": "Mobil sedang Anda gunakan. Selamat jalan!",
+    "hintOngoingDriver": "Driver sudah menjemput, perjalanan berlangsung.",
+    "planned": "Jadwal",
+    "state_done": "selesai",
+    "state_current": "sedang berjalan",
+    "state_todo": "belum",
+    "state_failed": "berhenti",
+    "step": "Langkah {{n}}/{{total}}"
+  },
+  "reviews": {
+    "new": "Baru",
+    "badgeLabel": "Rating {{avg}} dari {{count}} ulasan",
+    "word1": "Buruk",
+    "word2": "Kurang",
+    "word3": "Cukup",
+    "word4": "Bagus",
+    "word5": "Luar biasa",
+    "pick": "Ketuk bintang",
+    "thanks": "Terima kasih atas ulasan Anda!",
+    "yours": "Ulasan Anda",
+    "car": "Mobil",
+    "driver": "Driver",
+    "hiddenByAdmin": "Ulasan ini disembunyikan admin dan tidak tampil publik.",
+    "editTitle": "Ubah ulasan",
+    "formTitle": "Bagaimana perjalanan Anda?",
+    "formText": "Penilaian Anda membantu pelanggan lain dan meningkatkan layanan kami.",
+    "rateCar": "Nilai mobil {{car}}",
+    "rateDriver": "Nilai driver {{name}}",
+    "needCar": "Pilih jumlah bintang untuk mobil.",
+    "needDriver": "Pilih jumlah bintang untuk driver.",
+    "comment": "Ulasan (opsional)",
+    "commentPh": "Ceritakan kebersihan mobil, ketepatan waktu, keramahan driver…",
+    "update": "Simpan perubahan",
+    "submit": "Kirim ulasan",
+    "modalTitle": "Ulasan {{car}}",
+    "emptyTitle": "Belum ada ulasan",
+    "emptyText": "Jadilah yang pertama memberi ulasan setelah menyewa mobil ini.",
+    "count": "{{count}} ulasan",
+    "see": "Lihat ulasan {{car}}",
+    "ask": "Beri rating",
+    "promptTitle": "Beri rating untuk {{car}}",
+    "promptText": "Perjalanan selesai. Bagaimana pengalaman Anda?"
   }
 }

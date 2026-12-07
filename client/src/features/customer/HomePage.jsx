@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR } from '../../lib/format';
-import { CarImage, CarSvg } from '../../components/ui';
+import { CarCardSkeleton, CarImage, CarSvg, RatingBadge } from '../../components/ui';
+import { useReviewSummary } from '../../lib/reviews';
 import { SearchForm } from './SearchForm';
 import { DEFAULT_CITY } from './palu';
 
@@ -13,7 +14,8 @@ export const toSearchParams = (v) => new URLSearchParams({ service: v.service, p
 export function HomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data } = useQuery({ queryKey: ['types'], queryFn: listCarTypes });
+  const { data, isLoading } = useQuery({ queryKey: ['types'], queryFn: listCarTypes });
+  const ratings = useReviewSummary();
 
   const perks = [
     { icon: Wallet, title: t('home.perk1'), text: t('home.perk1Text') },
@@ -71,7 +73,8 @@ export function HomePage() {
             <p className="text-sm text-slate-500">{t('home.fleetSubtitle')}</p>
           </div>
         </div>
-        <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        {isLoading && <CarCardSkeleton count={4} className="no-scrollbar -mx-4 flex gap-3 overflow-x-hidden px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-4 [&>div]:w-60 [&>div]:shrink-0 sm:[&>div]:w-auto" />}
+        <div className="stagger no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
           {(data || []).map((type) => {
             const from = type.priceDaily ?? type.priceDriver12h;
             return (
@@ -80,10 +83,13 @@ export function HomePage() {
                 to={`/cari?${toSearchParams({ service: type.priceDaily ? 'SELF_DRIVE' : 'WITH_DRIVER', package: type.priceDaily ? 'DAILY' : 'HOURS_12', city: DEFAULT_CITY, date: dateStrWIB(1), time: '08:00', qty: 1 })}`}
                 className="card group w-60 shrink-0 snap-start overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg sm:w-auto"
               >
-                <CarImage type={type} className="aspect-[16/9]" />
+                <div className="overflow-hidden"><CarImage type={type} className="aspect-[16/9] transition duration-500 group-hover:scale-[1.04]" /></div>
                 <div className="p-3.5">
                   <p className="text-xs font-semibold text-slate-500">{type.brand} · {t(`category.${type.category}`)}</p>
-                  <h3 className="font-bold text-slate-900 dark:text-white">{type.name}</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-slate-900 dark:text-white">{type.name}</h3>
+                    <RatingBadge summary={ratings.data?.[type.id]} />
+                  </div>
                   <div className="mt-2 flex gap-3 text-xs text-slate-500">
                     <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{type.seats}</span>
                     <span className="flex items-center gap-1"><Briefcase className="h-3.5 w-3.5" />{type.luggage}</span>

@@ -2,17 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Check, Clock3, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink, Copy, Landmark, MessageCircle, QrCode, Info } from 'lucide-react';
+import { ArrowLeft, Clock3, FileDown, CarFront, UserRound, MapPin, CreditCard, Navigation, LocateFixed, ExternalLink, Copy, Landmark, MessageCircle, QrCode, Info } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { myBooking } from '../../lib/adapters';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { CustomerDriverMap } from '../driver';
-import { Button, CarImage, ErrorNote, Modal, Spinner, StatusBadge, toast } from '../../components/ui';
+import { Button, CarImage, ErrorNote, ErrorState, Modal, OrderTimeline, Skeleton, StatusBadge, toast } from '../../components/ui';
+import { downloadInvoice } from '../../lib/reviews';
+import { ReviewSection } from './ReviewSection';
 import { mapsLink } from '../../lib/maps';
 import { waLink } from './palu';
 
-const FLOW = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'];
+const PAID_STATUSES = ['PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'];
 
 /** Instruksi bayar manual: rekening tujuan + kirim bukti ke WhatsApp admin. Admin lalu mengonfirmasi di panel. */
 function ManualPayment({ info = {}, booking }) {
@@ -175,10 +177,15 @@ export function BookingDetailPage() {
     },
   });
 
-  if (isLoading) return <Spinner />;
-  if (!b) return <ErrorNote className="m-4" error={error} />;
+  if (isLoading) return <DetailSkeleton />;
+  if (!b) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-4">
+        <ErrorState error={error || { status: 404 }} onRetry={() => refetch()} action={<Button as={Link} to="/pesanan" variant="secondary">{t('bookings.title')}</Button>} />
+      </div>
+    );
+  }
 
-  const stepIndex = FLOW.indexOf(b.status);
   const qtyUnit = b.package === 'MONTHLY' ? 'month' : b.package === 'YEARLY' ? 'year' : 'day';
   const canCancel = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED'].includes(b.status);
 
@@ -196,19 +203,10 @@ export function BookingDetailPage() {
         <StatusBadge status={b.status} />
       </div>
 
-      {/* Langkah status */}
-      {stepIndex >= 0 && (
-        <ol className="card mb-4 grid grid-cols-5 gap-1 p-3">
-          {FLOW.map((st, i) => (
-            <li key={st} className="flex flex-col items-center gap-1 text-center">
-              <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${i < stepIndex ? 'bg-brand-600 text-white' : i === stepIndex ? 'bg-brand-100 text-brand-800 ring-2 ring-brand-600 dark:bg-brand-900 dark:text-brand-100' : 'bg-slate-100 text-slate-400 dark:bg-slate-800'}`}>
-                {i < stepIndex ? <Check className="h-4 w-4" /> : i + 1}
-              </span>
-              <span className={`text-[10px] leading-tight font-semibold sm:text-xs ${i <= stepIndex ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}`}>{t(`status.${st}`)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {b.status !== 'EXPIRED' && <InvoiceButton booking={b} paid={PAID_STATUSES.includes(b.status)} />}
+
+      {/* Progres pesanan */}
+      <OrderTimeline booking={b} className="mb-4" />
 
       {/* Pembayaran */}
       {b.status === 'PENDING_PAYMENT' && (
@@ -283,6 +281,8 @@ export function BookingDetailPage() {
         </dl>
       </section>
 
+      {b.status === 'COMPLETED' && <ReviewSection booking={b} onSaved={refetch} />}
+
       {canCancel && (
         <Button variant="ghost" className="mt-4 w-full !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}>
           {t('detail.cancel')}
@@ -318,6 +318,41 @@ export function BookingDetailPage() {
         <p className="text-sm text-slate-600 dark:text-slate-300">{b.paidAt ? t('detail.cancelPaidText') : t('detail.cancelText')}</p>
         <ErrorNote className="mt-3" error={cancel.error} />
       </Modal>
+    </div>
+  );
+}
+
+/** Unduh invoice (+ perjanjian sewa bila sudah dibayar) sebagai PDF. */
+function InvoiceButton({ booking: b, paid }) {
+  const { t } = useTranslation();
+  const dl = useMutation({ mutationFn: () => downloadInvoice(b.id, b.code), onSuccess: () => toast(t('invoice.downloaded')) });
+  return (
+    <div className="mb-4">
+      <Button variant="soft" size="sm" className="w-full sm:w-auto" loading={dl.isPending} onClick={() => dl.mutate()}>
+        {!dl.isPending && <FileDown className="h-4 w-4" />} {paid ? t('invoice.downloadFull') : t('invoice.download')}
+      </Button>
+      <ErrorNote className="mt-2" error={dl.error} onRetry={() => dl.mutate()} />
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-4 sm:py-6" role="status" aria-busy="true">
+      <span className="sr-only">{t('common.loading')}</span>
+      <Skeleton className="mb-4 h-4 w-24" />
+      <div className="mb-4 flex items-end justify-between">
+        <div className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-52" /></div>
+        <Skeleton className="h-6 w-24 rounded-full" />
+      </div>
+      <div className="card mb-4 grid grid-cols-4 gap-2 p-5">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="flex flex-col items-center gap-2"><Skeleton className="h-10 w-10 rounded-full" /><Skeleton className="h-3 w-14" /></div>)}
+      </div>
+      <div className="card overflow-hidden">
+        <div className="flex gap-3 p-4"><Skeleton className="h-20 w-28 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-32" /><Skeleton className="h-5 w-40" /><Skeleton className="h-3 w-24" /></div></div>
+        {[0, 1, 2].map((i) => <div key={i} className="flex gap-3 border-t border-slate-100 p-4 dark:border-slate-800"><Skeleton className="h-4 w-4" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4" /></div></div>)}
+      </div>
     </div>
   );
 }

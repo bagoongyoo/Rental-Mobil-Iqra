@@ -30,7 +30,6 @@ const toneClass = {
   red: 'text-red-600 dark:text-red-400',
   amber: 'text-amber-600 dark:text-amber-400',
   slate: 'text-slate-900 dark:text-white',
-  amber: 'text-amber-600 dark:text-amber-400',
 };
 
 export function StatTile({ icon: Icon, label, value, tone = 'slate', hint }) {

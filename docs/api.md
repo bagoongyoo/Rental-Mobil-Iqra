@@ -140,3 +140,24 @@ Admin menghapus akun pelanggan/driver lewat `DELETE /api/users/:id`; daftar akun
 Token JWT membawa klaim `pwd` (versi kata sandi). Setiap request dicek ulang ke database: akun terhapus, diblokir, atau token sebelum ganti kata sandi langsung ditolak.
 Saluran kode diatur di `server/.env`: `OTP_EMAIL_MODE=simulate|smtp`, `OTP_WHATSAPP_MODE=simulate|fonnte` (+ `FONNTE_TOKEN`). Mode simulasi mencetak kode di terminal server.
 Kode: 6 angka, berlaku 10 menit, maks. 5x salah, kirim ulang tiap 60 detik, maks. 5 kode per jam. Saat mode simulasi (di luar production) respons berisi `devCode`.
+
+## Rating & ulasan (`/api/reviews`)
+
+| Metode | Path | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/reviews/summary` | publik | `{ [carTypeId]: { average, count } }` untuk lencana rating di kartu mobil |
+| GET | `/reviews/car-types/:id` | publik | `{ average, count, distribution, reviews[] }`, nama pelanggan disamarkan ("Budi S."), tanpa email |
+| POST | `/reviews` | pelanggan | `{ orderId, carRating 1–5, driverRating?, comment? }`. Hanya pesanan COMPLETED miliknya; pesanan dengan driver wajib `driverRating`. Kirim ulang = ubah (maks. 30 hari setelah selesai), 1 ulasan per pesanan |
+| GET | `/reviews/driver/me` | driver | nilai rata-rata & 5 ulasan terbaru untuk driver itu |
+| GET | `/reviews/admin` | admin | `?rating=&hidden=true\|false&q=`: daftar + ringkasan per driver |
+| PATCH | `/reviews/:id/visibility` | admin | `{ isHidden }`: ulasan tersembunyi tidak tampil publik & tidak dihitung rata-rata |
+
+Detail pesanan (`GET /bookings/:id`, `GET /orders/:id`) menyertakan `review`.
+
+## Invoice & perjanjian sewa PDF (`/api/invoices`)
+
+| Metode | Path | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/invoices/:orderId` | pemilik pesanan / admin | `application/pdf`. Halaman 1 invoice (cap LUNAS / BELUM DIBAYAR / DIBATALKAN / DIKEMBALIKAN); bila sudah dibayar ditambah perjanjian sewa kendaraan + kode verifikasi. `?inline=1` untuk dibuka di browser. Pelanggan lain → 404, pesanan kedaluwarsa → 400 |
+
+Teks perjanjian sewa adalah draf standar: minta klien meninjau sebelum dipakai resmi (`server/src/modules/invoices/invoice.pdf.js`).
