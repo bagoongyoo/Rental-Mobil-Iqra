@@ -269,7 +269,12 @@
     "helpMessage": "Halo admin Rental Mobil Iqra, saya {{name}} ingin bertanya.",
     "durDH": "{{d}} hari {{h}} jam",
     "durHM": "{{h}} jam {{m}} mnt",
-    "durM": "{{m}} menit"
+    "durM": "{{m}} menit",
+    "lockTitle": "Sewa lepas kunci belum bisa dipesan karena:",
+    "lockMissing": "{{doc}} belum diunggah.",
+    "lockPending": "{{doc}} masih menunggu verifikasi admin.",
+    "lockRejected": "{{doc}} ditolak admin. Unggah ulang dokumen yang jelas.",
+    "lockRejectedReason": "{{doc}} ditolak admin: {{reason}}"
   },
   "credits": {
     "link": "Kredit foto",
