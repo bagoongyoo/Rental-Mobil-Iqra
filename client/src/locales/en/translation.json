@@ -11,7 +11,8 @@
     "previous": "Previous",
     "notFound": "Not found",
     "networkError": "Can't reach the server. Check your internet connection.",
-    "close": "Close"
+    "close": "Close",
+    "loading": "Loading…"
   },
   "nav": {
     "home": "Home",
@@ -163,7 +164,8 @@
     "soldOut": "Sold out",
     "choose": "Select",
     "emptyTitle": "No matching cars yet",
-    "emptyText": "Try another date, city or package."
+    "emptyText": "Try another date, city or package.",
+    "changeSearch": "Change search"
   },
   "checkout": {
     "title": "Complete your booking",
@@ -216,7 +218,9 @@
     "history": "History",
     "empty": "No bookings yet",
     "emptyText": "Bookings you make will show up here.",
-    "bookNow": "Find a car"
+    "bookNow": "Find a car",
+    "emptyHistory": "No history yet",
+    "emptyHistoryText": "Completed, cancelled or expired bookings will appear here."
   },
   "dashboard": {
     "greetMorning": "Good morning",
@@ -364,7 +368,9 @@
     "nav": {
       "tasks": "Tasks",
       "profile": "Profile",
-      "logout": "Log out"
+      "logout": "Log out",
+      "attendance": "Check-in",
+      "history": "History"
     },
     "offline": {
       "banner": "Connection lost. Tasks & data sending are paused.",
@@ -563,6 +569,10 @@
       "photosRequired": "License photo and selfie are required.",
       "notImage": "The selected file must be an image.",
       "registered": "Registration sent! Your account is active once an admin approves it."
+    },
+    "rating": {
+      "title": "Your rating",
+      "empty": "No ratings from customers yet."
     }
   },
   "admin": {
@@ -577,7 +587,8 @@
       "more": "More",
       "account": "My account",
       "attendance": "Attendance check",
-      "payments": "Payments"
+      "payments": "Payments",
+      "reviews": "Reviews"
     },
     "newPaidOrder": "Booking {{code}} has been paid",
     "todoAssign_one": "{{count}} booking needs a car & driver",
@@ -748,7 +759,8 @@
       "mapSub": "Live driver positions",
       "accountSub": "Profile and change password",
       "attendanceSub": "Match driver attendance photos with profiles",
-      "paymentsSub": "Monitor QRIS payments & payment proof"
+      "paymentsSub": "Monitor QRIS payments & payment proof",
+      "reviewsSub": "Car & driver ratings from customers"
     },
     "greet": {
       "morning": "Good morning",
@@ -975,6 +987,25 @@
       "hideRaw": "Hide raw data",
       "noEvents": "No history yet.",
       "financeNote": "Income is recorded in Finance automatically."
+    },
+    "reviews": {
+      "total": "Total reviews",
+      "carAvg": "Car average",
+      "driverAvg": "Driver average",
+      "byDriver": "Rating per driver",
+      "search": "Search code, customer, car, review…",
+      "all": "All",
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "allStars": "All stars",
+      "empty": "No reviews yet",
+      "emptyText": "Reviews appear after customers rate completed bookings.",
+      "hide": "Hide",
+      "show": "Show",
+      "confirmHide": "Hide this review from public pages? The average rating will be recalculated.",
+      "hiddenToast": "Review hidden",
+      "shownToast": "Review visible again",
+      "fromCustomer": "Customer review"
     }
   },
   "security": {
@@ -1192,5 +1223,87 @@
         }
       ]
     }
+  },
+  "errors": {
+    "offlineTitle": "You are offline",
+    "authTitle": "Session ended",
+    "authText": "Please sign in again to continue.",
+    "forbiddenTitle": "No access",
+    "forbiddenText": "This page is not available for your account.",
+    "notFoundTitle": "Not found",
+    "notFoundText": "It may have been deleted or the link is wrong.",
+    "tooManyTitle": "Too many attempts",
+    "tooManyText": "Please wait a moment and try again.",
+    "serverTitle": "Server problem",
+    "serverText": "It's not your fault. Please try again shortly.",
+    "genericTitle": "Something went wrong",
+    "genericText": "The request could not be processed. Please try again.",
+    "retry": "Try again"
+  },
+  "invoice": {
+    "download": "Download invoice (PDF)",
+    "downloadFull": "Download invoice & rental contract (PDF)",
+    "downloaded": "Invoice downloaded"
+  },
+  "timeline": {
+    "title": "Booking progress",
+    "booked": "Booked",
+    "paid": "Paid",
+    "pickup": "Picked up",
+    "handover": "Handed over",
+    "done": "Completed",
+    "CANCELLED": "Cancelled",
+    "EXPIRED": "Expired",
+    "REFUNDED": "Refunded",
+    "CANCELLED_text": "This booking was cancelled.",
+    "EXPIRED_text": "The payment deadline passed, so the booking was cancelled automatically.",
+    "REFUNDED_text": "The payment for this booking has been refunded.",
+    "hintPay": "Complete the payment before the deadline.",
+    "hintAssign": "Payment received. Admin is preparing the car and driver.",
+    "hintReadySelf": "Car is ready and will be handed over on schedule.",
+    "hintReadyDriver": "Car and driver are ready to pick you up on schedule.",
+    "hintOngoingSelf": "You are using the car. Have a safe trip!",
+    "hintOngoingDriver": "The driver has picked you up, trip in progress.",
+    "planned": "Scheduled",
+    "state_done": "done",
+    "state_current": "in progress",
+    "state_todo": "not yet",
+    "state_failed": "stopped",
+    "step": "Step {{n}}/{{total}}"
+  },
+  "reviews": {
+    "new": "New",
+    "badgeLabel": "Rated {{avg}} from {{count}} reviews",
+    "word1": "Poor",
+    "word2": "Fair",
+    "word3": "Okay",
+    "word4": "Good",
+    "word5": "Excellent",
+    "pick": "Tap a star",
+    "thanks": "Thank you for your review!",
+    "yours": "Your review",
+    "car": "Car",
+    "driver": "Driver",
+    "hiddenByAdmin": "This review was hidden by admin and is not public.",
+    "editTitle": "Edit review",
+    "formTitle": "How was your trip?",
+    "formText": "Your rating helps other customers and improves our service.",
+    "rateCar": "Rate the {{car}}",
+    "rateDriver": "Rate driver {{name}}",
+    "needCar": "Choose a star rating for the car.",
+    "needDriver": "Choose a star rating for the driver.",
+    "comment": "Review (optional)",
+    "commentPh": "Tell us about cleanliness, punctuality, the driver…",
+    "update": "Save changes",
+    "submit": "Submit review",
+    "modalTitle": "{{car}} reviews",
+    "emptyTitle": "No reviews yet",
+    "emptyText": "Be the first to review after renting this car.",
+    "count_one": "{{count}} review",
+    "count_other": "{{count}} reviews",
+    "see": "See reviews for {{car}}",
+    "ask": "Rate it",
+    "promptTitle": "Rate your {{car}}",
+    "promptText": "Trip completed. How was it?"
   }
 }

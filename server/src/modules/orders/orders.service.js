@@ -37,6 +37,7 @@ const ORDER_INCLUDE = {
     },
   },
   payment: true,
+  review: true,
 };
 
 function canTransitionStatus(currentStatus, nextStatus) {

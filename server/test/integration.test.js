@@ -350,3 +350,85 @@ describe('Webhook Sumopod (QRIS)', () => {
     assert.equal((await prisma.order.findUnique({ where: { id: o.id } })).status, 'PAID');
   });
 });
+
+describe('Rating & ulasan', () => {
+  /** Pesanan dengan driver yang sudah selesai (dibayar → ditugaskan → berjalan → selesai). */
+  async function completedOrder(days) {
+    const cust = await customer();
+    const o = (await call('/bookings', { method: 'POST', token: cust.token, body: bookingBody(typeTwo.id, slot(days)) })).json.data;
+    await paymentsService.markPaid(o.id);
+    await prisma.order.update({ where: { id: o.id }, data: { status: 'COMPLETED', driverId: drivers[0].id } });
+    return { cust, o };
+  }
+
+  test('hanya pesanan selesai milik sendiri; driver wajib dinilai; ulasan bisa diubah tanpa dobel', async () => {
+    const { cust, o } = await completedOrder(60);
+    const other = await customer();
+    // Pesanan orang lain → 404; pesanan belum selesai → 400.
+    assert.equal((await call('/reviews', { method: 'POST', token: other.token, body: { orderId: o.id, carRating: 5, driverRating: 5 } })).status, 404);
+    const pending = (await call('/bookings', { method: 'POST', token: cust.token, body: bookingBody(typeTwo.id, slot(62)) })).json.data;
+    assert.equal((await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: pending.id, carRating: 5 } })).status, 400);
+    // Pesanan dengan driver tanpa nilai driver → 400; bintang di luar 1–5 → 400.
+    assert.equal((await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: o.id, carRating: 5 } })).status, 400);
+    assert.equal((await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: o.id, carRating: 6, driverRating: 5 } })).status, 400);
+    // Driver & admin tidak boleh menulis ulasan pelanggan.
+    const driverToken = await login('driver1@contoh.test', 'Admin2026aman');
+    assert.equal((await call('/reviews', { method: 'POST', token: driverToken, body: { orderId: o.id, carRating: 5, driverRating: 5 } })).status, 403);
+
+    const ok = await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: o.id, carRating: 4, driverRating: 5, comment: 'Mobil bersih' } });
+    assert.equal(ok.status, 201, JSON.stringify(ok.json));
+    const edit = await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: o.id, carRating: 5, driverRating: 4, comment: 'Mantap' } });
+    assert.equal(edit.status, 201);
+    assert.equal(await prisma.review.count({ where: { orderId: o.id } }), 1);
+
+    const pub = await call(`/reviews/car-types/${typeTwo.id}`);
+    assert.equal(pub.status, 200);
+    assert.equal(pub.json.data.count, 1);
+    assert.equal(pub.json.data.average, 5);
+    assert.equal(pub.json.data.reviews[0].customerName, 'Pelanggan U.'); // nama disamarkan
+    assert.equal(pub.json.data.reviews[0].customer, undefined); // email tidak bocor
+    const summary = await call('/reviews/summary');
+    assert.equal(summary.json.data[typeTwo.id].count, 1);
+
+    const mine = await call('/reviews/driver/me', { token: driverToken });
+    assert.equal(mine.json.data.average, 4);
+  });
+
+  test('admin menyembunyikan ulasan → hilang dari publik & rata-rata; pelanggan tidak bisa', async () => {
+    const { cust, o } = await completedOrder(64);
+    const r = await call('/reviews', { method: 'POST', token: cust.token, body: { orderId: o.id, carRating: 1, driverRating: 1, comment: 'spam spam' } });
+    const before = (await call(`/reviews/car-types/${typeTwo.id}`)).json.data.count;
+    assert.equal((await call(`/reviews/${r.json.data.id}/visibility`, { method: 'PATCH', token: cust.token, body: { isHidden: true } })).status, 403);
+    assert.equal((await call(`/reviews/${r.json.data.id}/visibility`, { method: 'PATCH', token: adminToken, body: { isHidden: true } })).status, 200);
+    const after = (await call(`/reviews/car-types/${typeTwo.id}`)).json.data;
+    assert.equal(after.count, before - 1);
+    assert.ok(after.reviews.every((x) => x.comment !== 'spam spam'));
+    const admin = await call('/reviews/admin?hidden=true', { token: adminToken });
+    assert.ok(admin.json.data.reviews.some((x) => x.id === r.json.data.id));
+  });
+});
+
+describe('Invoice PDF', () => {
+  test('pemilik & admin mengunduh PDF; pelanggan lain 404; tanpa login 401', async () => {
+    const cust = await customer();
+    const o = (await call('/bookings', { method: 'POST', token: cust.token, body: bookingBody(typeTwo.id, slot(66)) })).json.data;
+    await paymentsService.markPaid(o.id);
+    const get = (token) => fetch(`${base}/api/invoices/${o.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+
+    const res = await get(cust.token);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    assert.match(res.headers.get('content-disposition'), new RegExp(`Invoice-${o.orderCode}\.pdf`));
+    const buf = Buffer.from(await res.arrayBuffer());
+    assert.equal(buf.subarray(0, 5).toString(), '%PDF-');
+    // Sudah dibayar → invoice + perjanjian sewa (≥ 2 halaman).
+    assert.ok((buf.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 2);
+
+    assert.equal((await get(adminToken)).status, 200);
+    const other = await customer();
+    assert.equal((await get(other.token)).status, 404);
+    assert.equal((await get(null)).status, 401);
+    const driverToken = await login('driver2@contoh.test', 'Admin2026aman');
+    assert.equal((await get(driverToken)).status, 403);
+  });
+});

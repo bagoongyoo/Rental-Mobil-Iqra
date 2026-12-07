@@ -17,7 +17,7 @@ const sizes = {
 export function Button({ variant = 'primary', size = 'md', loading, className = '', children, disabled, as: Tag = 'button', ...props }) {
   return (
     <Tag
-      className={`inline-flex shrink-0 items-center justify-center font-semibold whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`btn-press inline-flex shrink-0 items-center justify-center font-semibold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={Tag === 'button' ? disabled || loading : undefined}
       {...props}
     >

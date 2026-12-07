@@ -6,13 +6,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   AlarmClock, CalendarClock, CarFront, ChevronRight, CircleCheck, CreditCard, KeyRound, Lock, MapPin, MessageCircle,
-  Navigation, Phone, ReceiptText, RotateCcw, ShieldAlert, ShieldCheck, SlidersHorizontal, UserRound, Wallet,
+  Navigation, Phone, ReceiptText, RotateCcw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Star, UserRound, Wallet,
 } from 'lucide-react';
 import { myDashboard } from '../../lib/adapters';
 import { useAuth } from '../../lib/auth';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
-import { Badge, Button, CarImage, ErrorNote, Spinner, StatusBadge } from '../../components/ui';
+import { Badge, Button, CarImage, ErrorState, OrderProgress, Skeleton, StatusBadge } from '../../components/ui';
 import { toSearchParams } from './HomePage';
 import { DEFAULT_CITY, REGION_LABEL, waLink } from './palu';
 import { useSite } from '../../lib/site';
@@ -59,7 +59,7 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
-  const { data, isLoading, error } = useQuery({ queryKey: ['customer-dashboard'], queryFn: myDashboard, refetchInterval: 60_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['customer-dashboard'], queryFn: myDashboard, refetchInterval: 60_000 });
 
   // Status pesanan berubah (dibayar, unit ditugaskan, mulai, selesai) -> muat ulang ringkasan.
   useOrderUpdates(() => {
@@ -101,11 +101,12 @@ export function DashboardPage() {
       </section>
 
       <div className="relative mx-auto -mt-10 max-w-5xl px-4">
-        {isLoading && <div className="card"><Spinner /></div>}
-        <ErrorNote error={error} />
+        {isLoading && <DashboardSkeleton />}
+        {!data && error && <div className="card"><ErrorState error={error} onRetry={() => refetch()} /></div>}
         {data && (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-            <div className="space-y-4">
+            <div className="stagger space-y-4">
+              {data.recent.filter((b) => b.status === 'COMPLETED' && !b.review).slice(0, 1).map((b) => <ReviewPromptCard key={b.id} booking={b} />)}
               {data.pendingPayment.map((b) => <PendingPaymentCard key={b.id} booking={b} />)}
               {data.current ? <CurrentRentalCard booking={data.current} /> : data.upcoming[0] ? <UpcomingCard booking={data.upcoming[0]} /> : <NoTripCard hasPending={data.pendingPayment.length > 0} />}
               {data.current && data.upcoming[0] && <UpcomingCard booking={data.upcoming[0]} compact />}
@@ -113,7 +114,7 @@ export function DashboardPage() {
               <QuickBook docsApproved={docsApproved} last={data.lastCompleted} />
               <RecentBookings list={data.recent} />
             </div>
-            <aside className="space-y-4">
+            <aside className="stagger space-y-4">
               <VerificationCard docs={docs} approved={docsApproved} />
               <ProfileCard user={user} complete={data.profileComplete} memberSince={data.stats.memberSince} />
               <HelpCard name={user.name} />
@@ -122,6 +123,40 @@ export function DashboardPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]" role="status" aria-busy="true">
+      <div className="space-y-4">
+        <div className="card space-y-3 p-4">
+          <Skeleton className="h-4 w-40" />
+          <div className="flex gap-3"><Skeleton className="h-20 w-28 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-5 w-1/2" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/3" /></div></div>
+          <Skeleton className="h-2 w-full rounded-full" />
+        </div>
+        <div className="card space-y-3 p-4"><Skeleton className="h-4 w-32" /><div className="grid grid-cols-2 gap-2"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-24 rounded-xl" /></div></div>
+      </div>
+      <div className="space-y-4">
+        {[0, 1].map((i) => <div key={i} className="card space-y-2 p-4"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-2/3" /></div>)}
+      </div>
+    </div>
+  );
+}
+
+/** Ajak memberi rating untuk pesanan selesai yang belum diulas. */
+function ReviewPromptCard({ booking: b }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={`/pesanan/${b.id}`} className="card lift flex items-center gap-3 overflow-hidden bg-gradient-to-r from-sun-300/30 to-transparent p-4 dark:from-sun-500/15">
+      <span className="anim-float grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sun-400 text-slate-900"><Sparkles className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold text-slate-900 dark:text-white">{t('reviews.promptTitle', { car: b.carType.name })}</span>
+        <span className="block text-sm text-slate-600 dark:text-slate-300">{t('reviews.promptText')}</span>
+      </span>
+      <span className="hidden items-center gap-0.5 text-sun-400 sm:flex" aria-hidden>{[1, 2, 3, 4, 5].map((i) => <Star key={i} className="h-4 w-4 fill-current" />)}</span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+    </Link>
   );
 }
 
@@ -225,7 +260,7 @@ function UpcomingCard({ booking: b, compact }) {
 
   if (compact) {
     return (
-      <Link to={`/pesanan/${b.id}`} className="card flex items-center gap-3 p-3 transition hover:shadow-md">
+      <Link to={`/pesanan/${b.id}`} className="card lift flex items-center gap-3 p-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"><CalendarClock className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{b.carType.name}</p>
@@ -244,6 +279,7 @@ function UpcomingCard({ booking: b, compact }) {
       </div>
       <div className="p-4">
         <p className="text-2xl font-extrabold text-brand-700 first-letter:uppercase dark:text-brand-400">{t('dashboard.startsIn', { time: relative(b.startAt, now) })}</p>
+        <OrderProgress booking={b} className="mt-2" />
         <div className="mt-3 flex gap-3">
           <CarImage type={b.carType} className="h-16 w-24 shrink-0 rounded-xl" />
           <div className="min-w-0 text-sm">

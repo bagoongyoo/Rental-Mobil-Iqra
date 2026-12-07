@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { FormGuard, Spinner, Toaster } from '../components/ui';
+import { ErrorBoundary, FormGuard, Spinner, Toaster } from '../components/ui';
 import { RequireRole } from './RequireRole';
 import { CustomerLayout } from './CustomerLayout';
 import { HomePage } from '../features/customer/HomePage';
@@ -32,7 +32,14 @@ const AdminApp = lazy(() => import('../features/admin'));
 const ForgotPasswordPage = lazy(() => import('../features/account/AccountSecurity').then((m) => ({ default: m.ForgotPasswordPage })));
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Error 4xx (tidak ditemukan, tidak berhak, data salah) tidak akan berubah bila diulang: langsung tampilkan pesannya.
+      retry: (count, error) => !(error?.status >= 400 && error.status < 500) && count < 1,
+      refetchOnWindowFocus: false,
+    },
+  },
 });
 
 export function App() {
@@ -41,6 +48,7 @@ export function App() {
       <BrowserRouter>
         <Toaster />
         <FormGuard />
+        <ErrorBoundary>
         <Suspense fallback={<Spinner className="min-h-dvh items-center" />}>
           <Routes>
             <Route element={<CustomerLayout />}>
@@ -68,6 +76,7 @@ export function App() {
             <Route path="admin/*" element={<RequireRole role="ADMIN"><AdminApp /></RequireRole>} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   );
