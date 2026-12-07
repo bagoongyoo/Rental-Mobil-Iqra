@@ -21,21 +21,18 @@ export const usePrefs = create(
         set({ theme });
       },
       setLang: (lang) => {
-        const apply = () => {
-          i18n.changeLanguage(lang);
+        const apply = async () => {
+          await i18n.changeLanguage(lang);
           document.documentElement.lang = lang;
           set({ lang });
+          // Beri React waktu menampilkan teks baru sebelum browser mengambil gambar "sesudah".
+          await new Promise((r) => setTimeout(r, 30));
         };
-        // Transisi hanya pada teks: huruf memudar, bahasa berganti, huruf muncul lagi.
-        // Ikon, gambar, latar, dan tata letak tidak ikut memudar.
-        const root = document.documentElement;
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || root.classList.contains('lang-switch')) return apply();
-        root.classList.add('lang-switch', 'lang-out');
-        setTimeout(() => {
-          apply();
-          root.classList.remove('lang-out');
-          setTimeout(() => root.classList.remove('lang-switch'), 260);
-        }, 80);
+        // View Transition: browser memudarkan gambar sebelum → sesudah di GPU (halus, tidak patah-patah).
+        // Bagian yang tidak berubah (ikon, latar, foto, logo) terlihat diam; hanya teks yang berganti.
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!document.startViewTransition || reduce) return apply();
+        document.startViewTransition(apply);
       },
     }),
     {
