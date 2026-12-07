@@ -113,7 +113,7 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.3fr_1fr_0.8fr_1fr_0.8fr_auto] lg:items-end">
         <div className="col-span-2 lg:col-span-1">
           <label htmlFor="search-city" className="field-label">{t('search.city')}</label>
-          <Select id="search-city" icon={MapPin} value={v.city} options={cities.map((c) => ({ value: c, label: c }))} onChange={(city) => setV((s) => ({ ...s, city }))} />
+          <Select hideChevron id="search-city" icon={MapPin} value={v.city} options={cities.map((c) => ({ value: c, label: c }))} onChange={(city) => setV((s) => ({ ...s, city }))} />
         </div>
         <div>
           <label htmlFor="search-date" className="field-label">{t('search.date')}</label>
@@ -125,7 +125,7 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
         </div>
         <div>
           <label htmlFor="search-package" className="field-label">{t('search.package')}</label>
-          <Select
+          <Select hideChevron
             id="search-package"
             swapKey={v.service}
             swapDir={v.service === 'SELF_DRIVE' ? 1 : -1}
@@ -136,7 +136,7 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
         </div>
         <div>
           <label htmlFor="search-duration" className="field-label">{t('search.duration')}</label>
-          <Select
+          <Select hideChevron
             id="search-duration"
             align="right"
             value={v.qty}

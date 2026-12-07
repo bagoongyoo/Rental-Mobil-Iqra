@@ -13,7 +13,7 @@ import { Check, ChevronDown } from 'lucide-react';
  * @param {'left'|'right'} [align]  sisi panel menempel (pakai 'right' untuk kolom di tepi kanan)
  * @param {boolean} [required]  wajib dipilih (nilai '' dianggap belum dipilih)
  */
-export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', swapKey, swapDir = 1, ...aria }) {
+export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', swapKey, swapDir = 1, hideChevron = false, ...aria }) {
   const autoId = useId();
   const buttonId = id || autoId;
   const listId = `${buttonId}-list`;
@@ -109,7 +109,7 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
             {selected?.label}
           </span>
         </span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180 text-brand-600' : ''}`} />
+        {!hideChevron && <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180 text-brand-600' : ''}`} />}
       </button>
       {/* Wajib dipilih: input tak terlihat supaya ikut validasi form (lihat FormGuard). */}
       {required && (
