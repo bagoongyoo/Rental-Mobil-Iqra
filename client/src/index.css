@@ -335,6 +335,50 @@ dialog[open]::backdrop {
   display: none;
 }
 
+/* Latar hero interaktif: 3 cahaya warna yang melayang pelan + bergeser mengikuti kursor / gulir.
+   Lapisan luar = geser karena pengguna (--mx/--my, -1..1), ::before = gerak melayang otomatis. */
+.interactive-bg {
+  --mx: 0;
+  --my: 0;
+}
+.ibg-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  transform: translate3d(calc(var(--mx) * var(--dx)), calc(var(--my) * var(--dy)), 0);
+}
+.ibg-blob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glow);
+  animation: ibg-drift var(--drift, 16s) ease-in-out infinite alternate;
+}
+.ibg-a { /* kuning hangat, kanan atas */
+  --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.30), transparent);
+  --dx: 46px; --dy: 30px; --drift: 17s;
+  width: 46rem; height: 30rem; top: -14rem; right: -14rem;
+}
+.ibg-b { /* hijau terang, kiri bawah */
+  --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.60), transparent);
+  --dx: -38px; --dy: -26px; --drift: 21s;
+  width: 40rem; height: 28rem; bottom: -16rem; left: -12rem;
+}
+.ibg-c { /* mint lembut, tengah */
+  --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.20), transparent);
+  --dx: 70px; --dy: 44px; --drift: 13s;
+  width: 26rem; height: 26rem; top: 18%; left: 38%;
+}
+@keyframes ibg-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, -4%, 0) scale(1.06); }
+  100% { transform: translate3d(-4%, 3%, 0) scale(0.97); }
+}
+.ibg-paused .ibg-blob::before {
+  animation-play-state: paused;
+}
+
 /* Nilai Paket ikut bergeser saat layanan diganti (durasi & kurva sama dengan sorotan layanan) */
 .select-value-swap {
   animation: value-swap var(--service-dur) var(--service-ease) backwards;
@@ -391,7 +435,7 @@ html.theme-vt::view-transition-new(root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .select-value-swap, .anim-empty-icon, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .ibg-blob::before, .select-value-swap, .anim-empty-icon, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }

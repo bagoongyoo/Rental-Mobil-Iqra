@@ -12,7 +12,7 @@ import { myDashboard } from '../../lib/adapters';
 import { useAuth } from '../../lib/auth';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
-import { Badge, Button, CarImage, ErrorState, OrderProgress, Skeleton, StatusBadge } from '../../components/ui';
+import { Badge, Button, CarImage, ErrorState, OrderProgress, Skeleton, StatusBadge, InteractiveBackdrop } from '../../components/ui';
 import { toSearchParams } from './HomePage';
 import { DEFAULT_CITY, REGION_LABEL, waLink } from './palu';
 import { useSite } from '../../lib/site';
@@ -76,7 +76,7 @@ export function DashboardPage() {
     <div className="pb-6">
       {/* Sapaan + statistik */}
       <section className="relative overflow-hidden bg-brand-800 text-white dark:bg-brand-950">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_110%_-20%,rgba(245,184,61,0.22),transparent_60%),radial-gradient(30rem_18rem_at_-10%_130%,rgba(21,150,118,0.55),transparent_60%)]" />
+        <InteractiveBackdrop />
         <div className="relative mx-auto max-w-5xl px-4 pt-5 pb-16 sm:pt-8">
           <p className="text-sm text-brand-100/90">{t(`dashboard.${greet}`)},</p>
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{user.name}</h1>

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR, wibToISO } from '../../lib/format';
-import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge } from '../../components/ui';
+import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop } from '../../components/ui';
 import { useReviewSummary } from '../../lib/reviews';
 import { SearchForm } from './SearchForm';
 import { DEFAULT_CITY } from './palu';
@@ -123,7 +123,7 @@ export function HomePage() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden bg-brand-800 text-white dark:bg-brand-950">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_30rem_at_110%_-10%,rgba(245,184,61,0.22),transparent_60%),radial-gradient(40rem_25rem_at_-10%_120%,rgba(21,150,118,0.55),transparent_60%)]" />
+        <InteractiveBackdrop />
         <div className="relative mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-28 sm:pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pb-36">
           <div>
             <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/15">
