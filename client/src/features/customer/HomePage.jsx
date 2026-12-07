@@ -27,7 +27,8 @@ function closeFaqAnimated(e) {
 
 /**
  * Deretan geser horizontal (semua ukuran layar). Di desktop, roda mouse saat kursor di atas deretan
- * menggeser ke samping; di ujung deretan, roda kembali menggulir halaman seperti biasa.
+ * hanya menggeser ke samping; halaman tidak ikut menggulir walau deretan sudah mentok, kecuali kursor
+ * keluar dari deretan.
  */
 function HorizontalScroller({ children, className = '', label }) {
   const { t } = useTranslation();
@@ -49,12 +50,9 @@ function HorizontalScroller({ children, className = '', label }) {
       if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; // geser horizontal asli / zoom: biarkan
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 0) return;
-      const delta = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
-      const atStart = el.scrollLeft <= 0 && delta < 0;
-      const atEnd = el.scrollLeft >= max - 1 && delta > 0;
-      if (atStart || atEnd) return; // di ujung: lanjut gulir halaman
+      // Kursor di atas deretan: roda selalu untuk geser samping (mentok pun halaman tidak ikut bergulir).
       e.preventDefault();
-      el.scrollLeft += delta;
+      el.scrollLeft += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('scroll', update, { passive: true });
@@ -73,11 +71,10 @@ function HorizontalScroller({ children, className = '', label }) {
     const el = ref.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
   };
-  const fade = `${edge.start ? '' : 'fade-start'} ${edge.end ? '' : 'fade-end'}`;
 
   return (
     <div className="group/scroller relative">
-      <div ref={ref} role="region" aria-label={label} tabIndex={0} className={`h-scroller ${fade} ${className}`}>
+      <div ref={ref} role="region" aria-label={label} tabIndex={0} className={`h-scroller ${className}`}>
         {children}
       </div>
       {/* Tombol geser untuk desktop/tablet dengan mouse */}
