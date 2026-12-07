@@ -92,7 +92,7 @@ export function TimePicker({ value, onChange, step = 15, min, id, className = ''
         <div
           role="dialog"
           aria-label={t('timePicker.choose')}
-          className="absolute top-full right-0 z-30 mt-2 w-52 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 sm:right-auto sm:left-0 dark:border-slate-700 dark:bg-slate-900"
+          className="dropdown-pop origin-top-right sm:origin-top-left absolute top-full right-0 z-30 mt-2 w-52 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 sm:right-auto sm:left-0 dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
             <span>{t('timePicker.hour')}</span>

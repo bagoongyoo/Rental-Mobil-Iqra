@@ -110,7 +110,7 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
           id={listId}
           role="listbox"
           aria-labelledby={buttonId}
-          className={`no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`dropdown-pop dropdown-items no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}
         >
           {options.map((o, i) => {
             const isSelected = o.value === value;

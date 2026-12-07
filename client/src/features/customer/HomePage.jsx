@@ -129,7 +129,7 @@ export function HomePage() {
         <h2 className="mb-4 text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-white">{t('home.faqTitle')}</h2>
         <div className="card divide-y divide-slate-100 dark:divide-slate-800">
           {faqs.map((f) => (
-            <details key={f.q} className="group px-4 py-3">
+            <details key={f.q} className="faq-item group px-4 py-3">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-slate-900 dark:text-white">
                 {f.q}
                 <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" />

@@ -280,8 +280,36 @@ dialog[open]::backdrop {
   to { transform: none; opacity: 1; }
 }
 
+
+/* Dropdown (Select, kalender, jam, kode negara): memudar + membesar dari tombol, opsi muncul berurutan */
+.dropdown-pop {
+  animation: dropdown-in 0.2s var(--ease-out) both;
+}
+.dropdown-items > * {
+  animation: dropdown-item-in 0.22s var(--ease-out) backwards;
+}
+.dropdown-items > *:nth-child(1) { animation-delay: 20ms; }
+.dropdown-items > *:nth-child(2) { animation-delay: 40ms; }
+.dropdown-items > *:nth-child(3) { animation-delay: 60ms; }
+.dropdown-items > *:nth-child(4) { animation-delay: 80ms; }
+.dropdown-items > *:nth-child(5) { animation-delay: 100ms; }
+.dropdown-items > *:nth-child(6) { animation-delay: 120ms; }
+.dropdown-items > *:nth-child(n + 7) { animation-delay: 140ms; }
+/* FAQ: jawaban turun lembut saat dibuka */
+.faq-item[open] > :not(summary) {
+  animation: dropdown-item-in 0.28s var(--ease-out) both;
+}
+@keyframes dropdown-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dropdown-item-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .anim-fade-up, .anim-fade-in, .stagger > *, .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .dropdown-pop, .dropdown-items > *, .faq-item[open] > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > *, .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
