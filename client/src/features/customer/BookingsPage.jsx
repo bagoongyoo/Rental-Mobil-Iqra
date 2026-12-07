@@ -31,11 +31,11 @@ export function BookingsPage() {
       {!data && <ErrorState error={error} onRetry={() => refetch()} />}
       {data && list.length === 0 && (
         tab === 'active' ? (
-          <EmptyState icon={ReceiptText} title={t('bookings.empty')} action={<Button as={Link} to="/">{t('bookings.bookNow')}</Button>}>
+          <EmptyState key="empty-active" icon={ReceiptText} title={t('bookings.empty')} action={<Button as={Link} to="/">{t('bookings.bookNow')}</Button>}>
             {t('bookings.emptyText')}
           </EmptyState>
         ) : (
-          <EmptyState icon={History} title={t('bookings.emptyHistory')}>{t('bookings.emptyHistoryText')}</EmptyState>
+          <EmptyState key="empty-history" icon={History} title={t('bookings.emptyHistory')}>{t('bookings.emptyHistoryText')}</EmptyState>
         )
       )}
       <div key={tab} className="stagger space-y-3">

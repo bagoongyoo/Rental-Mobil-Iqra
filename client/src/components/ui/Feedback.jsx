@@ -83,16 +83,17 @@ export function CarCardSkeleton({ count = 3, className = '' }) {
 
 export function EmptyState({ icon: Icon = Inbox, title, children, action, className = '' }) {
   return (
-    <div className={`anim-fade-up flex flex-col items-center px-6 py-12 text-center ${className}`}>
-      <div className="relative mb-4">
+    <div className={`flex flex-col items-center px-6 py-12 text-center ${className}`}>
+      {/* Ikon muncul membesar, lalu judul, keterangan, dan tombol menyusul berurutan */}
+      <div className="anim-empty-icon relative mb-4">
         <span className="absolute inset-0 animate-ping-slow rounded-3xl bg-brand-200/50 dark:bg-brand-800/30" aria-hidden />
         <div className="anim-float relative grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-brand-200/70 dark:from-brand-950 dark:to-brand-900 dark:text-brand-300 dark:ring-brand-800">
           <Icon className="h-7 w-7" />
         </div>
       </div>
-      <p className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</p>
-      {children && <p className="mt-1 max-w-sm text-sm leading-relaxed text-slate-500">{children}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      <p className="anim-fade-up text-base font-bold text-slate-900 dark:text-slate-100" style={{ animationDelay: '90ms' }}>{title}</p>
+      {children && <p className="anim-fade-up mt-1 max-w-sm text-sm leading-relaxed text-slate-500" style={{ animationDelay: '150ms' }}>{children}</p>}
+      {action && <div className="anim-fade-up mt-5" style={{ animationDelay: '210ms' }}>{action}</div>}
     </div>
   );
 }
