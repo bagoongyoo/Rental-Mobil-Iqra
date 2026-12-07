@@ -133,16 +133,16 @@
   animation: fade-in 0.3s ease-out both;
 }
 /* Anak-anak muncul berurutan */
-.stagger > * {
+.stagger > :not(dialog) {
   animation: fade-up 0.42s var(--ease-out) backwards;
 }
-.stagger > *:nth-child(1) { animation-delay: 0ms; }
-.stagger > *:nth-child(2) { animation-delay: 50ms; }
-.stagger > *:nth-child(3) { animation-delay: 100ms; }
-.stagger > *:nth-child(4) { animation-delay: 150ms; }
-.stagger > *:nth-child(5) { animation-delay: 200ms; }
-.stagger > *:nth-child(6) { animation-delay: 250ms; }
-.stagger > *:nth-child(n + 7) { animation-delay: 300ms; }
+.stagger > :not(dialog):nth-child(1) { animation-delay: 0ms; }
+.stagger > :not(dialog):nth-child(2) { animation-delay: 50ms; }
+.stagger > :not(dialog):nth-child(3) { animation-delay: 100ms; }
+.stagger > :not(dialog):nth-child(4) { animation-delay: 150ms; }
+.stagger > :not(dialog):nth-child(5) { animation-delay: 200ms; }
+.stagger > :not(dialog):nth-child(6) { animation-delay: 250ms; }
+.stagger > :not(dialog):nth-child(n + 7) { animation-delay: 300ms; }
 
 /* Kartu yang bisa diklik: terangkat sedikit saat disorot/ditekan */
 .lift {
@@ -327,7 +327,7 @@ dialog[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > *, .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }

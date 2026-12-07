@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, CarFront, ChevronRight, CircleAlert, FileCheck2, PlayCircle, TrendingDown, TrendingUp, UserCheck, Wallet, Wrench, ScanFace } from 'lucide-react';
-import { ErrorNote, Spinner, StatusBadge, Badge } from '../../components/ui';
+import { ErrorNote, StatusBadge, Badge, Skeleton } from '../../components/ui';
 import { formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { getDashboard } from './adminApi';
@@ -13,7 +13,7 @@ export function AdminDashboardPage() {
   const user = useAuth((s) => s.user);
   const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: getDashboard, refetchInterval: 60_000 });
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <AdminDashboardSkeleton />;
   if (error) return <ErrorNote error={error} />;
 
   const { todo, stats, month, latestOrders, serviceReminders } = data;
@@ -36,7 +36,7 @@ export function AdminDashboardPage() {
       </div>
 
       {tasks.length > 0 ? (
-        <section className="space-y-2">
+        <section className="stagger space-y-2">
           {tasks.map((x) => (
             <Link key={x.to} to={x.to} className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
               <x.icon className="h-5 w-5 shrink-0" />
@@ -51,7 +51,7 @@ export function AdminDashboardPage() {
 
       <section>
         <h2 className="mb-2 text-sm font-bold text-slate-500 uppercase">{t('admin.thisMonth')}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatTile icon={TrendingUp} label={t('admin.income')} value={formatIDR(month.income)} tone="brand" />
           <StatTile icon={TrendingDown} label={t('admin.expense')} value={formatIDR(month.expense)} tone="red" />
           <div className="col-span-2 sm:col-span-1">
@@ -65,7 +65,7 @@ export function AdminDashboardPage() {
 
       <section>
         <h2 className="mb-2 text-sm font-bold text-slate-500 uppercase">{t('admin.today')}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile icon={CalendarClock} label={t('admin.ordersToday')} value={stats.ordersToday} />
           <StatTile icon={PlayCircle} label={t('admin.ongoing')} value={stats.ongoing} />
           <StatTile icon={CarFront} label={t('admin.unitsAvailable')} value={`${stats.units.AVAILABLE}/${stats.units.total}`} hint={t('admin.unitsHint', { rented: stats.units.RENTED, maintenance: stats.units.MAINTENANCE })} />
@@ -82,7 +82,7 @@ export function AdminDashboardPage() {
           {serviceReminders.length === 0 ? (
             <p className="px-4 py-6 text-sm text-slate-500">{t('admin.noService')}</p>
           ) : (
-            <ul className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
+            <ul className="stagger divide-y divide-slate-100 px-4 dark:divide-slate-800">
               {serviceReminders.slice(0, 5).map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-3">
                   <Wrench className="h-5 w-5 shrink-0 text-slate-400" />
@@ -105,7 +105,7 @@ export function AdminDashboardPage() {
           {latestOrders.length === 0 ? (
             <p className="px-4 py-6 text-sm text-slate-500">{t('admin.noOrders')}</p>
           ) : (
-            <ul className="divide-y divide-slate-100 px-4 dark:divide-slate-800">
+            <ul className="stagger divide-y divide-slate-100 px-4 dark:divide-slate-800">
               {latestOrders.map((o) => (
                 <li key={o.id}>
                   <Link to={`/admin/pesanan?open=${o.id}`} className="flex items-center gap-3 py-3">
@@ -121,6 +121,19 @@ export function AdminDashboardPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function AdminDashboardSkeleton() {
+  return (
+    <div className="space-y-5" role="status" aria-busy="true">
+      <div className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-7 w-48" /></div>
+      <Skeleton className="h-12 w-full rounded-2xl" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="card space-y-2 p-3"><Skeleton className="h-3 w-20" /><Skeleton className="h-6 w-14" /></div>)}
+      </div>
+      <div className="card space-y-3 p-4">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-center gap-3"><Skeleton className="h-9 w-9 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/2" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>
     </div>
   );
 }

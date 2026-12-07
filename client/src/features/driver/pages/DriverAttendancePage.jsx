@@ -52,7 +52,7 @@ import { connectSocket } from '../../../lib/socket';
 import { formatTime } from '../../../lib/format';
 import { useDriverLiveLocation } from '../hooks/useDriverLiveLocation';
 import { useAuth } from '../../../lib/auth';
-import { Badge, Button, Select, Spinner } from '../../../components/ui';
+import { Badge, Button, Select, Skeleton } from '../../../components/ui';
 import { FaceAttendanceModal } from '../components/FaceAttendanceModal';
 import { ConditionCameraModal } from '../components/ConditionCameraModal';
 import { getPickupPoint, getPoolConfig } from '../utils/geofence';
@@ -625,8 +625,11 @@ export function DriverAttendancePage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-md md:max-w-2xl">
-        <div className="card">
-          <Spinner />
+        <div className="card space-y-4 p-5" role="status" aria-busy="true">
+          <div className="flex gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-2 flex-1 rounded-full" />)}</div>
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-40 w-full rounded-2xl" />
+          <Skeleton className="h-11 w-full rounded-xl" />
         </div>
       </div>
     );
@@ -635,7 +638,7 @@ export function DriverAttendancePage() {
   // Kunci akses Absen Trip jika belum ada tugas aktif di Daftar Tugas Hari Ini
   if (!currentOrder) {
     return (
-      <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
+      <div className="stagger mx-auto max-w-md space-y-4 md:max-w-2xl">
         <Link
           to="/driver"
           className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -643,8 +646,8 @@ export function DriverAttendancePage() {
           <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Tugas
         </Link>
 
-        <section className="rounded-[28px] border border-[#E0E5E2] bg-white p-6 text-center shadow-2xs dark:border-white/[0.08] dark:bg-[#171D1B]">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] dark:bg-[#D6E2DC] dark:text-[#121C19]">
+        <section className="anim-fade-up rounded-[28px] border border-[#E0E5E2] bg-white p-6 text-center shadow-2xs dark:border-white/[0.08] dark:bg-[#171D1B]">
+          <span className="anim-float mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] dark:bg-[#D6E2DC] dark:text-[#121C19]">
             <Lock className="h-6 w-6" />
           </span>
           <h1 className="mt-4 text-lg font-bold tracking-tight text-[#102620] dark:text-white">
@@ -679,7 +682,7 @@ export function DriverAttendancePage() {
   const openPhoto = (title, meta) => (url) => setZoomedPhoto({ url, title, meta });
 
   return (
-    <div className="mx-auto max-w-md space-y-4 md:max-w-2xl">
+    <div className="stagger mx-auto max-w-md space-y-4 md:max-w-2xl">
       {/* Tautan kembali */}
       <div className="flex items-center justify-between gap-2">
         <Link
@@ -808,7 +811,7 @@ export function DriverAttendancePage() {
 
           {/* ================= STAGE 1: ABSEN MASUK DI POOL ================= */}
           {activeStage === 'face_checkin' && (
-            <section className="space-y-4">
+            <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]">
                   <ScanFace className="h-8 w-8" />
@@ -886,7 +889,7 @@ export function DriverAttendancePage() {
 
           {/* ================= STAGE 2: ISI FOTO KONDISI MOBIL ================= */}
           {activeStage === 'condition_photo' && (
-            <section className="space-y-4">
+            <section className="anim-fade-up space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold tracking-tight text-[#102620] dark:text-white">
@@ -1064,7 +1067,7 @@ export function DriverAttendancePage() {
 
           {/* ================= STAGE 3: MENUJU TITIK JEMPUT → ABSEN JEMPUT DI LOKASI ================= */}
           {activeStage === 'to_pickup' && (
-            <section className="space-y-4">
+            <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
                 <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-100 text-amber-800 shadow-sm dark:bg-amber-900/40 dark:text-amber-200">
                   <MapPin className="h-7 w-7" />
@@ -1125,7 +1128,7 @@ export function DriverAttendancePage() {
 
           {/* ================= STAGE 4: PERJALANAN (SUDAH JEMPUT) → ABSEN PULANG DI POOL ================= */}
           {activeStage === 'in_trip' && (
-            <section className="space-y-4">
+            <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
                 <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
                   <Car className="h-7 w-7" />
@@ -1233,7 +1236,7 @@ export function DriverAttendancePage() {
 
           {/* ================= STAGE 4: RINGKASAN TRIP SELESAI ================= */}
           {activeStage === 'completed' && (
-            <section className="space-y-4">
+            <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
                 <span className="driver-accent-sheen grid h-16 w-16 place-items-center rounded-full text-[#0E3027] shadow-sm dark:text-[#121C19]">
                   <CheckCircle2 className="h-8 w-8" />
