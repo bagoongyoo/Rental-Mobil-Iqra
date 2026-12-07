@@ -160,7 +160,8 @@
     "choose": "Pilih",
     "emptyTitle": "Belum ada mobil yang cocok",
     "emptyText": "Coba ganti tanggal, kota, atau paket sewa.",
-    "changeSearch": "Ubah pencarian"
+    "changeSearch": "Ubah pencarian",
+    "service": "Jenis layanan"
   },
   "checkout": {
     "title": "Lengkapi pesanan",

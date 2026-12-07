@@ -78,33 +78,36 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
 
   return (
     <form onSubmit={submit} className={compact ? '' : 'card p-4 shadow-xl shadow-slate-900/5 sm:p-5'}>
-      {/* Pilihan layanan: sorotan hijau bergeser ke pilihan yang aktif */}
-      <div className="relative mb-4 grid grid-cols-2 gap-2">
+      {/* Pilihan layanan: satu wadah bersama (seperti tab Aktif / Riwayat), sorotan putih bergeser ke pilihan aktif */}
+      <div className="relative mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label={t('search.service')}>
         <span
           aria-hidden
-          className="service-slider pointer-events-none absolute inset-y-0 left-0 w-[calc(50%-0.25rem)] rounded-xl border-2 border-brand-600 bg-brand-50 shadow-sm shadow-brand-900/10 dark:border-brand-500 dark:bg-brand-950/60"
-          style={{ transform: v.service === 'SELF_DRIVE' ? 'translateX(calc(100% + 0.5rem))' : 'translateX(0)' }}
+          className="service-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-950 dark:ring-white/5"
+          style={{ transform: v.service === 'SELF_DRIVE' ? 'translateX(100%)' : 'translateX(0)' }}
         />
         {[
           { key: 'WITH_DRIVER', icon: UserRound, label: t('service.WITH_DRIVER'), sub: t('service.WITH_DRIVER_sub') },
           { key: 'SELF_DRIVE', icon: KeyRound, label: t('service.SELF_DRIVE'), sub: t('service.SELF_DRIVE_sub') },
-        ].map((s) => (
-          <button
-            type="button"
-            key={s.key}
-            onClick={() => setService(s.key)}
-            aria-pressed={v.service === s.key}
-            className={`service-option relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
-          >
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
-              <s.icon className="h-[18px] w-[18px]" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-slate-900 dark:text-white">{s.label}</span>
-              <span className="block truncate text-xs text-slate-500">{s.sub}</span>
-            </span>
-          </button>
-        ))}
+        ].map((s) => {
+          const on = v.service === s.key;
+          return (
+            <button
+              type="button"
+              key={s.key}
+              onClick={() => setService(s.key)}
+              aria-pressed={on}
+              className="service-option relative flex items-center gap-2.5 rounded-xl p-2.5 text-left sm:p-3"
+            >
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${on ? 'bg-brand-700 text-white' : 'bg-white/70 text-slate-500 dark:bg-slate-900/60'}`}>
+                <s.icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-sm font-bold ${on ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{s.label}</span>
+                <span className="block truncate text-xs text-slate-500">{s.sub}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.3fr_1fr_0.8fr_1fr_0.8fr_auto] lg:items-end">
