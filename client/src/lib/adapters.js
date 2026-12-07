@@ -101,9 +101,9 @@ export async function searchCars({ pkg, startISO, qty, carTypeId }) {
     .filter((t) => t.unitPrice > 0);
 }
 
-/** Semua tipe mobil untuk beranda (stok 24 jam ke depan). */
-export async function listCarTypes() {
-  const { data } = await api('/availability');
+/** Semua tipe mobil untuk beranda. Tanpa jadwal: stok 24 jam ke depan; dengan jadwal: stok di rentang itu. */
+export async function listCarTypes({ startISO, endISO } = {}) {
+  const { data } = await api('/availability', { query: { startTime: startISO, endTime: endISO } });
   return (data || []).map(toCarType);
 }
 

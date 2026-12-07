@@ -53,7 +53,7 @@ function validDate(s) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && s >= dateStrWIB(0) && s <= latestStartDate() ? s : null;
 }
 
-export function SearchForm({ initial, onSubmit, compact }) {
+export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
   const { t } = useTranslation();
   const [v, setV] = useState(initial || defaultSearch());
   // Skema bersama belum menyimpan kota per unit; layanan saat ini di Palu.
@@ -140,7 +140,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
           />
         </div>
         <Button type="submit" size="lg" className="col-span-2 lg:col-span-1">
-          <Search className="h-5 w-5" /> {t('search.submit')}
+          <Search className="h-5 w-5" /> {submitLabel || t('search.submit')}
         </Button>
       </div>
     </form>

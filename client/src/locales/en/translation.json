@@ -132,7 +132,8 @@
     "step2Text": "Pay before the deadline so the car is locked in for you.",
     "step3": "Car ready",
     "step3Text": "Our admin prepares the car and driver. Track the status from Bookings.",
-    "faqTitle": "FAQ"
+    "faqTitle": "FAQ",
+    "bookCar": "Book {{car}}"
   },
   "faq": {
     "q1": "What's the difference between with-driver and self-drive?",
@@ -185,7 +186,13 @@
     "docsRequired": "ID & licence not approved yet",
     "docsRequiredText": "Self-drive rentals need an ID and driving licence approved by our admin.",
     "uploadDocs": "Upload documents now",
-    "deliveryFee": "Delivery fee"
+    "deliveryFee": "Delivery fee",
+    "change": "Change",
+    "changeSchedule": "Change schedule & package",
+    "applySchedule": "Apply",
+    "soldOutText": "This car is sold out for that schedule. Change the date, time or package to see available units.",
+    "notOffered": "This package is not available for this car",
+    "notOfferedText": "Choose another service or package for this car."
   },
   "pickup": {
     "driverHint": "Your driver will meet you at this point.",

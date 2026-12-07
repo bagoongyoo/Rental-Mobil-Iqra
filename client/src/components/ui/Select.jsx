@@ -20,6 +20,7 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
   const [open, setOpen] = useState(false);
   const presence = usePresence(open);
   const [active, setActive] = useState(0);
+  const [dropUp, setDropUp] = useState(false);
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
@@ -39,6 +40,10 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
 
   const openList = () => {
     setActive(selectedIndex);
+    // Ruang di bawah tidak cukup (mis. di bawah layar atau bottom sheet) dan di atas lebih lega: buka ke atas.
+    const r = rootRef.current?.getBoundingClientRect();
+    const listH = Math.min(256, options.length * 40 + 16) + 12;
+    setDropUp(Boolean(r) && window.innerHeight - r.bottom < listH && r.top > window.innerHeight - r.bottom);
     setOpen(true);
   };
 
@@ -112,7 +117,7 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
           id={listId}
           role="listbox"
           aria-labelledby={buttonId}
-          className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop dropdown-items'} no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}
+          className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop dropdown-items'} no-scrollbar absolute ${dropUp ? 'bottom-full mb-2' : 'top-full mt-2'} z-30 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0' : 'left-0'} ${dropUp ? (align === 'right' ? 'origin-bottom-right' : 'origin-bottom-left') : align === 'right' ? 'origin-top-right' : 'origin-top-left'}`}
         >
           {options.map((o, i) => {
             const isSelected = o.value === value;

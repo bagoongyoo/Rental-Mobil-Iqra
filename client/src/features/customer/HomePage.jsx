@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
-import { dateStrWIB, formatIDR } from '../../lib/format';
-import { CarCardSkeleton, CarImage, CarSvg, RatingBadge } from '../../components/ui';
+import { dateStrWIB, formatIDR, wibToISO } from '../../lib/format';
+import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge } from '../../components/ui';
 import { useReviewSummary } from '../../lib/reviews';
 import { SearchForm } from './SearchForm';
 import { DEFAULT_CITY } from './palu';
@@ -100,7 +100,14 @@ function HorizontalScroller({ children, className = '', label }) {
 export function HomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({ queryKey: ['types'], queryFn: listCarTypes });
+  // Klik kartu armada langsung ke halaman pesan dengan jadwal awal besok 08.00 (bisa diubah di sana).
+  // Sisa unit dihitung untuk jadwal yang sama (besok 08.00, 24 jam), jadi angka di kartu sesuai halaman pesan.
+  const fleetDate = dateStrWIB(1);
+  const fleetStart = wibToISO(fleetDate, '08:00');
+  const { data, isLoading } = useQuery({
+    queryKey: ['types', fleetDate],
+    queryFn: () => listCarTypes({ startISO: fleetStart, endISO: new Date(new Date(fleetStart).getTime() + 86400000).toISOString() }),
+  });
   const ratings = useReviewSummary();
 
   const perks = [
@@ -166,10 +173,18 @@ export function HomePage() {
             return (
               <Link
                 key={type.id}
-                to={`/cari?${toSearchParams({ service: type.priceDaily ? 'SELF_DRIVE' : 'WITH_DRIVER', package: type.priceDaily ? 'DAILY' : 'HOURS_12', city: DEFAULT_CITY, date: dateStrWIB(1), time: '08:00', qty: 1 })}`}
+                to={`/pesan?${toSearchParams({ service: type.priceDaily ? 'SELF_DRIVE' : 'WITH_DRIVER', package: type.priceDaily ? 'DAILY' : 'HOURS_12', city: DEFAULT_CITY, date: fleetDate, time: '08:00', qty: 1 })}&carTypeId=${type.id}`}
+                aria-label={`${t('home.bookCar', { car: type.name })}${type.available != null ? ` · ${type.available > 0 ? t('search.left', { count: type.available }) : t('search.soldOut')}` : ''}`}
                 className="card lift group w-60 shrink-0 snap-start overflow-hidden sm:w-64 lg:w-72"
               >
-                <div className="overflow-hidden"><CarImage type={type} className="aspect-[16/9] transition duration-500 group-hover:scale-[1.04]" /></div>
+                <div className="relative overflow-hidden">
+                  <CarImage type={type} className="aspect-[16/9] transition duration-500 group-hover:scale-[1.04]" />
+                  {type.available != null && (
+                    <div className="absolute top-3 left-3">
+                      {type.available <= 0 ? <Badge tone="red">{t('search.soldOut')}</Badge> : <Badge tone={type.available <= 2 ? 'amber' : 'brand'}>{t('search.left', { count: type.available })}</Badge>}
+                    </div>
+                  )}
+                </div>
                 <div className="p-3.5">
                   <p className="text-xs font-semibold text-slate-500">{type.brand} · {t(`category.${type.category}`)}</p>
                   <div className="flex items-center justify-between gap-2">
