@@ -633,6 +633,9 @@
     "reassignTitle": "Ganti unit / driver",
     "unit": "Unit",
     "driver": "Driver",
+    "deliveryDriverOptional": "Driver pengantar (opsional)",
+    "noDeliveryDriverSelfPickup": "Tanpa driver (ambil sendiri di pool)",
+    "noFreeDriverOptionalHint": "Tidak ada driver bebas di jam antar — bisa simpan tanpa driver (ambil sendiri di pool).",
     "chooseUnit": "Pilih unit ({{count}} tersedia)",
     "chooseDriver": "Pilih driver ({{count}} tersedia)",
     "chooseUnitPlain": "Pilih unit",
@@ -831,6 +834,8 @@
     "noUnitYet": "Unit belum ditugaskan",
     "pickup": "Lokasi jemput",
     "confirmHandOver": "Mobil sudah diserahkan ke pelanggan? Status pesanan menjadi Berjalan.",
+    "confirmHandOverWithDriver": "Peringatan: Pesanan ini ditugaskan ke driver {{name}}. Status seharusnya otomatis menjadi Berjalan setelah driver absen (ambil kunci di pool / jemput pelanggan). Tetap ubah ke Berjalan secara manual?",
+    "driverManagedOngoingHint": "Catatan: Pesanan ini ditugaskan ke driver {{name}}. Status otomatis berubah menjadi Berjalan setelah driver melakukan absen.",
     "confirmReturned": "Mobil sudah kembali? Status pesanan menjadi Selesai.",
     "confirmRefund": "Tandai dana sudah dikembalikan? Nominal akan dicatat sebagai pengeluaran Refund.",
     "statusChanged": "Status pesanan: {{status}}",
@@ -898,9 +903,18 @@
         "REJECTED": "Ditolak"
       },
       "type": {
+        "CHECK_IN": "Ambil kunci / Masuk pool",
+        "PICKUP": "Jemput / Serah kunci",
+        "CHECK_OUT": "Pulang pool"
+      },
+      "withDriverType": {
         "CHECK_IN": "Masuk pool",
         "PICKUP": "Jemput di lokasi",
         "CHECK_OUT": "Pulang pool"
+      },
+      "selfDriveType": {
+        "CHECK_IN": "Ambil kunci di pool",
+        "PICKUP": "Serah terima kunci + client"
       },
       "emptyPending": "Tidak ada absen yang menunggu verifikasi",
       "empty": "Belum ada absen",
@@ -909,11 +923,13 @@
       "filteredDriver": "Menampilkan riwayat absen khusus: {{name}}",
       "profilePhoto": "Foto profil",
       "attendancePhoto": "Foto absen",
+      "handoverPhoto": "Foto serah terima kunci",
       "noProfilePhoto": "Driver belum punya foto profil. Hubungi driver sebelum menyetujui.",
       "conditionPhoto": "Foto kondisi mobil",
       "odometer": "Odometer {{km}} km",
       "targetPool": "pool",
       "targetPickup": "titik jemput",
+      "targetHandover": "titik serah terima",
       "within": "{{m}} m dari {{target}} (batas {{max}} m)",
       "noPin": "Pelanggan tanpa pin: cek lokasi manual",
       "accuracy": "Akurasi GPS ±{{m}} m",

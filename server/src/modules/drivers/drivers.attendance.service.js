@@ -1,9 +1,12 @@
-// Absen driver per tugas (Dev 3): masuk di pool → jemput di titik pelanggan → pulang di pool.
+// Absen driver per tugas (Dev 3):
+// - WITH_DRIVER (2 tahap): absen jemput + foto kondisi mobil di lokasi (PICKUP) → absen pulang di pool (CHECK_OUT).
+// - SELF_DRIVE diantar driver (2 tahap ketat): absen ambil kunci + foto kondisi mobil di pool (CHECK_IN)
+//   → foto serah terima kunci bersama client + GPS & timestamp (PICKUP). Order tetap ONGOING sampai Admin tutup.
 //
 // Yang dijaga di SERVER (bukan di browser):
 //   - foto absen wajib, diproses ulang ke WebP dan disimpan privat (storage/attendance/order-<id>/);
-//   - urutan absen mengikuti status pesanan (masuk saat CONFIRMED, jemput & pulang saat ONGOING);
-//   - jarak ke pool / titik jemput dihitung server dari koordinat yang dikirim; di luar radius ditolak;
+//   - urutan absen mengikuti jenis layanan & tetap anti-deadlock bila Admin telanjur mengubah status ke ONGOING;
+//   - jarak ke pool / titik jemput / titik antar dihitung server dari koordinat yang dikirim; di luar radius ditolak;
 //   - status tugas driver (mulai / selesai) baru boleh berubah bila absen yang dibutuhkan sudah ada.
 // Yang TIDAK bisa dijamin server: kecocokan wajah & GPS asli (bisa dipalsukan aplikasi lain).
 // Karena itu setiap absen berstatus PENDING sampai admin membandingkan foto absen dengan foto profil.
@@ -18,7 +21,20 @@ const { assertActiveApprovedDriver } = require('./drivers.shared');
 
 const ATTENDANCE_DIR = path.join(__dirname, '../../../storage/attendance');
 const TYPES = ['CHECK_IN', 'PICKUP', 'CHECK_OUT'];
-const TYPE_LABEL = { CHECK_IN: 'Absen masuk', PICKUP: 'Absen jemput', CHECK_OUT: 'Absen pulang' };
+
+function typeLabelFor(type, serviceType) {
+  if (serviceType === 'SELF_DRIVE') {
+    if (type === 'CHECK_IN') return 'Absen ambil kunci di pool';
+    if (type === 'PICKUP') return 'Foto serah terima kunci';
+    if (type === 'CHECK_OUT') return 'Absen pulang';
+  }
+  return { CHECK_IN: 'Absen masuk', PICKUP: 'Absen jemput', CHECK_OUT: 'Absen pulang' }[type] || 'Absen';
+}
+
+/** Jenis absen yang menyimpan foto kondisi mobil & odometer berdasarkan layanan order. */
+function conditionAnchorType(serviceType) {
+  return serviceType === 'SELF_DRIVE' ? 'CHECK_IN' : 'PICKUP';
+}
 // Toleransi akurasi GPS: titik di tepi radius tidak langsung ditolak karena GPS meleset beberapa meter.
 const MAX_ACCURACY_SLACK_M = 50;
 
@@ -52,7 +68,8 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
 function targetFor(type, order, config = getAttendanceConfig()) {
   if (type === 'PICKUP') {
     if (order.pickupLat == null || order.pickupLng == null) return null;
-    return { name: 'Titik jemput pelanggan', lat: order.pickupLat, lng: order.pickupLng, radiusMeters: config.pickupRadiusMeters };
+    const label = order.serviceType === 'SELF_DRIVE' ? 'Titik serah terima kunci' : 'Titik jemput pelanggan';
+    return { name: label, lat: order.pickupLat, lng: order.pickupLng, radiusMeters: config.pickupRadiusMeters };
   }
   return config.pool;
 }
@@ -138,17 +155,59 @@ async function recordAttendance(driverId, orderId, body = {}, file) {
   const order = await loadDriverOrder(driverId, orderId);
   const existing = await prisma.driverAttendance.findMany({ where: { orderId: order.id } });
   const byType = Object.fromEntries(existing.map((a) => [a.type, a]));
+  const isSelfDrive = order.serviceType === 'SELF_DRIVE';
+  const label = typeLabelFor(type, order.serviceType);
 
-  // Urutan absen mengikuti status pesanan.
-  if (type === 'CHECK_IN' && order.status !== 'CONFIRMED') {
-    throw httpError(409, 'Absen masuk dilakukan sebelum perjalanan dimulai (pesanan berstatus Dikonfirmasi).');
+  // Urutan absen mengikuti jenis layanan & anti-deadlock bila Admin telanjur klik ONGOING.
+  if (isSelfDrive) {
+    if (type === 'CHECK_OUT') {
+      throw httpError(409, 'Tugas antar lepas kunci selesai setelah serah terima kunci bersama client. Penutupan sewa dilakukan oleh Admin.');
+    }
+    if (type === 'CHECK_IN') {
+      if (!['CONFIRMED', 'ONGOING'].includes(order.status)) {
+        throw httpError(409, 'Absen ambil kunci di pool hanya bisa dilakukan saat pesanan Dikonfirmasi atau Berjalan.');
+      }
+      if (isValidRecord(byType.PICKUP)) {
+        throw httpError(409, 'Serah terima kunci ke client sudah tercatat; absen ambil kunci di pool tidak bisa diubah.');
+      }
+    }
+    if (type === 'PICKUP') {
+      if (order.status !== 'ONGOING') {
+        throw httpError(409, 'Klik "Mulai Antar" setelah absen ambil kunci & foto kondisi di pool terlebih dahulu.');
+      }
+      if (!isValidRecord(byType.CHECK_IN)) {
+        throw httpError(409, 'Wajib lakukan absen ambil kunci di pool terlebih dahulu sebelum serah terima kunci ke client.');
+      }
+      if (!byType.CHECK_IN.conditionPhotoPath) {
+        throw httpError(409, 'Ambil foto kondisi mobil di pool terlebih dahulu sebelum serah terima kunci ke client.');
+      }
+    }
+  } else {
+    // WITH_DRIVER: absen awal menyatu di PICKUP (lokasi jemput) + foto kondisi mobil → pulang di pool (CHECK_OUT).
+    if (type === 'CHECK_IN') {
+      throw httpError(409, 'Untuk layanan Dengan Driver, absen awal menyatu pada Absen Jemput di lokasi pelanggan.');
+    }
+    if (type === 'PICKUP') {
+      if (!['CONFIRMED', 'ONGOING'].includes(order.status)) {
+        throw httpError(409, 'Absen jemput hanya bisa dilakukan saat pesanan Dikonfirmasi atau Berjalan.');
+      }
+      if (isValidRecord(byType.CHECK_OUT)) {
+        throw httpError(409, 'Absen pulang di pool sudah tercatat; absen jemput tidak bisa diganti.');
+      }
+    }
+    if (type === 'CHECK_OUT') {
+      if (order.status !== 'ONGOING') {
+        throw httpError(409, 'Absen pulang hanya bisa saat perjalanan berlangsung.');
+      }
+      if (!isValidRecord(byType.PICKUP)) {
+        throw httpError(409, 'Lakukan absen jemput di lokasi pelanggan terlebih dahulu.');
+      }
+    }
   }
-  if (type !== 'CHECK_IN' && order.status !== 'ONGOING') {
-    throw httpError(409, `${TYPE_LABEL[type]} hanya bisa saat perjalanan berlangsung.`);
+
+  if (byType[type]?.status === 'APPROVED') {
+    throw httpError(409, `${label} sudah disetujui admin dan tidak bisa diganti.`);
   }
-  if (type === 'PICKUP' && !isValidRecord(byType.CHECK_IN)) throw httpError(409, 'Lakukan absen masuk di pool terlebih dahulu.');
-  if (type === 'CHECK_OUT' && !isValidRecord(byType.PICKUP)) throw httpError(409, 'Lakukan absen jemput di lokasi pelanggan terlebih dahulu.');
-  if (byType[type]?.status === 'APPROVED') throw httpError(409, `${TYPE_LABEL[type]} sudah disetujui admin dan tidak bisa diganti.`);
 
   // Jarak dihitung server; di luar radius ditolak.
   const target = targetFor(type, order);
@@ -193,17 +252,55 @@ async function recordAttendance(driverId, orderId, body = {}, file) {
   });
   if (byType[type]?.photoPath && byType[type].photoPath !== photoPath) await removeFile(byType[type].photoPath);
 
-  getIO()?.to('role:ADMIN').emit('attendance:new', { id: saved.id, orderId: order.id, orderCode: order.orderCode, type, driverId: Number(driverId) });
+  getIO()?.to('role:ADMIN').emit('attendance:new', {
+    id: saved.id,
+    orderId: order.id,
+    orderCode: order.orderCode,
+    serviceType: order.serviceType,
+    type,
+    driverId: Number(driverId),
+  });
+  // Pada SELF_DRIVE, begitu foto serah terima kunci (PICKUP) tersimpan, tugas antar driver selesai
+  // dan driver langsung bebas (order.status tetap ONGOING). Beri sinyal refresh ke driver & admin.
+  if (isSelfDrive && type === 'PICKUP') {
+    getIO()?.to(`user:${driverId}`).emit('booking:updated', { orderId: order.id, handoverCompleted: true });
+    getIO()?.to('role:ADMIN').emit('booking:updated', { orderId: order.id, handoverCompleted: true });
+  }
   return toPublic(saved);
 }
 
-/** Foto kondisi mobil + odometer, ditempel ke absen masuk (sebelum perjalanan dimulai). */
+/**
+ * Foto kondisi mobil + odometer:
+ * - SELF_DRIVE: ditempel ke CHECK_IN (ambil kunci di pool)
+ * - WITH_DRIVER: ditempel ke PICKUP (absen jemput di lokasi pelanggan)
+ */
 async function recordCheckInCondition(driverId, orderId, body = {}, file) {
   await assertActiveApprovedDriver(driverId);
   const order = await loadDriverOrder(driverId, orderId);
-  if (order.status !== 'CONFIRMED') throw httpError(409, 'Foto kondisi mobil diambil sebelum perjalanan dimulai.');
-  const checkIn = await prisma.driverAttendance.findUnique({ where: { orderId_type: { orderId: order.id, type: 'CHECK_IN' } } });
-  if (!isValidRecord(checkIn)) throw httpError(409, 'Lakukan absen masuk di pool terlebih dahulu.');
+  if (!['CONFIRMED', 'ONGOING'].includes(order.status)) {
+    throw httpError(409, 'Foto kondisi mobil hanya bisa diunggah saat pesanan Dikonfirmasi atau Berjalan.');
+  }
+
+  const anchorType = conditionAnchorType(order.serviceType);
+  const existing = await prisma.driverAttendance.findMany({ where: { orderId: order.id } });
+  const byType = Object.fromEntries(existing.map((a) => [a.type, a]));
+
+  if (order.serviceType === 'SELF_DRIVE' && isValidRecord(byType.PICKUP)) {
+    throw httpError(409, 'Serah terima kunci sudah tercatat; foto kondisi mobil di pool tidak bisa diganti.');
+  }
+  if (order.serviceType === 'WITH_DRIVER' && isValidRecord(byType.CHECK_OUT)) {
+    throw httpError(409, 'Absen pulang sudah tercatat; foto kondisi mobil tidak bisa diganti.');
+  }
+
+  const anchor = byType[anchorType];
+  if (!isValidRecord(anchor)) {
+    throw httpError(
+      409,
+      order.serviceType === 'SELF_DRIVE'
+        ? 'Lakukan absen ambil kunci di pool terlebih dahulu.'
+        : 'Lakukan absen jemput di lokasi pelanggan terlebih dahulu.'
+    );
+  }
 
   const odometer = body.odometerKm === '' || body.odometerKm == null ? null : Number(body.odometerKm);
   if (odometer != null && (!Number.isInteger(odometer) || odometer < 0 || odometer > 9_999_999)) {
@@ -212,14 +309,14 @@ async function recordCheckInCondition(driverId, orderId, body = {}, file) {
 
   const conditionPhotoPath = await savePhoto(order.id, 'condition', file);
   const saved = await prisma.driverAttendance.update({
-    where: { id: checkIn.id },
+    where: { id: anchor.id },
     data: {
       conditionPhotoPath,
       odometerKm: odometer,
       ...(typeof body.notes === 'string' ? { notes: body.notes.trim().slice(0, 500) || null } : {}),
     },
   });
-  if (checkIn.conditionPhotoPath) await removeFile(checkIn.conditionPhotoPath);
+  if (anchor.conditionPhotoPath) await removeFile(anchor.conditionPhotoPath);
   return toPublic(saved);
 }
 
@@ -229,7 +326,7 @@ async function getOrderAttendance(user, orderId) {
   if (!Number.isInteger(id) || id <= 0) throw httpError(400, 'ID pesanan tidak valid.');
   const order = await prisma.order.findUnique({
     where: { id },
-    select: { id: true, orderCode: true, status: true, driverId: true, pickupLat: true, pickupLng: true, pickupAddress: true },
+    select: { id: true, orderCode: true, status: true, serviceType: true, driverId: true, pickupLat: true, pickupLng: true, pickupAddress: true },
   });
   if (!order) throw httpError(404, 'Pesanan tidak ditemukan.');
   if (user.role === 'DRIVER' && order.driverId !== Number(user.id)) throw httpError(403, 'Pesanan ini tidak ditugaskan kepada Anda.');
@@ -239,10 +336,14 @@ async function getOrderAttendance(user, orderId) {
     where: { orderId: order.id },
     include: { reviewedBy: { select: { id: true, name: true } } },
   });
+  const pickupRecord = records.find((r) => r.type === 'PICKUP');
   const pickup = targetFor('PICKUP', order, config);
   return {
     orderId: order.id,
     orderCode: order.orderCode,
+    status: order.status,
+    serviceType: order.serviceType,
+    handoverCompleted: order.serviceType === 'SELF_DRIVE' && isValidRecord(pickupRecord),
     config: { pool: config.pool, pickup: pickup ? { ...pickup, address: order.pickupAddress } : null },
     records: Object.fromEntries(TYPES.map((t) => [t, toPublic(records.find((r) => r.type === t))])),
   };
@@ -291,6 +392,7 @@ async function listAttendanceForAdmin({ status = 'PENDING', type, driverId } = {
           id: true,
           orderCode: true,
           status: true,
+          serviceType: true,
           pickupAddress: true,
           customer: { select: { name: true } },
           carUnit: { select: { plateNumber: true } },
@@ -309,6 +411,7 @@ async function listAttendanceForAdmin({ status = 'PENDING', type, driverId } = {
       id: a.order.id,
       orderCode: a.order.orderCode,
       status: a.order.status,
+      serviceType: a.order.serviceType,
       pickupAddress: a.order.pickupAddress,
       customerName: a.order.customer?.name || null,
       plateNumber: a.order.carUnit?.plateNumber || null,
@@ -330,30 +433,74 @@ async function reviewAttendance(adminId, attendanceId, { status, reviewNote } = 
   const saved = await prisma.driverAttendance.update({
     where: { id },
     data: { status: s, reviewNote: note || null, reviewedAt: new Date(), reviewedById: Number(adminId) },
-    include: { reviewedBy: { select: { id: true, name: true } } },
+    include: {
+      reviewedBy: { select: { id: true, name: true } },
+      order: { select: { serviceType: true } },
+    },
   });
-  getIO()?.to(`user:${saved.driverId}`).emit('attendance:reviewed', { id: saved.id, orderId: saved.orderId, type: saved.type, status: s, reviewNote: note || null });
+  getIO()?.to(`user:${saved.driverId}`).emit('attendance:reviewed', {
+    id: saved.id,
+    orderId: saved.orderId,
+    type: saved.type,
+    status: s,
+    reviewNote: note || null,
+  });
+  // Jika admin menolak bukti serah terima kunci SELF_DRIVE, tugas otomatis balik ke tab Aktif driver.
+  if (saved.order?.serviceType === 'SELF_DRIVE' && saved.type === 'PICKUP') {
+    getIO()?.to(`user:${saved.driverId}`).emit('booking:updated', { orderId: saved.orderId, handoverStatus: s });
+  }
   return toPublic(saved);
 }
 
 // ---------- Syarat perubahan status tugas oleh driver ----------
 
 /**
- * Driver baru boleh memulai perjalanan setelah absen masuk + foto kondisi mobil,
- * dan menyelesaikan setelah absen jemput + absen pulang. Admin tidak terkena aturan ini
- * (mis. lepas kunci tanpa driver, atau keadaan darurat).
+ * Syarat perubahan status tugas oleh driver:
+ * - WITH_DRIVER:
+ *     ONGOING   → wajib absen jemput (PICKUP) + foto kondisi mobil (pada PICKUP atau legacy CHECK_IN)
+ *     COMPLETED → wajib absen jemput (PICKUP) + absen pulang di pool (CHECK_OUT)
+ * - SELF_DRIVE (diantar driver):
+ *     ONGOING   → wajib absen ambil kunci di pool (CHECK_IN) + foto kondisi mobil
+ *     COMPLETED → ditutup oleh Admin saat mobil kembali (bukan oleh driver)
  */
-async function assertAttendanceForStatus(orderId, nextStatus) {
+async function assertAttendanceForStatus(orderId, nextStatus, serviceType = null) {
   if (!['ONGOING', 'COMPLETED'].includes(nextStatus)) return;
+  let resolvedServiceType = serviceType;
+  if (!resolvedServiceType) {
+    const order = await prisma.order.findUnique({ where: { id: Number(orderId) }, select: { serviceType: true } });
+    resolvedServiceType = order?.serviceType || 'WITH_DRIVER';
+  }
   const records = await prisma.driverAttendance.findMany({ where: { orderId: Number(orderId) } });
   const byType = Object.fromEntries(records.map((a) => [a.type, a]));
+
+  if (resolvedServiceType === 'SELF_DRIVE') {
+    if (nextStatus === 'ONGOING') {
+      if (!isValidRecord(byType.CHECK_IN)) {
+        throw httpError(409, 'Pengantaran belum bisa dimulai: lakukan absen ambil kunci di pool terlebih dahulu.');
+      }
+      if (!byType.CHECK_IN.conditionPhotoPath) {
+        throw httpError(409, 'Pengantaran belum bisa dimulai: ambil foto kondisi mobil di pool terlebih dahulu.');
+      }
+    }
+    return;
+  }
+
   if (nextStatus === 'ONGOING') {
-    if (!isValidRecord(byType.CHECK_IN)) throw httpError(409, 'Perjalanan belum bisa dimulai: lakukan absen masuk di pool dulu.');
-    if (!byType.CHECK_IN.conditionPhotoPath) throw httpError(409, 'Perjalanan belum bisa dimulai: ambil foto kondisi mobil dulu.');
+    if (!isValidRecord(byType.PICKUP)) {
+      throw httpError(409, 'Perjalanan belum bisa dimulai: lakukan absen jemput di lokasi pelanggan terlebih dahulu.');
+    }
+    const hasCondition = Boolean(byType.PICKUP.conditionPhotoPath || byType.CHECK_IN?.conditionPhotoPath);
+    if (!hasCondition) {
+      throw httpError(409, 'Perjalanan belum bisa dimulai: ambil foto kondisi mobil terlebih dahulu.');
+    }
   }
   if (nextStatus === 'COMPLETED') {
-    if (!isValidRecord(byType.PICKUP)) throw httpError(409, 'Tugas belum bisa diselesaikan: absen jemput di lokasi pelanggan belum ada.');
-    if (!isValidRecord(byType.CHECK_OUT)) throw httpError(409, 'Tugas belum bisa diselesaikan: lakukan absen pulang di pool dulu.');
+    if (!isValidRecord(byType.PICKUP)) {
+      throw httpError(409, 'Tugas belum bisa diselesaikan: absen jemput di lokasi pelanggan belum ada.');
+    }
+    if (!isValidRecord(byType.CHECK_OUT)) {
+      throw httpError(409, 'Tugas belum bisa diselesaikan: lakukan absen pulang di pool terlebih dahulu.');
+    }
   }
 }
 

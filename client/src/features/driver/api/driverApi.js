@@ -103,8 +103,8 @@ export const getDriverTasksApi = (filter = 'today') => call('/drivers/me/tasks',
 export const setDriverReadyApi = ({ isReady, gpsGranted, lat, lng }) =>
   call('/drivers/me/ready', { method: 'PATCH', body: { isReady, gpsGranted, lat, lng } });
 
-/** Mulai tugas order (CONFIRMED -> ONGOING, wajib GPS aktif). */
-export const startDriverTaskApi = (orderId, { gpsGranted, lat, lng }) =>
+/** Mulai tugas order (CONFIRMED -> ONGOING). WITH_DRIVER wajib GPS aktif; SELF_DRIVE tanpa live GPS di perjalanan. */
+export const startDriverTaskApi = (orderId, { gpsGranted = false, lat, lng } = {}) =>
   call(`/drivers/me/tasks/${orderId}/start`, { method: 'PATCH', body: { gpsGranted, lat, lng } });
 
 /** Selesaikan tugas order (ONGOING -> COMPLETED). */
@@ -137,7 +137,7 @@ export function submitAttendanceApi(orderId, { type, file, coords, notes }) {
   return call(`/drivers/me/tasks/${orderId}/attendance`, { method: 'POST', body: form });
 }
 
-/** Foto kondisi mobil + odometer, ditempel ke absen masuk (sebelum perjalanan dimulai). */
+/** Foto kondisi mobil + odometer (SELF_DRIVE ditempel ke CHECK_IN; WITH_DRIVER ditempel ke PICKUP). */
 export function submitCheckInConditionApi(orderId, { file, odometerKm, notes }) {
   const form = new FormData();
   form.append('photo', file);
@@ -168,8 +168,8 @@ export const getActiveDriversLocationsApi = () => call('/tracking/drivers');
 export const getOrderTrackingApi = (orderId) => call(`/tracking/orders/${orderId}`);
 
 /** Unit (plat) & driver bebas untuk penugasan admin. */
-export const getAssignableResourcesApi = ({ carTypeId, startTime, endTime, excludeOrderId }) =>
-  call('/availability/resources', { query: { carTypeId, startTime, endTime, excludeOrderId } });
+export const getAssignableResourcesApi = ({ carTypeId, startTime, endTime, excludeOrderId, serviceType }) =>
+  call('/availability/resources', { query: { carTypeId, startTime, endTime, excludeOrderId, serviceType } });
 
 /** Admin menugaskan plat unit & driver ke order yang sudah PAID. */
 export const assignOrderUnitAndDriverApi = (orderId, { carUnitId, driverId }) =>

@@ -108,8 +108,9 @@ function analyzeOvalFallback(video, probeCanvas) {
 
 export function FaceAttendanceModal({
   open,
-  // 'check_in' (masuk di pool) | 'pickup' (jemput di lokasi pelanggan) | 'check_out' (pulang di pool)
+  // 'check_in' (ambil kunci di pool untuk SELF_DRIVE) | 'pickup' (jemput pelanggan) | 'check_out' (pulang di pool)
   mode = 'check_in',
+  serviceType = 'WITH_DRIVER',
   driverName = 'Mitra Driver',
   orderCode = '',
   plateNumber = '',
@@ -156,10 +157,41 @@ export function FaceAttendanceModal({
   const pickupWithoutPin = usePickup && !pickupPoint;
   const isGeofenceBlocked = showGeofence && !geofence.withinRadius;
   const targetLabel = isPickup ? 'titik jemput' : 'pool';
+  const isSelfDrive = serviceType === 'SELF_DRIVE';
   const TEXT = {
-    check_in: { eyebrow: 'Lokasi Pool & Foto Wajah', title: 'Absen Masuk', badge: 'ABSEN MASUK · POOL', capture: 'Ambil Foto Absen Masuk', confirm: 'Kirim Absen Masuk', prefix: 'absen-masuk' },
-    pickup: { eyebrow: 'Lokasi Jemput & Foto Wajah', title: 'Absen Jemput', badge: 'ABSEN JEMPUT · LOKASI PELANGGAN', capture: 'Ambil Foto Absen Jemput', confirm: 'Kirim Absen Jemput', prefix: 'absen-jemput' },
-    check_out: { eyebrow: 'Lokasi Pool & Foto Wajah', title: 'Absen Pulang', badge: 'ABSEN PULANG · POOL', capture: 'Ambil Foto Absen Pulang', confirm: 'Kirim & Selesaikan Trip', prefix: 'absen-pulang' },
+    check_in: isSelfDrive
+      ? {
+          eyebrow: 'Lokasi Pool · Lepas Kunci',
+          title: 'Absen Ambil Kunci di Pool',
+          badge: 'AMBIL KUNCI · POOL (LEPAS KUNCI)',
+          capture: 'Ambil Foto di Pool',
+          confirm: 'Kirim Absen Pool',
+          prefix: 'ambil-kunci-pool',
+        }
+      : {
+          eyebrow: 'Lokasi Pool & Foto Wajah',
+          title: 'Absen Masuk',
+          badge: 'ABSEN MASUK · POOL',
+          capture: 'Ambil Foto Absen Masuk',
+          confirm: 'Kirim Absen Masuk',
+          prefix: 'absen-masuk',
+        },
+    pickup: {
+      eyebrow: 'Lokasi Jemput & Foto Wajah',
+      title: 'Absen Jemput',
+      badge: 'ABSEN JEMPUT · LOKASI PELANGGAN',
+      capture: 'Ambil Foto Absen Jemput',
+      confirm: 'Kirim Absen Jemput',
+      prefix: 'absen-jemput',
+    },
+    check_out: {
+      eyebrow: 'Lokasi Pool & Foto Wajah',
+      title: 'Absen Pulang',
+      badge: 'ABSEN PULANG · POOL',
+      capture: 'Ambil Foto Absen Pulang',
+      confirm: 'Kirim & Selesaikan Trip',
+      prefix: 'absen-pulang',
+    },
   }[mode] || {};
 
   const stopCamera = useCallback(() => {

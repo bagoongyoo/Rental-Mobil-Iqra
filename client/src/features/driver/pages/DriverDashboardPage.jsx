@@ -14,6 +14,7 @@ import {
   Flag,
   FlaskConical,
   History,
+  KeyRound,
   LogOut,
   MapPin,
   Navigation,
@@ -50,6 +51,36 @@ const STATUS_TONE = { CONFIRMED: 'blue', ONGOING: 'brand', COMPLETED: 'slate', C
 
 const DAY_LABELS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const DAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Label & ikon tombol aksi utama pada kartu tugas menyesuaikan jenis layanan dan progres absen server. */
+function getTaskActionMeta(task, progressMeta) {
+  const isSelfDrive = task?.serviceType === 'SELF_DRIVE';
+  const attendances = Array.isArray(task?.attendances) ? task.attendances : [];
+  const validByType = (type) => attendances.find((a) => a.type === type && a.status !== 'REJECTED') || null;
+
+  if (isSelfDrive) {
+    const checkIn = validByType('CHECK_IN');
+    const hasCheckIn = task?.isDemo ? Boolean(progressMeta?.checkInAt || task.status === 'ONGOING') : Boolean(checkIn);
+    const hasCondition = task?.isDemo
+      ? Boolean(progressMeta?.hasConditionPhoto || task.status === 'ONGOING')
+      : Boolean(checkIn?.hasConditionPhoto);
+
+    if (!hasCheckIn) return { label: 'Ambil Kunci di Pool', icon: 'key' };
+    if (!hasCondition || task?.status === 'CONFIRMED') return { label: 'Foto Kondisi & Antar', icon: 'key' };
+    return { label: 'Serah Terima Kunci', icon: 'key' };
+  }
+
+  const pickup = validByType('PICKUP');
+  const legacyCheckIn = validByType('CHECK_IN');
+  const hasPickup = task?.isDemo ? Boolean(progressMeta?.pickupAt || task.status === 'ONGOING') : Boolean(pickup);
+  const hasCondition = task?.isDemo
+    ? Boolean(progressMeta?.hasConditionPhoto || task.status === 'ONGOING')
+    : Boolean(pickup?.hasConditionPhoto || legacyCheckIn?.hasConditionPhoto);
+
+  if (!hasPickup) return { label: 'Absen Jemput', icon: 'face' };
+  if (!hasCondition || task?.status === 'CONFIRMED') return { label: 'Foto Kondisi & Mulai', icon: 'face' };
+  return { label: 'Absen Pulang di Pool', icon: 'flag' };
+}
 
 function getDriverInitials(name) {
   if (!name || typeof name !== 'string') return '—';
@@ -350,8 +381,12 @@ export function DriverDashboardPage() {
 
   const mergedTasksByFilter = useMemo(() => {
     if (!devDemoTasks.length) return tasksByFilter;
-    const activeDemos = devDemoTasks.filter((item) => ['CONFIRMED', 'ONGOING'].includes(item.status));
-    const historyDemos = devDemoTasks.filter((item) => !['CONFIRMED', 'ONGOING'].includes(item.status));
+    const activeDemos = devDemoTasks.filter(
+      (item) => ['CONFIRMED', 'ONGOING'].includes(item.status) && !item.driverHandoverDone
+    );
+    const historyDemos = devDemoTasks.filter(
+      (item) => !['CONFIRMED', 'ONGOING'].includes(item.status) || Boolean(item.driverHandoverDone)
+    );
     return {
       today: [...activeDemos, ...tasksByFilter.today],
       active: [...activeDemos, ...tasksByFilter.active],
@@ -360,9 +395,10 @@ export function DriverDashboardPage() {
   }, [tasksByFilter, devDemoTasks]);
 
   const tasks = mergedTasksByFilter[taskFilter] || [];
+  // Live GPS di latar belakang HANYA untuk perjalanan WITH_DRIVER (bukan pengantaran SELF_DRIVE).
   const ongoingOrder =
-    tasksByFilter.active.find((x) => x.status === 'ONGOING') ||
-    tasksByFilter.today.find((x) => x.status === 'ONGOING') ||
+    tasksByFilter.active.find((x) => x.status === 'ONGOING' && x.serviceType !== 'SELF_DRIVE') ||
+    tasksByFilter.today.find((x) => x.status === 'ONGOING' && x.serviceType !== 'SELF_DRIVE') ||
     null;
 
   useDriverLiveLocation({
@@ -777,11 +813,13 @@ export function DriverDashboardPage() {
         ) : (
           <div key={taskFilter} className="stagger space-y-2.5">
             {tasks.map((task) => {
-              const isActiveOrder = ['CONFIRMED', 'ONGOING'].includes(task.status);
-              const isOngoing = task.status === 'ONGOING';
-              const isConfirmed = task.status === 'CONFIRMED';
+              const isSelfDrive = task.serviceType === 'SELF_DRIVE';
+              const isHandoverDone = Boolean(task.driverHandoverDone);
+              const isActiveOrder = ['CONFIRMED', 'ONGOING'].includes(task.status) && !isHandoverDone;
+              const isOngoing = task.status === 'ONGOING' && !isHandoverDone;
+              const isConfirmed = task.status === 'CONFIRMED' && !isHandoverDone;
               const progressMeta = isActiveOrder ? loadTripProgressMeta(currentDriverId, task.id) : null;
-              const checkInDone = isOngoing || Boolean(progressMeta?.checkInAt);
+              const actionMeta = getTaskActionMeta(task, progressMeta);
               const attendanceUrl = buildAttendanceUrl(task);
 
               const cardSurface = isOngoing
@@ -807,24 +845,39 @@ export function DriverDashboardPage() {
                             : 'bg-[#EEF2F0] text-[#355147] dark:bg-white/[0.08] dark:text-[#9BC0B0]'
                       }`}
                     >
-                      <Car className="h-5 w-5" />
+                      {isSelfDrive ? <KeyRound className="h-5 w-5" /> : <Car className="h-5 w-5" />}
                     </span>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="truncate text-[15px] font-bold tracking-tight">
-                          {task.carType?.name || 'Unit'}
-                        </h3>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <h3 className="truncate text-[15px] font-bold tracking-tight">
+                            {task.carType?.name || 'Unit'}
+                          </h3>
+                          {isSelfDrive && (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                                isOngoing
+                                  ? 'bg-white/75 text-[#0E3027]'
+                                  : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
+                              }`}
+                            >
+                              Lepas Kunci
+                            </span>
+                          )}
+                        </div>
                         <span
                           className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                            isOngoing
-                              ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
-                              : isConfirmed
-                                ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104C3A] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
-                                : 'bg-[#E8ECEA] text-[#3A544B] dark:bg-white/10 dark:text-[#C2D4CC]'
+                            isHandoverDone
+                              ? 'bg-[#EBF1EE] text-[#104C3A] dark:bg-[#1F2F29] dark:text-[#9BC0B0]'
+                              : isOngoing
+                                ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                                : isConfirmed
+                                  ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104C3A] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                                  : 'bg-[#E8ECEA] text-[#3A544B] dark:bg-white/10 dark:text-[#C2D4CC]'
                           }`}
                         >
-                          {t(`status.${task.status}`, task.status)}
+                          {isHandoverDone ? 'Kunci Diserahkan' : t(`status.${task.status}`, task.status)}
                         </span>
                       </div>
                       <p className={`truncate text-xs tabular-nums ${mutedText}`}>
@@ -855,8 +908,14 @@ export function DriverDashboardPage() {
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
-                          {isOngoing ? <Flag className="h-4 w-4" /> : <ScanFace className="h-4 w-4" />}
-                          {isOngoing ? 'Selesai di Pool' : checkInDone ? 'Lanjut Absen' : 'Absen & Mulai'}
+                          {actionMeta.icon === 'key' ? (
+                            <KeyRound className="h-4 w-4" />
+                          ) : actionMeta.icon === 'flag' ? (
+                            <Flag className="h-4 w-4" />
+                          ) : (
+                            <ScanFace className="h-4 w-4" />
+                          )}
+                          {actionMeta.label}
                         </span>
                         <ArrowRight className="h-4 w-4 shrink-0" />
                       </Link>
@@ -968,41 +1027,51 @@ export function DriverDashboardPage() {
         onClose={() => setSelectedTask(null)}
         title={selectedTask ? `#${selectedTask.orderCode}` : ''}
         footer={
-          selectedTask && (
-            <>
-              {['CONFIRMED', 'ONGOING'].includes(selectedTask.status) && (
-                <Link
-                  to={buildAttendanceUrl(selectedTask)}
+          selectedTask && (() => {
+            const canAct = ['CONFIRMED', 'ONGOING'].includes(selectedTask.status) && !selectedTask.driverHandoverDone;
+            const modalAction = canAct
+              ? getTaskActionMeta(selectedTask, loadTripProgressMeta(currentDriverId, selectedTask.id))
+              : null;
+            return (
+              <>
+                {canAct && modalAction && (
+                  <Link
+                    to={buildAttendanceUrl(selectedTask)}
+                    onClick={() => setSelectedTask(null)}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-4 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                  >
+                    {modalAction.icon === 'key' ? (
+                      <KeyRound className="h-4 w-4" />
+                    ) : modalAction.icon === 'flag' ? (
+                      <Flag className="h-4 w-4" />
+                    ) : (
+                      <ScanFace className="h-4 w-4" />
+                    )}
+                    {modalAction.label}
+                  </Link>
+                )}
+                <Button
+                  variant="secondary"
+                  className={canAct ? 'rounded-full' : 'flex-1 rounded-full'}
                   onClick={() => setSelectedTask(null)}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-4 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
                 >
-                  {selectedTask.status === 'ONGOING' ? (
-                    <>
-                      <Flag className="h-4 w-4" /> Selesai di Pool
-                    </>
-                  ) : (
-                    <>
-                      <ScanFace className="h-4 w-4" /> Absen &amp; Mulai
-                    </>
-                  )}
-                </Link>
-              )}
-              <Button
-                variant="secondary"
-                className={selectedTask.status === 'CONFIRMED' || selectedTask.status === 'ONGOING' ? 'rounded-full' : 'flex-1 rounded-full'}
-                onClick={() => setSelectedTask(null)}
-              >
-                Tutup
-              </Button>
-            </>
-          )
+                  Tutup
+                </Button>
+              </>
+            );
+          })()
         }
       >
         {selectedTask && (
           <div className="space-y-3 text-sm">
-            <Badge tone={STATUS_TONE[selectedTask.status] || 'slate'}>
-              {t(`status.${selectedTask.status}`, selectedTask.status)}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone={selectedTask.driverHandoverDone ? 'brand' : STATUS_TONE[selectedTask.status] || 'slate'}>
+                {selectedTask.driverHandoverDone ? 'Kunci Diserahkan' : t(`status.${selectedTask.status}`, selectedTask.status)}
+              </Badge>
+              <Badge tone={selectedTask.serviceType === 'SELF_DRIVE' ? 'blue' : 'slate'}>
+                {selectedTask.serviceType === 'SELF_DRIVE' ? 'Lepas Kunci · Antar' : 'Dengan Driver'}
+              </Badge>
+            </div>
             <dl className="space-y-1.5 rounded-2xl bg-[#F1F4F2] p-3.5 dark:bg-white/[0.05]">
               {[
                 ['Unit', selectedTask.carType?.name || '-'],

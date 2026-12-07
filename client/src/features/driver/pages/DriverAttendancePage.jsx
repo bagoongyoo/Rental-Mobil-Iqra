@@ -1,16 +1,21 @@
 // Halaman Absen Trip Driver (Dev 3 — Tampilan Per Tahap):
-// Hanya dapat diakses ketika ada tugas aktif yang masuk di Daftar Tugas Hari Ini
-// (dibuka lewat kotak tugas: /driver/absen?orderId=<id> atau /driver/absen?demo=1 khusus dev).
-// Tampilan 1 layar per tahap:
-// - Tahap 1: Absen Masuk di pool (foto wajah + GPS, radius pool dicek server)
-// - Tahap 2: Foto Kondisi Mobil + Odometer → Mulai Perjalanan (server mewajibkan tahap 1 & 2)
-// - Tahap 3: Menuju titik jemput → Absen Jemput di lokasi (radius dari pin pelanggan dicek server)
-// - Tahap 4: Perjalanan (lokasi terkirim otomatis tiap 10 detik) → Absen Pulang di pool → tugas selesai
-//            (server mewajibkan absen jemput & pulang)
-// - Selesai: ringkasan 3 absen + status verifikasi admin
-// Semua bukti tersimpan di server (DriverAttendance). Wajah dicocokkan admin (bukan browser);
-// sengaja tidak ditampilkan ke driver — foto profil pembanding hanya ada di panel admin.
-// Mode uji (?demo=…, hanya development) tidak menyentuh server.
+// Hanya dapat diakses ketika ada tugas aktif yang masuk di Daftar Tugas
+// (dibuka lewat kotak tugas: /driver/absen?orderId=<id> atau /driver/absen?demo=… khusus dev).
+//
+// Alur otomatis menyesuaikan jenis layanan (serviceType):
+// 1. WITH_DRIVER (Penumpang Bersama Driver — 2 Tahap Utama):
+//    - Tahap 1a: Absen Jemput di lokasi pelanggan (PICKUP, radius pin pelanggan dicek server;
+//                tetap bisa dilakukan walau Admin telanjur klik ONGOING).
+//    - Tahap 1b: Foto Kondisi Mobil & Odometer → Mulai Perjalanan (CONFIRMED → ONGOING, live GPS aktif).
+//    - Tahap 2:  Sedang Jalan (lokasi terkirim otomatis tiap 10 detik) → Absen Pulang di Pool (CHECK_OUT) → COMPLETED.
+//
+// 2. SELF_DRIVE (Lepas Kunci — Diantar Driver — 2 Tahap Ketat, Tanpa Live GPS di Jalan):
+//    - Tahap 1a: Absen Ambil Kunci & Mobil di Pool (CHECK_IN, radius pool dicek server;
+//                wajib sebelum serah terima, tetap bisa dilakukan walau Admin telanjur klik ONGOING).
+//    - Tahap 1b: Foto Kondisi Mobil & Odometer → Mulai Antar ke Client (tanpa live GPS selama perjalanan).
+//    - Tahap 2:  Penyerahan Kunci Bersama Client (PICKUP, GPS aktif lagi untuk validasi lokasi + watermark timestamp,
+//                kamera depan/belakang bebas tanpa bingkai oval) → Tugas Antar Selesai & masuk Riwayat
+//                (status order tetap ONGOING sampai mobil dikembalikan ke Admin).
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -24,6 +29,7 @@ import {
   Eye,
   Flag,
   FlaskConical,
+  KeyRound,
   Lock,
   MapPin,
   Navigation,
@@ -55,6 +61,7 @@ import { useAuth } from '../../../lib/auth';
 import { Badge, Button, Select, Skeleton } from '../../../components/ui';
 import { FaceAttendanceModal } from '../components/FaceAttendanceModal';
 import { ConditionCameraModal } from '../components/ConditionCameraModal';
+import { HandoverCameraModal } from '../components/HandoverCameraModal';
 import { getPickupPoint, getPoolConfig } from '../utils/geofence';
 import {
   IS_DEV_MODE,
@@ -88,7 +95,7 @@ function formatKb(bytes) {
 function dedupeActiveOrders(todayList = [], activeList = []) {
   const map = new Map();
   [...todayList, ...activeList].forEach((order) => {
-    if (order?.id != null && ['CONFIRMED', 'ONGOING'].includes(order.status)) {
+    if (order?.id != null && ['CONFIRMED', 'ONGOING'].includes(order.status) && !order.driverHandoverDone) {
       map.set(String(order.id), order);
     }
   });
@@ -108,10 +115,6 @@ const REVIEW_BADGE = {
   REJECTED: ['Ditolak admin', 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200'],
 };
 
-/**
- * Status bukti absen dari server (PENDING / APPROVED / REJECTED + alasan).
- * `server` = data absen dari server; null berarti bukti hanya ada di browser ini (mode uji / belum terkirim).
- */
 function AttendanceStatusBadges({ server, local }) {
   if (!server && !local) return null;
   const [label, cls] = REVIEW_BADGE[server?.status || 'PENDING'];
@@ -189,22 +192,20 @@ export function DriverAttendancePage() {
   const [statusNotice, setStatusNotice] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Override opsional bila driver menekan "Kembali / Ulangi Scan Wajah" dari Stage 2
-  const [revisitCheckIn, setRevisitCheckIn] = useState(false);
+  // Override opsional bila driver menekan "Ulangi Absen" dari tahap Foto Kondisi
+  const [revisitFirstStep, setRevisitFirstStep] = useState(false);
 
-  // State alur 1x per trip (key = String(orderId)), terstruktur siap untuk sinkronisasi backend & Admin
   const [tripByOrder, setTripByOrder] = useState({});
   const [faceModalMode, setFaceModalMode] = useState(null); // null | 'check_in' | 'pickup' | 'check_out'
+  const [handoverModalOpen, setHandoverModalOpen] = useState(false);
   const [conditionCameraOpen, setConditionCameraOpen] = useState(false);
   const [zoomedPhoto, setZoomedPhoto] = useState(null);
-  const [simulatedCoords, setSimulatedCoords] = useState(null); // khusus dev: GPS dipindah ke titik tujuan
-  // Absen tersimpan di server untuk pesanan yang sedang dibuka: { config: { pool, pickup }, records }
+  const [simulatedCoords, setSimulatedCoords] = useState(null);
   const [serverAttendance, setServerAttendance] = useState(null);
 
   const tripByOrderRef = useRef(tripByOrder);
   tripByOrderRef.current = tripByOrder;
 
-  // Cleanup seluruh ObjectURL saat unmount
   useEffect(() => {
     return () => {
       Object.values(tripByOrderRef.current).forEach((rec) => {
@@ -259,11 +260,9 @@ export function DriverAttendancePage() {
     loadOrders();
   }, [loadOrders]);
 
-
   const displayProfile = profile || (authUser?.role === 'DRIVER' ? authUser : null);
   const driverName = displayProfile?.name || 'Mitra Driver';
 
-  // Tentukan order target: hanya terbuka jika ada tugas aktif / simulasi dev yang memang diaktifkan dari Daftar Tugas
   let currentOrder = null;
   if (requestedDemo) {
     currentOrder = demoOrder;
@@ -284,8 +283,8 @@ export function DriverAttendancePage() {
   const orderKey = currentOrder ? String(currentOrder.id) : null;
   const isDemo = Boolean(currentOrder?.isDemo);
   const realOrderId = currentOrder && !isDemo ? currentOrder.id : null;
+  const isSelfDrive = currentOrder?.serviceType === 'SELF_DRIVE';
 
-  // Absen tersimpan di server (sumber kebenaran untuk pesanan asli; mode uji hanya lokal).
   const loadAttendance = useCallback(async () => {
     if (!realOrderId) return null;
     try {
@@ -302,7 +301,6 @@ export function DriverAttendancePage() {
     loadAttendance();
   }, [loadAttendance]);
 
-  // Admin menyetujui / menolak absen → tampilan ikut berubah tanpa muat ulang.
   const authToken = useAuth((s) => s.token);
   useEffect(() => {
     if (!realOrderId) return undefined;
@@ -317,9 +315,15 @@ export function DriverAttendancePage() {
   const poolConfig = serverAttendance?.config?.pool || getPoolConfig();
   const pickupPoint = serverAttendance
     ? serverAttendance.config?.pickup
-      ? { ...serverAttendance.config.pickup, name: `Titik jemput (${currentOrder?.pickupAddress || 'pelanggan'})` }
+      ? {
+          ...serverAttendance.config.pickup,
+          name: isSelfDrive
+            ? `Titik serah terima (${currentOrder?.pickupAddress || 'pelanggan'})`
+            : `Titik jemput (${currentOrder?.pickupAddress || 'pelanggan'})`,
+        }
       : null
     : getPickupPoint(currentOrder);
+
   const savedMeta = orderKey ? loadTripProgressMeta(currentDriverId, orderKey) : null;
   const trip = (orderKey && tripByOrder[orderKey]) || {
     ...createEmptyTripRecord(),
@@ -344,46 +348,76 @@ export function DriverAttendancePage() {
     });
   };
 
+  const valid = (r) => Boolean(r) && r.status !== 'REJECTED';
+
+  // Status selesai di sisi driver:
+  // - WITH_DRIVER: order COMPLETED (atau sudah CHECK_OUT)
+  // - SELF_DRIVE: foto serah terima kunci (PICKUP != REJECTED) sudah tersimpan (order tetap ONGOING!)
   const isTripCompleted = Boolean(
     currentOrder &&
-      ((trip.completedAt && (trip.checkOut || currentOrder.status === 'COMPLETED')) ||
-        currentOrder.status === 'COMPLETED')
+      (isSelfDrive
+        ? currentOrder.status === 'COMPLETED' ||
+          currentOrder.driverHandoverDone ||
+          serverAttendance?.handoverCompleted ||
+          (isDemo ? Boolean(trip.pickup || trip.completedAt) : valid(records.PICKUP))
+        : currentOrder.status === 'COMPLETED' || (trip.completedAt && (trip.checkOut || valid(records.CHECK_OUT))))
   );
-  const isTripOngoing = Boolean(
-    currentOrder &&
-      !isTripCompleted &&
-      (Boolean(trip.tripStartedAt) || currentOrder.status === 'ONGOING')
-  );
-  // Absen dianggap ada bila tersimpan di server dan belum ditolak admin (mode uji: cukup lokal).
-  const valid = (r) => Boolean(r) && r.status !== 'REJECTED';
-  const hasCheckIn = isDemo
-    ? Boolean(trip.checkIn) || isTripOngoing || isTripCompleted
-    : valid(records.CHECK_IN) || isTripOngoing || isTripCompleted;
-  const hasConditionPhoto = Boolean(trip.conditionPhoto?.file) || Boolean(records.CHECK_IN?.hasConditionPhoto) || isTripOngoing || isTripCompleted;
-  const hasPickup = isDemo ? Boolean(trip.pickup) || isTripCompleted : valid(records.PICKUP) || isTripCompleted;
 
-  // Tahap aktif (1 layar = 1 tahap): masuk pool → foto mobil → jemput → jalan & pulang → selesai
+  const isOrderOngoing = Boolean(
+    currentOrder && !isTripCompleted && (Boolean(trip.tripStartedAt) || currentOrder.status === 'ONGOING')
+  );
+
+  // Tahap 1 anchor:
+  // - SELF_DRIVE: CHECK_IN (ambil kunci & mobil di pool)
+  // - WITH_DRIVER: PICKUP (absen jemput di lokasi pelanggan)
+  const hasFirstAttendance = isSelfDrive
+    ? isDemo
+      ? Boolean(trip.checkIn) || isTripCompleted
+      : valid(records.CHECK_IN) || isTripCompleted
+    : isDemo
+      ? Boolean(trip.pickup) || isTripCompleted
+      : valid(records.PICKUP) || isTripCompleted;
+
+  const hasConditionSubmittedOnServer = isSelfDrive
+    ? Boolean(records.CHECK_IN?.hasConditionPhoto)
+    : Boolean(records.PICKUP?.hasConditionPhoto || records.CHECK_IN?.hasConditionPhoto);
+
+  const hasLocalOrServerCondition =
+    Boolean(trip.conditionPhoto?.file) ||
+    (isDemo ? Boolean(savedMeta?.hasConditionPhoto) : hasConditionSubmittedOnServer) ||
+    isTripCompleted;
+
+  const isConditionPhaseDone = isDemo
+    ? Boolean(trip.tripStartedAt) || isTripCompleted
+    : (hasConditionSubmittedOnServer && isOrderOngoing) || isTripCompleted;
+
+  // Penentuan stage aktif (1 layar = 1 tahap):
+  // 1. first_attendance  → SELF_DRIVE: Ambil Kunci di Pool (CHECK_IN) | WITH_DRIVER: Absen Jemput (PICKUP)
+  // 2. condition_photo   → Foto Kondisi Mobil & Odometer → Mulai Antar / Mulai Perjalanan
+  // 3. second_stage      → SELF_DRIVE: Serah Terima Kunci Bersama Client | WITH_DRIVER: Sedang Jalan & Pulang Pool
+  // 4. completed         → Ringkasan 2 bukti + status verifikasi admin
   const activeStage = isTripCompleted
     ? 'completed'
-    : isTripOngoing
-      ? hasPickup
-        ? 'in_trip'
-        : 'to_pickup'
-      : hasCheckIn && !revisitCheckIn
+    : !hasFirstAttendance || revisitFirstStep
+      ? 'first_attendance'
+      : !isConditionPhaseDone
         ? 'condition_photo'
-        : 'face_checkin';
+        : 'second_stage';
 
-  const stageStepNumber = { face_checkin: 1, condition_photo: 2, to_pickup: 3, in_trip: 4, completed: 5 }[activeStage];
+  const stageStepNumber = { first_attendance: 1, condition_photo: 2, second_stage: 3, completed: 4 }[activeStage];
 
-  // GPS driver. Selama perjalanan (pesanan asli), lokasi dikirim berkala ke server untuk peta admin & pelanggan.
+  // Live GPS tracking selama perjalanan HANYA untuk WITH_DRIVER saat sedang jalan membawa penumpang.
+  // Untuk SELF_DRIVE: tidak melacak GPS di perjalanan (GPS hanya diambil on-demand saat absen pool & serah kunci).
+  const shouldStreamLiveGps = !isSelfDrive && activeStage === 'second_stage' && Boolean(realOrderId);
+
   const {
     coords: liveCoords,
     isGpsGranted,
     lastSentAt,
     requestLocationPermission,
   } = useDriverLiveLocation({
-    activeOrderId: isTripOngoing ? realOrderId : null,
-    isTaskOngoing: isTripOngoing && Boolean(realOrderId),
+    activeOrderId: shouldStreamLiveGps ? realOrderId : null,
+    isTaskOngoing: shouldStreamLiveGps,
     shareLocation: false,
   });
   const effectiveCoords = simulatedCoords || liveCoords;
@@ -404,6 +438,15 @@ export function DriverAttendancePage() {
     setFaceModalMode(mode);
   };
 
+  const handleOpenHandoverModal = async () => {
+    setStatusNotice(null);
+    // GPS dipakai lagi saat penyerahan kunci ke client (validasi lokasi + watermark)
+    if (!effectiveCoords) {
+      await ensureGps();
+    }
+    setHandoverModalOpen(true);
+  };
+
   const handleOpenConditionCamera = async () => {
     setStatusNotice(null);
     if (!effectiveCoords) {
@@ -412,7 +455,6 @@ export function DriverAttendancePage() {
     setConditionCameraOpen(true);
   };
 
-  /** Khusus dev: pindahkan GPS ke titik tujuan absen yang sedang dibuka (pool / titik jemput). */
   const handleSimulateTarget = (target) => {
     if (simulatedCoords || !target) {
       setSimulatedCoords(null);
@@ -429,7 +471,6 @@ export function DriverAttendancePage() {
   const TRIP_KEY = { check_in: 'checkIn', pickup: 'pickup', check_out: 'checkOut' };
   const SERVER_TYPE = { check_in: 'CHECK_IN', pickup: 'PICKUP', check_out: 'CHECK_OUT' };
 
-  /** Simpan foto absen di layar (pratinjau) + data server bila ada. */
   const keepLocal = (mode, payload, server) =>
     updateTrip((prev) => {
       const key = TRIP_KEY[mode];
@@ -437,17 +478,18 @@ export function DriverAttendancePage() {
       return { ...prev, [key]: { ...payload, syncedToServer: Boolean(server), server: server || null } };
     });
 
-  /**
-   * Dipanggil pop-up kamera setelah driver menekan "Kirim". Pesanan asli: dikirim ke server dulu;
-   * bila server menolak (mis. di luar radius), error dilempar supaya pop-up tetap terbuka.
-   */
+  /** Dipanggil pop-up kamera wajah (SELF_DRIVE: check_in; WITH_DRIVER: pickup & check_out). */
   const handleFaceConfirm = async (payload) => {
     if (!currentOrder) return;
     const mode = payload.mode;
 
     let server = null;
     if (!isDemo) {
-      const res = await submitAttendanceApi(currentOrder.id, { type: SERVER_TYPE[mode], file: payload.file, coords: payload.coords });
+      const res = await submitAttendanceApi(currentOrder.id, {
+        type: SERVER_TYPE[mode],
+        file: payload.file,
+        coords: payload.coords,
+      });
       server = res.data;
       setServerAttendance((prev) => (prev ? { ...prev, records: { ...prev.records, [SERVER_TYPE[mode]]: server } } : prev));
     }
@@ -458,20 +500,30 @@ export function DriverAttendancePage() {
         checkInAt: payload.formattedTime || new Date().toISOString(),
       });
       setFaceModalMode(null);
-      setRevisitCheckIn(false);
-      setStatusNotice({ type: 'success', text: 'Absen masuk tersimpan. Lanjut ambil 1 foto kondisi mobil.' });
+      setRevisitFirstStep(false);
+      setStatusNotice({
+        type: 'success',
+        text: 'Absen ambil kunci di pool tersimpan. Lanjut ambil 1 foto kondisi mobil & odometer.',
+      });
       return;
     }
 
     if (mode === 'pickup') {
+      // WITH_DRIVER Tahap 1a: absen jemput menyatu di awal → lanjut foto kondisi mobil
       keepLocal(mode, payload, server);
-      saveTripProgressMeta(currentDriverId, currentOrder.id, { pickupAt: new Date().toISOString() });
+      saveTripProgressMeta(currentDriverId, currentOrder.id, {
+        pickupAt: payload.formattedTime || new Date().toISOString(),
+      });
       setFaceModalMode(null);
-      setStatusNotice({ type: 'success', text: 'Absen jemput tersimpan. Lokasi terus terkirim otomatis sampai kembali ke pool.' });
+      setRevisitFirstStep(false);
+      setStatusNotice({
+        type: 'success',
+        text: 'Absen jemput tersimpan. Lanjut ambil 1 foto kondisi mobil & odometer untuk mulai perjalanan.',
+      });
       return;
     }
 
-    // Absen pulang di pool → selesaikan tugas.
+    // WITH_DRIVER Tahap 2: Absen pulang di pool → selesaikan tugas (COMPLETED)
     keepLocal(mode, payload, server);
     setFaceModalMode(null);
     setActionLoading(true);
@@ -498,17 +550,71 @@ export function DriverAttendancePage() {
       updateTrip({ completedAt });
       setStatusNotice({
         type: 'success',
-        text: `Trip #${currentOrder.orderCode} selesai. Ketiga absen tersimpan dan menunggu verifikasi admin.`,
+        text: `Trip #${currentOrder.orderCode} selesai. Bukti absen jemput & pulang tersimpan menunggu verifikasi admin.`,
       });
       if (!isDemo) {
         await loadOrders();
         await loadAttendance();
       }
     } catch (err) {
-      // Absen pulang sudah tersimpan; yang gagal hanya menyelesaikan tugas → bisa dicoba lagi.
-      setStatusNotice({ type: 'error', text: `${err.message || 'Gagal menyelesaikan trip.'} Absen pulang sudah tersimpan, tekan "Absen Pulang di Pool" lagi.` });
+      setStatusNotice({
+        type: 'error',
+        text: `${err.message || 'Gagal menyelesaikan trip.'} Absen pulang sudah tersimpan, tekan "Absen Pulang di Pool" lagi.`,
+      });
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  /** Dipanggil pop-up kamera serah terima kunci (khusus SELF_DRIVE Tahap 2 → PICKUP). */
+  const handleHandoverConfirm = async (payload) => {
+    if (!currentOrder) return;
+    let server = null;
+    if (!isDemo) {
+      const res = await submitAttendanceApi(currentOrder.id, {
+        type: 'PICKUP',
+        file: payload.file,
+        coords: payload.coords,
+      });
+      server = res.data;
+      setServerAttendance((prev) =>
+        prev
+          ? { ...prev, handoverCompleted: true, records: { ...prev.records, PICKUP: server } }
+          : prev
+      );
+    }
+
+    keepLocal('pickup', payload, server);
+    setHandoverModalOpen(false);
+
+    const completedAt = new Date().toISOString();
+    const finishedSnapshot = {
+      ...currentOrder,
+      status: 'ONGOING',
+      driverHandoverDone: true,
+      driverHandoverAt: completedAt,
+    };
+    setCompletedOrderSnapshot(finishedSnapshot);
+
+    if (currentOrder.isDemo) {
+      const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'ONGOING', {
+        driverHandoverDone: true,
+        driverHandoverAt: completedAt,
+      });
+      if (updatedDemo) setDemoOrder(updatedDemo);
+    } else {
+      clearTripProgressMeta(currentDriverId, currentOrder.id);
+    }
+
+    updateTrip({ completedAt });
+    setStatusNotice({
+      type: 'success',
+      text: `Kunci #${currentOrder.orderCode} berhasil diserahkan ke client. Tugas antar Anda selesai & masuk ke Riwayat; status sewa mobil tetap Berjalan hingga dikembalikan ke Admin.`,
+    });
+
+    if (!isDemo) {
+      await loadOrders();
+      await loadAttendance();
     }
   };
 
@@ -522,7 +628,9 @@ export function DriverAttendancePage() {
     saveTripProgressMeta(currentDriverId, currentOrder.id, { hasConditionPhoto: true });
     setStatusNotice({
       type: 'success',
-      text: 'Foto kondisi mobil ber-watermark berhasil diambil. Anda siap memulai perjalanan.',
+      text: isSelfDrive
+        ? 'Foto kondisi mobil ber-watermark tersimpan. Anda siap mengantar mobil ke client.'
+        : 'Foto kondisi mobil ber-watermark tersimpan. Anda siap memulai perjalanan bersama penumpang.',
     });
   };
 
@@ -535,31 +643,45 @@ export function DriverAttendancePage() {
     saveTripProgressMeta(currentDriverId, currentOrder.id, { hasConditionPhoto: false });
   };
 
-  const handleStartTripAfterReport = async () => {
-    if (!currentOrder || !hasCheckIn || !hasConditionPhoto) return;
+  const handleStartAfterCondition = async () => {
+    if (!currentOrder || !hasFirstAttendance || !hasLocalOrServerCondition) return;
     setStatusNotice(null);
     setActionLoading(true);
     try {
-      const gps = (await ensureGps()) || effectiveCoords;
-
-      if (!isDemo && currentOrder.status === 'CONFIRMED') {
+      let gps = effectiveCoords;
+      if (!isSelfDrive && !isDemo && currentOrder.status === 'CONFIRMED') {
+        gps = (await ensureGps()) || effectiveCoords;
         if (!gps?.lat || !gps?.lng) {
           setStatusNotice({
             type: 'error',
-            text: 'Aktifkan izin lokasi (GPS) terlebih dahulu agar perjalanan dapat dimulai dan terpantau admin.',
+            text: 'Aktifkan izin lokasi (GPS) terlebih dahulu agar perjalanan bersama penumpang terpantau admin.',
           });
           return;
         }
-        // Foto kondisi + odometer dikirim dulu (server mewajibkannya sebelum perjalanan dimulai).
+      }
+
+      if (!isDemo) {
         if (trip.conditionPhoto?.file) {
           const res = await submitCheckInConditionApi(currentOrder.id, {
             file: trip.conditionPhoto.file,
             odometerKm: trip.odometerKm,
             notes: trip.notes,
           });
-          setServerAttendance((prev) => (prev ? { ...prev, records: { ...prev.records, CHECK_IN: res.data } } : prev));
+          const anchorKey = isSelfDrive ? 'CHECK_IN' : 'PICKUP';
+          setServerAttendance((prev) =>
+            prev ? { ...prev, records: { ...prev.records, [anchorKey]: res.data } } : prev
+          );
         }
-        await startDriverTaskApi(currentOrder.id, { gpsGranted: true, lat: gps.lat, lng: gps.lng });
+
+        // Hanya panggil startTask jika status masih CONFIRMED.
+        // Bila Admin sudah telanjur klik ONGOING, langsung lanjut tanpa error (anti-deadlock).
+        if (currentOrder.status === 'CONFIRMED') {
+          if (isSelfDrive) {
+            await startDriverTaskApi(currentOrder.id, { gpsGranted: false });
+          } else {
+            await startDriverTaskApi(currentOrder.id, { gpsGranted: true, lat: gps.lat, lng: gps.lng });
+          }
+        }
       }
 
       const startedAt = new Date().toISOString();
@@ -582,25 +704,27 @@ export function DriverAttendancePage() {
 
       setStatusNotice({
         type: 'success',
-        text: `Perjalanan #${currentOrder.orderCode} dimulai. Menuju titik jemput, lalu absen jemput di lokasi.`,
+        text: isSelfDrive
+          ? `Pengantaran #${currentOrder.orderCode} dimulai (tanpa live GPS di jalan). Foto serah terima kunci bersama client setibanya di lokasi.`
+          : `Perjalanan #${currentOrder.orderCode} dimulai. Lokasi GPS aktif selama membawa penumpang hingga absen pulang di pool.`,
       });
     } catch (err) {
-      setStatusNotice({ type: 'error', text: err.message || 'Gagal memulai perjalanan.' });
+      setStatusNotice({ type: 'error', text: err.message || 'Gagal memulai tugas.' });
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleCreateAnotherDemoTrip = () => {
+  const handleCreateAnotherDemoTrip = (serviceType = 'WITH_DRIVER') => {
     if (!currentDriverId) return;
-    const { created } = addDevDemoTask(currentDriverId);
+    const { created } = addDevDemoTask(currentDriverId, serviceType);
     if (!created) return;
     setDemoOrder(created);
     setCompletedOrderSnapshot(null);
-    setRevisitCheckIn(false);
+    setRevisitFirstStep(false);
     setStatusNotice({
       type: 'success',
-      text: `Tugas uji baru #${created.orderCode} dibuat. Riwayat trip sebelumnya tetap tersimpan.`,
+      text: `Tugas uji baru #${created.orderCode} dibuat. Riwayat sebelumnya tetap tersimpan.`,
     });
     navigate(`/driver/absen?demo=${encodeURIComponent(created.id)}`, { replace: true });
   };
@@ -615,10 +739,13 @@ export function DriverAttendancePage() {
       return createEmptyTripRecord();
     });
     clearTripProgressMeta(currentDriverId, currentOrder.id);
-    const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'CONFIRMED');
+    const updatedDemo = updateDevDemoTaskStatusById(currentDriverId, currentOrder.id, 'CONFIRMED', {
+      driverHandoverDone: false,
+      driverHandoverAt: null,
+    });
     if (updatedDemo) setDemoOrder(updatedDemo);
     setCompletedOrderSnapshot(null);
-    setRevisitCheckIn(false);
+    setRevisitFirstStep(false);
     setStatusNotice(null);
   };
 
@@ -626,7 +753,7 @@ export function DriverAttendancePage() {
     return (
       <div className="mx-auto max-w-md md:max-w-2xl">
         <div className="card space-y-4 p-5" role="status" aria-busy="true">
-          <div className="flex gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-2 flex-1 rounded-full" />)}</div>
+          <div className="flex gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-2 flex-1 rounded-full" />)}</div>
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-40 w-full rounded-2xl" />
           <Skeleton className="h-11 w-full rounded-xl" />
@@ -635,7 +762,6 @@ export function DriverAttendancePage() {
     );
   }
 
-  // Kunci akses Absen Trip jika belum ada tugas aktif di Daftar Tugas Hari Ini
   if (!currentOrder) {
     return (
       <div className="stagger mx-auto max-w-md space-y-4 md:max-w-2xl">
@@ -654,7 +780,7 @@ export function DriverAttendancePage() {
             Belum Ada Tugas
           </h1>
           <p className="mx-auto mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
-            Absen wajah terbuka otomatis saat ada tugas masuk.
+            Absen terbuka otomatis saat ada tugas masuk.
           </p>
           <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
             <Link
@@ -672,14 +798,36 @@ export function DriverAttendancePage() {
     );
   }
 
-  const stageHeaderTitle = {
-    face_checkin: '1/4 · Absen Masuk',
-    condition_photo: '2/4 · Foto Mobil',
-    to_pickup: '3/4 · Absen Jemput',
-    in_trip: '4/4 · Jalan & Pulang',
-    completed: 'Selesai',
-  }[activeStage];
+  const stageHeaderTitle = isSelfDrive
+    ? {
+        first_attendance: '1/3 · Ambil Kunci di Pool',
+        condition_photo: '2/3 · Foto Kondisi Mobil',
+        second_stage: '3/3 · Serah Terima Kunci',
+        completed: 'Kunci Diserahkan',
+      }[activeStage]
+    : {
+        first_attendance: '1/3 · Absen Jemput',
+        condition_photo: '2/3 · Foto Kondisi Mobil',
+        second_stage: '3/3 · Jalan & Pulang Pool',
+        completed: 'Trip Selesai',
+      }[activeStage];
+
+  const stepperSteps = isSelfDrive
+    ? [
+        { num: 1, label: 'Ambil Kunci', icon: ScanFace, done: stageStepNumber > 1, active: stageStepNumber === 1 },
+        { num: 2, label: 'Foto Mobil', icon: Camera, done: stageStepNumber > 2, active: stageStepNumber === 2 },
+        { num: 3, label: 'Serah Kunci', icon: KeyRound, done: stageStepNumber > 3, active: stageStepNumber === 3 },
+      ]
+    : [
+        { num: 1, label: 'Jemput', icon: MapPin, done: stageStepNumber > 1, active: stageStepNumber === 1 },
+        { num: 2, label: 'Foto Mobil', icon: Camera, done: stageStepNumber > 2, active: stageStepNumber === 2 },
+        { num: 3, label: 'Pulang Pool', icon: Flag, done: stageStepNumber > 3, active: stageStepNumber === 3 },
+      ];
+
   const openPhoto = (title, meta) => (url) => setZoomedPhoto({ url, title, meta });
+  const firstLocal = isSelfDrive ? trip.checkIn : trip.pickup;
+  const firstServer = isSelfDrive ? records.CHECK_IN : records.PICKUP;
+  const firstLabel = isSelfDrive ? 'Absen Ambil Kunci di Pool' : 'Absen Jemput di Lokasi';
 
   return (
     <div className="stagger mx-auto max-w-md space-y-4 md:max-w-2xl">
@@ -691,12 +839,17 @@ export function DriverAttendancePage() {
         >
           <ArrowLeft className="h-4 w-4" /> Kembali
         </Link>
-        {currentOrder.isDemo && <Badge tone="violet">Simulasi</Badge>}
+        <div className="flex items-center gap-1.5">
+          <Badge tone={isSelfDrive ? 'blue' : 'brand'}>
+            {isSelfDrive ? 'Lepas Kunci · Antar' : 'Dengan Driver'}
+          </Badge>
+          {currentOrder.isDemo && <Badge tone="violet">Simulasi</Badge>}
+        </div>
       </div>
 
-      {/* SHELL UTAMA (Mist-White lembut di Light Mode, Deep Pine-Obsidian di Dark Mode) */}
+      {/* SHELL UTAMA */}
       <div className="overflow-hidden rounded-[30px] border border-[#DCE2DF] bg-[#E8ECEA] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#121614] dark:shadow-[0_14px_34px_rgba(0,0,0,0.35)]">
-        {/* Header kartu progres: Deep Pine-Slate (Light) / Pine-Obsidian (Dark) */}
+        {/* Header kartu progres */}
         <section className="driver-hero-dark rounded-[24px] border border-white/[0.08] p-5 text-white">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -729,7 +882,7 @@ export function DriverAttendancePage() {
                   value={String(currentOrder.id)}
                   onChange={(v) => {
                     setSelectedOrderId(String(v));
-                    setRevisitCheckIn(false);
+                    setRevisitFirstStep(false);
                   }}
                   options={activeOrders.map((ord) => ({ value: String(ord.id), label: `#${ord.orderCode}` }))}
                 />
@@ -745,14 +898,9 @@ export function DriverAttendancePage() {
             </div>
           </div>
 
-          {/* Stepper 3 Stage */}
-          <div className="mt-4 flex items-center" aria-label="Progres tahap absen trip">
-            {[
-              { num: 1, label: 'Masuk', icon: ScanFace, done: stageStepNumber > 1, active: stageStepNumber === 1 },
-              { num: 2, label: 'Foto Mobil', icon: Camera, done: stageStepNumber > 2, active: stageStepNumber === 2 },
-              { num: 3, label: 'Jemput', icon: MapPin, done: stageStepNumber > 3, active: stageStepNumber === 3 },
-              { num: 4, label: 'Pulang', icon: Flag, done: stageStepNumber > 4, active: stageStepNumber === 4 },
-            ].map((step, index, steps) => {
+          {/* Stepper 3 langkah ringkas */}
+          <div className="mt-4 flex items-center" aria-label="Progres tahap absen">
+            {stepperSteps.map((step, index, steps) => {
               const Icon = step.icon;
               return (
                 <div key={step.num} className={`flex items-center ${index < steps.length - 1 ? 'flex-1' : ''}`}>
@@ -789,7 +937,7 @@ export function DriverAttendancePage() {
           </div>
         </section>
 
-        {/* LAYAR STAGE AKTIF (HANYA 1 STAGE YANG TAMPIL) */}
+        {/* LAYAR STAGE AKTIF */}
         <div className="mt-2 space-y-4 rounded-[24px] bg-white p-5 text-[#102620] dark:bg-[#171D1B] dark:text-[#EEF5F1]">
           {statusNotice && (
             <div
@@ -809,56 +957,87 @@ export function DriverAttendancePage() {
             </div>
           )}
 
-          {/* ================= STAGE 1: ABSEN MASUK DI POOL ================= */}
-          {activeStage === 'face_checkin' && (
+          {/* ================= STAGE 1: ABSEN AWAL =================
+              SELF_DRIVE  → Ambil Kunci & Mobil di Pool (CHECK_IN)
+              WITH_DRIVER → Absen Jemput di Lokasi Pelanggan (PICKUP) */}
+          {activeStage === 'first_attendance' && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]">
-                  <ScanFace className="h-8 w-8" />
+                  {isSelfDrive ? <KeyRound className="h-8 w-8" /> : <MapPin className="h-8 w-8" />}
                 </span>
                 <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
-                  Absen Masuk di Pool
+                  {isSelfDrive ? 'Absen Ambil Kunci di Pool' : 'Absen Jemput Pelanggan'}
                 </h2>
                 <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
-                  Lakukan saat mengambil mobil di pool.
+                  {isSelfDrive
+                    ? 'Wajib dilakukan di pool saat mengambil kunci & unit sebelum diantar ke client.'
+                    : 'Absen awal menyatu di lokasi penjemputan pelanggan sebelum perjalanan dimulai.'}
                 </p>
               </div>
 
-              <div className="flex items-start gap-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-[#102620] dark:text-white">{poolConfig.name}</p>
-                  <p className="mt-0.5 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
-                    Absen hanya bisa dalam radius {poolConfig.radiusMeters} m dari pool (dicek server).
-                  </p>
+              {isSelfDrive ? (
+                <div className="flex items-start gap-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                  <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-[#102620] dark:text-white">{poolConfig.name}</p>
+                    <p className="mt-0.5 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                      Wajib berada dalam radius {poolConfig.radiusMeters} m dari pool (dicek server).
+                    </p>
+                  </div>
                 </div>
-              </div>
-
-              {/* Absen sebelumnya ditolak admin → harus diulang */}
-              {records.CHECK_IN?.status === 'REJECTED' && (
-                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
-                  <p className="font-bold">Absen masuk ditolak admin. Silakan absen ulang.</p>
-                  {records.CHECK_IN.reviewNote && <p className="mt-0.5">Alasan: {records.CHECK_IN.reviewNote}</p>}
+              ) : (
+                <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                  <div className="flex items-start gap-2">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-[#102620] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
+                      <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
+                      <p className="mt-1 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                        {pickupPoint
+                          ? `Absen jemput hanya bisa dalam radius ${pickupPoint.radiusMeters} m dari pin pelanggan (dicek server).`
+                          : 'Pelanggan tidak memasang pin: koordinat GPS Anda tetap dicatat untuk dicek admin.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button as="a" href={buildPickupMapsUrl(currentOrder)} target="_blank" rel="noreferrer" variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
+                      <Navigation className="h-3.5 w-3.5" /> Arah ke Lokasi
+                    </Button>
+                    {currentOrder.customer?.phone && (
+                      <Button as="a" href={`tel:${currentOrder.customer.phone}`} variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
+                        <Phone className="h-3.5 w-3.5" /> Telpon
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )}
 
-              {(trip.checkIn || valid(records.CHECK_IN)) && (
+              {/* Absen sebelumnya ditolak admin → harus diulang */}
+              {firstServer?.status === 'REJECTED' && (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+                  <p className="font-bold">{firstLabel} ditolak admin. Silakan absen ulang.</p>
+                  {firstServer.reviewNote && <p className="mt-0.5">Alasan: {firstServer.reviewNote}</p>}
+                </div>
+              )}
+
+              {(firstLocal || valid(firstServer)) && (
                 <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
                   <AttendanceThumb
-                    localUrl={trip.checkIn?.previewUrl}
-                    serverId={records.CHECK_IN?.id}
-                    alt="Absen masuk"
+                    localUrl={firstLocal?.previewUrl}
+                    serverId={firstServer?.id}
+                    alt={firstLabel}
                     className="h-14 w-12 rounded-xl"
-                    onOpen={openPhoto('Absen Masuk', trip.checkIn?.formattedTime)}
+                    onOpen={openPhoto(firstLabel, firstLocal?.formattedTime)}
                   />
                   <div className="min-w-0 flex-1 text-xs">
                     <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Absen masuk diambil
+                      <ShieldCheck className="h-3.5 w-3.5" /> {firstLabel} diambil
                     </p>
                     <p className="mt-0.5 truncate text-[#5A7067] tabular-nums dark:text-[#94AAA0]">
-                      {trip.checkIn?.formattedTime || ''}
+                      {firstLocal?.formattedTime || ''}
                     </p>
-                    <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
+                    <AttendanceStatusBadges server={firstLocal?.server || firstServer} local={firstLocal} />
                   </div>
                 </div>
               )}
@@ -866,19 +1045,23 @@ export function DriverAttendancePage() {
               <div className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => handleOpenFaceModal('check_in')}
+                  onClick={() => handleOpenFaceModal(isSelfDrive ? 'check_in' : 'pickup')}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
                 >
                   <ScanFace className="h-5 w-5" />
-                  {hasCheckIn ? 'Absen Ulang' : 'Buka Kamera Absen Masuk'}
+                  {hasFirstAttendance
+                    ? 'Absen Ulang'
+                    : isSelfDrive
+                      ? 'Buka Kamera Absen Pool'
+                      : 'Buka Kamera Absen Jemput'}
                 </button>
 
-                {hasCheckIn && (
+                {hasFirstAttendance && (
                   <Button
                     variant="secondary"
                     size="sm"
                     className="min-h-10 w-full rounded-full"
-                    onClick={() => setRevisitCheckIn(false)}
+                    onClick={() => setRevisitFirstStep(false)}
                   >
                     Lanjut Foto Mobil <ArrowRight className="h-4 w-4" />
                   </Button>
@@ -887,7 +1070,7 @@ export function DriverAttendancePage() {
             </section>
           )}
 
-          {/* ================= STAGE 2: ISI FOTO KONDISI MOBIL ================= */}
+          {/* ================= STAGE 2: FOTO KONDISI MOBIL & ODOMETER ================= */}
           {activeStage === 'condition_photo' && (
             <section className="anim-fade-up space-y-4">
               <div className="flex items-center justify-between gap-3">
@@ -895,40 +1078,46 @@ export function DriverAttendancePage() {
                   <h2 className="text-lg font-bold tracking-tight text-[#102620] dark:text-white">
                     Foto Kondisi Mobil
                   </h2>
-                  <p className="text-xs text-[#5A7067] dark:text-[#8CA198]">1 foto langsung dari kamera</p>
+                  <p className="text-xs text-[#5A7067] dark:text-[#8CA198]">
+                    {isSelfDrive
+                      ? '1 foto kondisi unit & odometer sebelum keluar pool'
+                      : '1 foto kondisi unit & odometer saat penjemputan'}
+                  </p>
                 </div>
-                <Badge tone={hasConditionPhoto ? 'brand' : 'slate'} className="shrink-0 tabular-nums">
-                  {hasConditionPhoto ? '1/1' : '0/1'}
+                <Badge tone={hasLocalOrServerCondition ? 'brand' : 'slate'} className="shrink-0 tabular-nums">
+                  {hasLocalOrServerCondition ? '1/1' : '0/1'}
                 </Badge>
               </div>
 
-              {/* Ringkasan kecil Stage 1 yang sudah lolos */}
+              {/* Ringkasan kecil Tahap 1 */}
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-brand-200/80 bg-brand-50/50 px-3 py-2 text-xs dark:border-brand-800/60 dark:bg-brand-950/30">
                 <div className="flex min-w-0 items-center gap-2">
                   <AttendanceThumb
-                    localUrl={trip.checkIn?.previewUrl}
-                    serverId={records.CHECK_IN?.id}
-                    alt="Absen masuk"
+                    localUrl={firstLocal?.previewUrl}
+                    serverId={firstServer?.id}
+                    alt={firstLabel}
                     className="h-9 w-9 rounded-full ring-2 ring-brand-500/40"
-                    onOpen={openPhoto('Absen Masuk', trip.checkIn?.formattedTime)}
+                    onOpen={openPhoto(firstLabel, firstLocal?.formattedTime)}
                   />
                   <div className="min-w-0">
                     <p className="truncate font-bold text-brand-800 dark:text-brand-200">
-                      Tahap 1 · Absen masuk diambil
+                      Tahap 1 · {firstLabel}
                     </p>
-                    <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
+                    <AttendanceStatusBadges server={firstLocal?.server || firstServer} local={firstLocal} />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusNotice(null);
-                    setRevisitCheckIn(true);
-                  }}
-                  className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100/70 dark:text-brand-300 dark:hover:bg-brand-900/50"
-                >
-                  <RotateCcw className="h-3 w-3" /> Ulangi
-                </button>
+                {firstServer?.status !== 'APPROVED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusNotice(null);
+                      setRevisitFirstStep(true);
+                    }}
+                    className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100/70 dark:text-brand-300 dark:hover:bg-brand-900/50"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Ulangi
+                  </button>
+                )}
               </div>
 
               {/* Slot 1 Foto Kondisi Mobil */}
@@ -974,15 +1163,29 @@ export function DriverAttendancePage() {
                     </button>
                   </div>
 
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    className="min-h-10 w-full"
-                    onClick={handleOpenConditionCamera}
-                  >
+                  <Button type="button" size="sm" variant="secondary" className="min-h-10 w-full" onClick={handleOpenConditionCamera}>
                     <Camera className="h-4 w-4" /> Ambil Ulang via Kamera
                   </Button>
+                </div>
+              ) : hasConditionSubmittedOnServer && firstServer?.id ? (
+                <div className="flex items-center gap-3 rounded-2xl border border-brand-500/50 bg-brand-50/40 p-3 dark:bg-brand-950/30">
+                  <AttendanceThumb
+                    serverId={firstServer.id}
+                    kind="condition"
+                    alt="Foto kondisi mobil tersimpan"
+                    className="h-16 w-20 rounded-xl"
+                    onOpen={openPhoto('Foto Kondisi Mobil', 'Tersimpan di server')}
+                  />
+                  <div className="min-w-0 flex-1 text-xs">
+                    <p className="font-bold text-brand-800 dark:text-brand-200">Foto kondisi mobil tersimpan di server</p>
+                    <button
+                      type="button"
+                      onClick={handleOpenConditionCamera}
+                      className="mt-1 font-semibold text-brand-700 underline dark:text-brand-300"
+                    >
+                      Ambil ulang foto kondisi
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -1039,45 +1242,84 @@ export function DriverAttendancePage() {
                 </label>
               </div>
 
-              {/* Tombol aksi utama Stage 2 + tombol kembali ke Stage 1 */}
+              {/* Tombol aksi utama Stage 2 */}
               <div className="space-y-2 pt-1">
                 <button
                   type="button"
-                  disabled={!hasConditionPhoto || actionLoading}
-                  onClick={handleStartTripAfterReport}
+                  disabled={!hasLocalOrServerCondition || actionLoading}
+                  onClick={handleStartAfterCondition}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] disabled:opacity-45 dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  {actionLoading ? 'Memproses…' : hasConditionPhoto ? 'Mulai Perjalanan' : 'Ambil Foto Dulu'}
+                  {actionLoading
+                    ? 'Memproses…'
+                    : !hasLocalOrServerCondition
+                      ? 'Ambil Foto Kondisi Dulu'
+                      : isSelfDrive
+                        ? currentOrder.status === 'ONGOING'
+                          ? 'Simpan & Lanjut Antar Kunci'
+                          : 'Mulai Antar ke Client'
+                        : currentOrder.status === 'ONGOING'
+                          ? 'Simpan & Lanjut Perjalanan'
+                          : 'Mulai Perjalanan'}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusNotice(null);
-                    setRevisitCheckIn(true);
-                  }}
-                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> Ulangi Absen Masuk
-                </button>
+                {firstServer?.status !== 'APPROVED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusNotice(null);
+                      setRevisitFirstStep(true);
+                    }}
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Ulangi {isSelfDrive ? 'Absen Pool' : 'Absen Jemput'}
+                  </button>
+                )}
               </div>
             </section>
           )}
 
-          {/* ================= STAGE 3: MENUJU TITIK JEMPUT → ABSEN JEMPUT DI LOKASI ================= */}
-          {activeStage === 'to_pickup' && (
+          {/* ================= STAGE 3A (SELF_DRIVE): ANTAR & SERAH TERIMA KUNCI ================= */}
+          {activeStage === 'second_stage' && isSelfDrive && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-amber-100 text-amber-800 shadow-sm dark:bg-amber-900/40 dark:text-amber-200">
-                  <MapPin className="h-7 w-7" />
+                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
+                  <KeyRound className="h-7 w-7" />
                 </span>
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">Menuju Titik Jemput</h2>
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                  Antar &amp; Serah Terima Kunci
+                </h2>
                 <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
-                  Setelah sampai di lokasi pelanggan, lakukan absen jemput.
+                  Setibanya di lokasi client, ambil foto serah terima kunci bersama client (ber-timestamp &amp; GPS).
                 </p>
               </div>
 
+              <div className="flex items-start gap-2 rounded-2xl border border-[#DCE6E1] bg-[#F3F7F5] px-3 py-2.5 text-xs text-[#315548] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#A4BFB3]">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Pelacakan GPS di perjalanan tidak aktif untuk lepas kunci. <strong>GPS dipakai kembali saat foto serah terima kunci</strong> di lokasi client.
+                </span>
+              </div>
+
+              {/* Ringkasan ambil kunci di pool */}
+              <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+                <AttendanceThumb
+                  localUrl={trip.checkIn?.previewUrl}
+                  serverId={records.CHECK_IN?.id}
+                  alt="Ambil kunci di pool"
+                  className="h-14 w-12 rounded-xl"
+                  onOpen={openPhoto('Absen Ambil Kunci di Pool', trip.checkIn?.formattedTime)}
+                />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Kunci &amp; unit diambil dari pool
+                  </p>
+                  <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
+                </div>
+              </div>
+
+              {/* Info tujuan antar client */}
               <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex items-start gap-2">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -1086,14 +1328,15 @@ export function DriverAttendancePage() {
                     <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
                     <p className="mt-1 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
                       {pickupPoint
-                        ? `Absen jemput hanya bisa dalam radius ${pickupPoint.radiusMeters} m dari pin pelanggan (dicek server).`
-                        : 'Pelanggan tidak memasang pin: jarak tidak bisa dicek otomatis, admin mengecek lokasi Anda.'}
+                        ? `Serah terima kunci dicek dalam radius ${pickupPoint.radiusMeters} m dari pin lokasi client.`
+                        : 'Pelanggan tidak memasang pin: koordinat GPS saat foto serah terima tetap tercatat.'}
                     </p>
                   </div>
                 </div>
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button as="a" href={buildPickupMapsUrl(currentOrder)} target="_blank" rel="noreferrer" variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
-                    <Navigation className="h-3.5 w-3.5" /> Arah ke Lokasi
+                    <Navigation className="h-3.5 w-3.5" /> Arah ke Client
                   </Button>
                   {currentOrder.customer?.phone && (
                     <Button as="a" href={`tel:${currentOrder.customer.phone}`} variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
@@ -1105,7 +1348,7 @@ export function DriverAttendancePage() {
 
               {records.PICKUP?.status === 'REJECTED' && (
                 <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
-                  <p className="font-bold">Absen jemput ditolak admin. Silakan absen ulang di lokasi.</p>
+                  <p className="font-bold">Foto serah terima kunci ditolak admin. Silakan foto ulang bersama client.</p>
                   {records.PICKUP.reviewNote && <p className="mt-0.5">Alasan: {records.PICKUP.reviewNote}</p>}
                 </div>
               )}
@@ -1114,20 +1357,25 @@ export function DriverAttendancePage() {
                 <button
                   type="button"
                   disabled={actionLoading}
-                  onClick={() => handleOpenFaceModal('pickup')}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] disabled:opacity-50 dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                  onClick={handleOpenHandoverModal}
+                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#CFDCD5] px-5 text-sm font-bold text-[#0E3027] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C19]"
                 >
-                  <ScanFace className="h-5 w-5" /> Absen Jemput di Lokasi
+                  <Camera className="h-4 w-4" />
+                  Foto Serah Terima Kunci + Client
                 </button>
-                <Link to="/driver" className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white">
+
+                <Link
+                  to="/driver"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                >
                   <ArrowLeft className="h-3.5 w-3.5" /> Kembali
                 </Link>
               </div>
             </section>
           )}
 
-          {/* ================= STAGE 4: PERJALANAN (SUDAH JEMPUT) → ABSEN PULANG DI POOL ================= */}
-          {activeStage === 'in_trip' && (
+          {/* ================= STAGE 3B (WITH_DRIVER): SEDANG JALAN → ABSEN PULANG DI POOL ================= */}
+          {activeStage === 'second_stage' && !isSelfDrive && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
                 <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
@@ -1137,7 +1385,7 @@ export function DriverAttendancePage() {
                   Sedang Jalan
                 </h2>
                 <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
-                  Pelanggan sudah dijemput. Absen pulang saat mobil kembali di pool.
+                  Pelanggan sudah dijemput. Lakukan absen pulang saat mobil benar-benar kembali ke pool.
                 </p>
               </div>
 
@@ -1152,13 +1400,13 @@ export function DriverAttendancePage() {
                 />
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
-                    <ShieldCheck className="h-3.5 w-3.5" /> Absen jemput di lokasi
+                    <ShieldCheck className="h-3.5 w-3.5" /> Absen jemput &amp; kondisi tercatat
                   </p>
                   <AttendanceStatusBadges server={trip.pickup?.server || records.PICKUP} local={trip.pickup} />
                 </div>
               </div>
 
-              {/* Lokasi dikirim otomatis tiap 10 detik selama perjalanan; driver cukup menjaga GPS tetap hidup. */}
+              {/* Live GPS aktif khusus WITH_DRIVER */}
               {isDemo ? (
                 <p className="flex items-center gap-2 rounded-2xl bg-slate-100 px-3 py-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <Radio className="h-4 w-4 shrink-0" /> Mode uji: lokasi tidak dikirim ke server.
@@ -1176,6 +1424,13 @@ export function DriverAttendancePage() {
                 </p>
               )}
 
+              {records.CHECK_OUT?.status === 'REJECTED' && (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+                  <p className="font-bold">Absen pulang ditolak admin. Silakan absen pulang ulang di pool.</p>
+                  {records.CHECK_OUT.reviewNote && <p className="mt-0.5">Alasan: {records.CHECK_OUT.reviewNote}</p>}
+                </div>
+              )}
+
               <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex items-start gap-2">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
@@ -1188,25 +1443,11 @@ export function DriverAttendancePage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button
-                    as="a"
-                    href={buildPickupMapsUrl(currentOrder)}
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="secondary"
-                    size="sm"
-                    className="min-h-9 flex-1 rounded-full"
-                  >
+                  <Button as="a" href={buildPickupMapsUrl(currentOrder)} target="_blank" rel="noreferrer" variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
                     <Navigation className="h-3.5 w-3.5" /> Maps
                   </Button>
                   {currentOrder.customer?.phone && (
-                    <Button
-                      as="a"
-                      href={`tel:${currentOrder.customer.phone}`}
-                      variant="secondary"
-                      size="sm"
-                      className="min-h-9 flex-1 rounded-full"
-                    >
+                    <Button as="a" href={`tel:${currentOrder.customer.phone}`} variant="secondary" size="sm" className="min-h-9 flex-1 rounded-full">
                       <Phone className="h-3.5 w-3.5" /> Telpon
                     </Button>
                   )}
@@ -1234,7 +1475,7 @@ export function DriverAttendancePage() {
             </section>
           )}
 
-          {/* ================= STAGE 4: RINGKASAN TRIP SELESAI ================= */}
+          {/* ================= STAGE 4: RINGKASAN SELESAI ================= */}
           {activeStage === 'completed' && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
@@ -1242,20 +1483,26 @@ export function DriverAttendancePage() {
                   <CheckCircle2 className="h-8 w-8" />
                 </span>
                 <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
-                  Trip Selesai
+                  {isSelfDrive ? 'Kunci Diserahkan' : 'Trip Selesai'}
                 </h2>
-                <p className="mt-1 text-xs text-[#5A7067] dark:text-[#8CA198]">
-                  Ketiga absen tersimpan dan menunggu verifikasi admin.
+                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  {isSelfDrive
+                    ? 'Tugas antar Anda selesai & masuk ke Riwayat. Status sewa mobil tetap Berjalan hingga dikembalikan ke Admin.'
+                    : 'Bukti absen jemput & absen pulang tersimpan dan menunggu verifikasi admin.'}
                 </p>
               </div>
 
-              {/* Ringkasan 3 absen: masuk pool → jemput di lokasi → pulang pool */}
               <ul className="space-y-2">
-                {[
-                  { key: 'checkIn', type: 'CHECK_IN', title: 'Absen masuk di pool' },
-                  { key: 'pickup', type: 'PICKUP', title: 'Absen jemput di lokasi' },
-                  { key: 'checkOut', type: 'CHECK_OUT', title: 'Absen pulang di pool' },
-                ].map((item) => {
+                {(isSelfDrive
+                  ? [
+                      { key: 'checkIn', type: 'CHECK_IN', title: 'Ambil kunci & kondisi di pool' },
+                      { key: 'pickup', type: 'PICKUP', title: 'Serah terima kunci bersama client' },
+                    ]
+                  : [
+                      { key: 'pickup', type: 'PICKUP', title: 'Absen jemput & kondisi mobil' },
+                      { key: 'checkOut', type: 'CHECK_OUT', title: 'Absen pulang di pool' },
+                    ]
+                ).map((item) => {
                   const local = trip[item.key];
                   const server = local?.server || records[item.type];
                   return (
@@ -1292,7 +1539,7 @@ export function DriverAttendancePage() {
                       variant="secondary"
                       size="sm"
                       className="min-h-10 rounded-full"
-                      onClick={handleCreateAnotherDemoTrip}
+                      onClick={() => handleCreateAnotherDemoTrip(currentOrder.serviceType)}
                     >
                       <FlaskConical className="h-4 w-4" /> Buat Uji Baru
                     </Button>
@@ -1303,7 +1550,7 @@ export function DriverAttendancePage() {
                       className="min-h-10 rounded-full"
                       onClick={handleResetDemoTrip}
                     >
-                      <RotateCcw className="h-4 w-4" /> Ulangi Trip Ini
+                      <RotateCcw className="h-4 w-4" /> Ulangi Tugas Ini
                     </Button>
                   </div>
                 )}
@@ -1313,10 +1560,11 @@ export function DriverAttendancePage() {
         </div>
       </div>
 
-      {/* Pop-up kamera absen: masuk & pulang dicek ke pool, jemput dicek ke pin pelanggan */}
+      {/* Pop-up kamera absen wajah: SELF_DRIVE check_in (pool) | WITH_DRIVER pickup (lokasi) & check_out (pool) */}
       <FaceAttendanceModal
         open={Boolean(faceModalMode)}
-        mode={faceModalMode || 'check_in'}
+        mode={faceModalMode || (isSelfDrive ? 'check_in' : 'pickup')}
+        serviceType={currentOrder.serviceType || 'WITH_DRIVER'}
         driverName={driverName}
         orderCode={currentOrder.orderCode}
         plateNumber={currentOrder.carUnit?.plateNumber || ''}
@@ -1332,14 +1580,31 @@ export function DriverAttendancePage() {
         onClose={() => setFaceModalMode(null)}
       />
 
-      {/* Pop-up Kamera Langsung Laporan Kondisi Mobil (1 foto, tanpa galeri) */}
+      {/* Pop-up kamera serah terima kunci bersama client (khusus SELF_DRIVE Tahap 2) */}
+      <HandoverCameraModal
+        open={handoverModalOpen}
+        driverName={driverName}
+        customerName={currentOrder.customer?.name || 'Pelanggan'}
+        orderCode={currentOrder.orderCode}
+        plateNumber={currentOrder.carUnit?.plateNumber || ''}
+        coords={effectiveCoords}
+        pickupPoint={pickupPoint}
+        locationLabel={currentOrder.pickupAddress || currentOrder.pickupCity || 'Lokasi Client'}
+        onRefreshGps={ensureGps}
+        onSimulateTarget={handleSimulateTarget}
+        isSimulated={Boolean(simulatedCoords)}
+        onConfirm={handleHandoverConfirm}
+        onClose={() => setHandoverModalOpen(false)}
+      />
+
+      {/* Pop-up kamera langsung foto kondisi mobil (1 foto, tanpa galeri) */}
       <ConditionCameraModal
         open={conditionCameraOpen}
         driverName={driverName}
         orderCode={currentOrder.orderCode}
         plateNumber={currentOrder.carUnit?.plateNumber || ''}
         coords={effectiveCoords}
-        locationLabel={currentOrder.pickupCity || 'Palu'}
+        locationLabel={isSelfDrive ? poolConfig.name : currentOrder.pickupCity || 'Palu'}
         odometerKm={trip.odometerKm}
         onRefreshGps={ensureGps}
         onConfirm={handleConditionPhotoConfirm}

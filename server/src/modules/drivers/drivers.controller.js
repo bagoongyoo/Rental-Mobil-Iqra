@@ -120,9 +120,12 @@ async function setReadyStatus(req, res, next) {
 async function startTask(req, res, next) {
   try {
     const updatedOrder = await driversService.startTask(req.user.id, req.params.orderId, req.body);
+    const isSelfDrive = updatedOrder?.serviceType === 'SELF_DRIVE';
     return res.status(200).json({
       success: true,
-      message: 'Tugas berhasil dimulai. Pengiriman lokasi GPS berkala aktif.',
+      message: isSelfDrive
+        ? 'Pengantaran lepas kunci dimulai. Lakukan foto serah terima kunci setibanya di lokasi client.'
+        : 'Tugas berhasil dimulai. Pengiriman lokasi GPS berkala aktif.',
       data: updatedOrder,
     });
   } catch (error) {
