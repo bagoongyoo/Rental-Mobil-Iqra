@@ -94,7 +94,7 @@ export function LangToggle({ className = '' }) {
       className={`h-10 rounded-xl px-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${className}`}
       aria-label={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
     >
-      {lang === 'id' ? 'ID' : 'EN'}
+      <span key={lang} className="anim-pop inline-block">{lang === 'id' ? 'ID' : 'EN'}</span>
     </button>
   );
 }
