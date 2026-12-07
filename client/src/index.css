@@ -431,10 +431,10 @@ dialog[open]::backdrop {
 
 /* Navigasi bawah HP pelanggan: penanda bergeser ke menu aktif (kurva & durasi sama dengan tab lain) */
 .nav-slider {
-  transition: transform var(--service-dur) var(--service-ease), opacity 0.2s ease;
+  transition: transform 0.3s var(--service-ease), opacity 0.2s ease;
 }
 .nav-item {
-  transition: color var(--service-dur) var(--service-ease), transform 0.15s var(--ease-out);
+  transition: color 0.3s var(--service-ease), transform 0.15s var(--ease-out);
 }
 
 /* Tab segmen bergeser (mis. Aktif / Riwayat di Pesanan saya): kurva & durasi sama dengan pilihan layanan */
