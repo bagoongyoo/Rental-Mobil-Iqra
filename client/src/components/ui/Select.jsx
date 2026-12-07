@@ -13,7 +13,7 @@ import { Check, ChevronDown } from 'lucide-react';
  * @param {'left'|'right'} [align]  sisi panel menempel (pakai 'right' untuk kolom di tepi kanan)
  * @param {boolean} [required]  wajib dipilih (nilai '' dianggap belum dipilih)
  */
-export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', ...aria }) {
+export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', swapKey, swapDir = 1, ...aria }) {
   const autoId = useId();
   const buttonId = id || autoId;
   const listId = `${buttonId}-list`;
@@ -25,6 +25,14 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
   const listRef = useRef(null);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const selected = options[selectedIndex];
+  // Hitung berapa kali swapKey berganti: animasi hanya setelah pergantian, bukan saat pertama tampil.
+  const lastSwap = useRef(swapKey);
+  const swapCount = useRef(0);
+  if (lastSwap.current !== swapKey) {
+    lastSwap.current = swapKey;
+    swapCount.current += 1;
+  }
+  const swapping = swapKey !== undefined && swapCount.current > 0;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -95,7 +103,12 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
         className={`input flex items-center gap-2 text-left ${sm ? 'h-9 text-sm' : ''} ${open ? 'border-brand-500 ring-4 ring-brand-500/15' : ''}`}
       >
         {Icon && <Icon className="h-4 w-4 shrink-0 text-brand-600" />}
-        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
+        {/* swapKey berubah (mis. layanan diganti): teks nilai bergeser masuk searah perpindahan; kotak tetap diam */}
+        <span className="min-w-0 flex-1 overflow-hidden">
+          <span key={swapCount.current} className={`block truncate ${swapping ? 'select-value-swap' : ''}`} style={swapping ? { '--swap-from': `${swapDir * 14}px` } : undefined}>
+            {selected?.label}
+          </span>
+        </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180 text-brand-600' : ''}`} />
       </button>
       {/* Wajib dipilih: input tak terlihat supaya ikut validasi form (lihat FormGuard). */}

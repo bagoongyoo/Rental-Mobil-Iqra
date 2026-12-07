@@ -127,6 +127,8 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
           <label htmlFor="search-package" className="field-label">{t('search.package')}</label>
           <Select
             id="search-package"
+            swapKey={v.service}
+            swapDir={v.service === 'SELF_DRIVE' ? 1 : -1}
             value={v.package}
             options={SERVICE_PACKAGES[v.service].map((p) => ({ value: p, label: t(`package.${p}`) }))}
             onChange={(pkg) => setV((s) => ({ ...s, package: pkg, qty: 1 }))}
