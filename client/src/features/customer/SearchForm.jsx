@@ -94,9 +94,9 @@ export function SearchForm({ initial, onSubmit, compact }) {
             key={s.key}
             onClick={() => setService(s.key)}
             aria-pressed={v.service === s.key}
-            className={`relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors duration-300 sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
+            className={`service-option relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
           >
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors duration-300 ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
               <s.icon className="h-[18px] w-[18px]" />
             </span>
             <span className="min-w-0">

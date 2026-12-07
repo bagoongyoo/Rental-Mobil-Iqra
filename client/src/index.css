@@ -327,9 +327,20 @@ dialog[open]::backdrop {
 }
 
 
-/* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser sederhana */
+/* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
+:root {
+  --service-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --service-dur: 0.45s;
+}
 .service-slider {
-  transition: transform 0.25s ease-out;
+  transition: transform var(--service-dur) var(--service-ease);
+  will-change: transform;
+}
+.service-option,
+.service-option * {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--service-dur);
+  transition-timing-function: var(--service-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -337,6 +348,6 @@ dialog[open]::backdrop {
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
-  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider { transition: none !important; }
+  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option * { transition: none !important; }
   .lift:hover, .lift:active, .btn-press:active { transform: none !important; }
 }
