@@ -4,10 +4,27 @@ import i18n from './i18n';
 
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 
+const isDark = (theme) => theme === 'dark' || (theme === 'system' && media.matches);
+
 export function applyTheme(theme) {
-  const dark = theme === 'dark' || (theme === 'system' && media.matches);
+  const dark = isDark(theme);
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#020617' : '#0b6b55');
+}
+
+/**
+ * Ganti terang/gelap dengan pudar silang halus (View Transition, di GPU) di semua dashboard.
+ * Bila tampilan tidak berubah (mis. pilih "Ikuti perangkat" yang hasilnya sama), browser lama,
+ * atau prefers-reduced-motion: langsung diterapkan tanpa animasi.
+ */
+function applyThemeAnimated(theme) {
+  const root = document.documentElement;
+  const changes = isDark(theme) !== root.classList.contains('dark');
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!changes || !document.startViewTransition || reduce) return applyTheme(theme);
+  root.classList.add('theme-vt');
+  const vt = document.startViewTransition(() => applyTheme(theme));
+  vt.finished.finally(() => root.classList.remove('theme-vt'));
 }
 
 export const usePrefs = create(
@@ -17,7 +34,7 @@ export const usePrefs = create(
       theme: 'light', // light | dark | system
       lang: 'id',
       setTheme: (theme) => {
-        applyTheme(theme);
+        applyThemeAnimated(theme);
         set({ theme });
       },
       setLang: (lang) => {
@@ -50,4 +67,4 @@ export const usePrefs = create(
   ),
 );
 
-media.addEventListener('change', () => applyTheme(usePrefs.getState().theme));
+media.addEventListener('change', () => applyThemeAnimated(usePrefs.getState().theme));
