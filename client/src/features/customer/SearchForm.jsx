@@ -78,7 +78,13 @@ export function SearchForm({ initial, onSubmit, compact }) {
 
   return (
     <form onSubmit={submit} className={compact ? '' : 'card p-4 shadow-xl shadow-slate-900/5 sm:p-5'}>
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      {/* Pilihan layanan: sorotan hijau meluncur ke pilihan yang aktif */}
+      <div className="relative mb-4 grid grid-cols-2 gap-2">
+        <span
+          aria-hidden
+          className="service-slider pointer-events-none absolute inset-y-0 left-0 w-[calc(50%-0.25rem)] rounded-xl border-2 border-brand-600 bg-brand-50 shadow-sm shadow-brand-900/10 dark:border-brand-500 dark:bg-brand-950/60"
+          style={{ transform: v.service === 'SELF_DRIVE' ? 'translateX(calc(100% + 0.5rem))' : 'translateX(0)' }}
+        />
         {[
           { key: 'WITH_DRIVER', icon: UserRound, label: t('service.WITH_DRIVER'), sub: t('service.WITH_DRIVER_sub') },
           { key: 'SELF_DRIVE', icon: KeyRound, label: t('service.SELF_DRIVE'), sub: t('service.SELF_DRIVE_sub') },
@@ -88,10 +94,10 @@ export function SearchForm({ initial, onSubmit, compact }) {
             key={s.key}
             onClick={() => setService(s.key)}
             aria-pressed={v.service === s.key}
-            className={`flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition sm:p-3 ${v.service === s.key ? 'border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-950/60' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'}`}
+            className={`btn-press relative flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors duration-300 sm:p-3 ${v.service === s.key ? 'border-transparent' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'}`}
           >
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
-              <s.icon className="h-[18px] w-[18px]" />
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors duration-300 ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
+              <s.icon key={v.service === s.key ? 'on' : 'off'} className={`h-[18px] w-[18px] ${v.service === s.key ? 'anim-pop' : ''}`} />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-bold text-slate-900 dark:text-white">{s.label}</span>
@@ -114,7 +120,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
           <label htmlFor="search-time" className="field-label">{t('search.time')} ({TZ_LABEL})</label>
           <TimePicker id="search-time" value={v.time} min={minTime} onChange={(time) => setV((s) => ({ ...s, time }))} />
         </div>
-        <div>
+        <div key={`pkg-${v.service}`} className="anim-swap">
           <label htmlFor="search-package" className="field-label">{t('search.package')}</label>
           <Select
             id="search-package"
@@ -123,7 +129,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
             onChange={(pkg) => setV((s) => ({ ...s, package: pkg, qty: 1 }))}
           />
         </div>
-        <div>
+        <div key={`qty-${v.service}`} className="anim-swap" style={{ animationDelay: '60ms' }}>
           <label htmlFor="search-duration" className="field-label">{t('search.duration')}</label>
           <Select
             id="search-duration"
