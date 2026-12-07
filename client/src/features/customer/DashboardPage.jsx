@@ -111,7 +111,7 @@ export function DashboardPage() {
               {data.current ? <CurrentRentalCard booking={data.current} /> : data.upcoming[0] ? <UpcomingCard booking={data.upcoming[0]} /> : <NoTripCard hasPending={data.pendingPayment.length > 0} />}
               {data.current && data.upcoming[0] && <UpcomingCard booking={data.upcoming[0]} compact />}
               {data.upcoming.slice(1).map((b) => <UpcomingCard key={b.id} booking={b} compact />)}
-              <QuickBook docsApproved={docsApproved} last={data.lastCompleted} />
+              <QuickBook docsApproved={docsApproved} docs={docs} last={data.lastCompleted} />
               <RecentBookings list={data.recent} />
             </div>
             <aside className="stagger space-y-4">
@@ -312,8 +312,22 @@ function NoTripCard({ hasPending }) {
   );
 }
 
-function QuickBook({ docsApproved, last }) {
+/** Alasan lepas kunci terkunci, per dokumen: belum diunggah / menunggu verifikasi / ditolak. */
+function lockReasons(docs, t) {
+  return ['KTP', 'SIM'].flatMap((type) => {
+    const d = docs[type];
+    if (!d) return [t('dashboard.lockMissing', { doc: type })];
+    if (d.status === 'PENDING') return [t('dashboard.lockPending', { doc: type })];
+    if (d.status === 'REJECTED') return [d.rejectReason ? t('dashboard.lockRejectedReason', { doc: type, reason: d.rejectReason }) : t('dashboard.lockRejected', { doc: type })];
+    return [];
+  });
+}
+
+function QuickBook({ docsApproved, docs = {}, last }) {
   const { t } = useTranslation();
+  const [lockMsg, setLockMsg] = useState(0); // >0: pesan alasan tampil (angka berubah = animasi ulang)
+  const reasons = lockReasons(docs, t);
+  const canUpload = ['KTP', 'SIM'].some((type) => !docs[type] || docs[type].status === 'REJECTED');
   const tiles = [
     { to: quickLink('WITH_DRIVER', 'HOURS_12'), icon: UserRound, title: t('service.WITH_DRIVER'), text: t('dashboard.quickDriverText') },
     { to: quickLink('SELF_DRIVE', 'DAILY'), icon: docsApproved ? KeyRound : Lock, title: t('service.SELF_DRIVE'), text: docsApproved ? t('dashboard.quickSelfText') : t('dashboard.quickSelfLocked'), locked: !docsApproved },
@@ -324,14 +338,45 @@ function QuickBook({ docsApproved, last }) {
         {t('dashboard.quickTitle')}
       </SectionTitle>
       <div className="grid grid-cols-2 gap-2">
-        {tiles.map((x) => (
-          <Link key={x.title} to={x.to} className="group rounded-xl border-2 border-slate-200 p-3 transition hover:border-brand-600 dark:border-slate-800 dark:hover:border-brand-500">
-            <span className={`mb-2 grid h-9 w-9 place-items-center rounded-lg ${x.locked ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : 'bg-brand-700 text-white'}`}><x.icon className="h-[18px] w-[18px]" /></span>
-            <span className="block text-sm font-bold text-slate-900 dark:text-white">{x.title}</span>
-            <span className={`block text-xs ${x.locked ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>{x.text}</span>
-          </Link>
-        ))}
+        {tiles.map((x) => {
+          const inner = (
+            <>
+              <span className={`mb-2 grid h-9 w-9 place-items-center rounded-lg ${x.locked ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : 'bg-brand-700 text-white'}`}><x.icon className="h-[18px] w-[18px]" /></span>
+              <span className="block text-sm font-bold text-slate-900 dark:text-white">{x.title}</span>
+              <span className={`block text-xs ${x.locked ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>{x.text}</span>
+            </>
+          );
+          // Lepas kunci terkunci: tampilan sama, tidak membuka pencarian; klik menampilkan alasannya.
+          return x.locked ? (
+            <button
+              key={x.title}
+              type="button"
+              aria-disabled="true"
+              aria-describedby={lockMsg ? 'self-drive-lock' : undefined}
+              onClick={() => setLockMsg((n) => n + 1)}
+              className="cursor-not-allowed rounded-xl border-2 border-slate-200 p-3 text-left dark:border-slate-800"
+            >
+              {inner}
+            </button>
+          ) : (
+            <Link key={x.title} to={x.to} className="group rounded-xl border-2 border-slate-200 p-3 transition hover:border-brand-600 dark:border-slate-800 dark:hover:border-brand-500">
+              {inner}
+            </Link>
+          );
+        })}
       </div>
+      {lockMsg > 0 && !docsApproved && (
+        <div key={lockMsg} id="self-drive-lock" role="alert" className="anim-shake-in mt-2 flex gap-2.5 rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700 ring-1 ring-red-200/70 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900/60">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{t('dashboard.lockTitle')}</p>
+            <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
+              {reasons.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+            {canUpload && <Link to="/akun#dokumen" className="mt-1.5 inline-block font-bold underline">{t('checkout.uploadDocs')}</Link>}
+          </div>
+        </div>
+      )}
       {last && (
         <Link to={quickLink(last.service, last.package)} className="mt-2 flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 transition hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800">
           <CarImage type={last.carType} className="h-10 w-14 shrink-0 rounded-lg" />

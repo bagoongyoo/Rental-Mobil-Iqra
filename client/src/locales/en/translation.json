@@ -275,7 +275,12 @@
     "helpMessage": "Hello Rental Mobil Iqra admin, this is {{name}}, I have a question.",
     "durDH": "{{d}}d {{h}}h",
     "durHM": "{{h}}h {{m}}m",
-    "durM": "{{m}} min"
+    "durM": "{{m}} min",
+    "lockTitle": "Self-drive rental is not available yet because:",
+    "lockMissing": "{{doc}} has not been uploaded.",
+    "lockPending": "{{doc}} is waiting for admin verification.",
+    "lockRejected": "{{doc}} was rejected by admin. Please upload a clear photo again.",
+    "lockRejectedReason": "{{doc}} was rejected by admin: {{reason}}"
   },
   "credits": {
     "link": "Photo credits",
