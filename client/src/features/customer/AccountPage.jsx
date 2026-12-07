@@ -49,11 +49,11 @@ export function AccountPage() {
         <h2 className="font-bold text-slate-900 dark:text-white">{t('prefs.title')}</h2>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold">{t('prefs.language')}</span>
-          <Segmented value={lang} onChange={setLang} options={[{ value: 'id', label: 'Indonesia' }, { value: 'en', label: 'English' }]} />
+          <Segmented sliding value={lang} onChange={setLang} options={[{ value: 'id', label: 'Indonesia' }, { value: 'en', label: 'English' }]} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold">{t('prefs.theme')}</span>
-          <Segmented value={theme} onChange={setTheme} options={['light', 'dark', 'system'].map((v) => ({ value: v, label: t(`prefs.${v}`) }))} />
+          <Segmented sliding value={theme} onChange={setTheme} options={['light', 'dark', 'system'].map((v) => ({ value: v, label: t(`prefs.${v}`) }))} />
         </div>
       </section>
 
