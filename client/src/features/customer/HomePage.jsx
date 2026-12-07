@@ -11,6 +11,19 @@ import { DEFAULT_CITY } from './palu';
 
 export const toSearchParams = (v) => new URLSearchParams({ service: v.service, package: v.package, city: v.city, date: v.date, time: v.time, qty: String(v.qty) });
 
+/** Tutup FAQ dengan animasi: tahan atribut open sampai animasi keluar selesai. */
+function closeFaqAnimated(e) {
+  const details = e.currentTarget.parentElement;
+  if (!details.open || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  e.preventDefault();
+  if (details.classList.contains('faq-closing')) return;
+  details.classList.add('faq-closing');
+  setTimeout(() => {
+    details.open = false;
+    details.classList.remove('faq-closing');
+  }, 200);
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -130,7 +143,7 @@ export function HomePage() {
         <div className="card divide-y divide-slate-100 dark:divide-slate-800">
           {faqs.map((f) => (
             <details key={f.q} className="faq-item group px-4 py-3">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-slate-900 dark:text-white">
+              <summary onClick={closeFaqAnimated} className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-slate-900 dark:text-white">
                 {f.q}
                 <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" />
               </summary>

@@ -1,6 +1,7 @@
 // Dropdown bertema Iqra (pengganti <select> bawaan browser).
 // options: [{ value, label }]. Klik kolom → daftar pilihan terbuka di bawahnya.
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePresence } from './usePresence';
 import { Check, ChevronDown } from 'lucide-react';
 
 /**
@@ -17,6 +18,7 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
   const buttonId = id || autoId;
   const listId = `${buttonId}-list`;
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open);
   const [active, setActive] = useState(0);
   const rootRef = useRef(null);
   const listRef = useRef(null);
@@ -104,13 +106,13 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
         />
       )}
 
-      {open && (
+      {presence.mounted && (
         <ul
           ref={listRef}
           id={listId}
           role="listbox"
           aria-labelledby={buttonId}
-          className={`dropdown-pop dropdown-items no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}
+          className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop dropdown-items'} no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}
         >
           {options.map((o, i) => {
             const isSelected = o.value === value;
