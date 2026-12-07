@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Moon, Sun, Monitor } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '../../lib/prefs';
@@ -99,22 +99,61 @@ export function LangToggle({ className = '' }) {
   );
 }
 
-/** Pilihan segmen (tab kecil). */
-export function Segmented({ value, onChange, options, className = '' }) {
+/**
+ * Pilihan segmen (tab kecil). sliding: sorotan putih bergeser ke pilihan aktif
+ * (sama halusnya dengan pilihan Dengan driver / Lepas kunci di beranda).
+ */
+export function Segmented({ value, onChange, options, className = '', sliding = false }) {
+  const wrapRef = useRef(null);
+  const [pill, setPill] = useState(null); // { left, width } posisi sorotan
+  const [animate, setAnimate] = useState(false); // posisi pertama dipasang tanpa animasi
+
+  useLayoutEffect(() => {
+    if (!sliding) return undefined;
+    const wrap = wrapRef.current;
+    const measure = () => {
+      const active = wrap?.querySelector('[aria-selected="true"]');
+      if (active) setPill({ left: active.offsetLeft, width: active.offsetWidth });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [sliding, value, options.length]);
+
+  useEffect(() => {
+    if (!sliding || !pill || animate) return undefined;
+    const id = requestAnimationFrame(() => setAnimate(true));
+    return () => cancelAnimationFrame(id);
+  }, [sliding, pill, animate]);
+
   return (
-    <div className={`inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800 ${className}`} role="tablist">
-      {options.map((o) => (
-        <button
-          type="button"
-          key={o.value}
-          role="tab"
-          aria-selected={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap transition ${value === o.value ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div ref={wrapRef} className={`relative inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800 ${className}`} role="tablist">
+      {sliding && pill && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-white shadow-sm dark:bg-slate-950 ${animate ? 'segment-pill' : ''}`}
+          style={{ width: pill.width, transform: `translateX(${pill.left}px)` }}
+        />
+      )}
+      {options.map((o) => {
+        const selected = value === o.value;
+        const activeLook = sliding ? 'text-slate-900 dark:text-white' : 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white';
+        return (
+          <button
+            type="button"
+            key={o.value}
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(o.value)}
+            className={`relative flex-1 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${sliding ? 'segment-option' : 'transition'} ${
+              selected ? activeLook : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

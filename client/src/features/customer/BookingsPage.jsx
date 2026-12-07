@@ -18,6 +18,7 @@ export function BookingsPage() {
     <div className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
       <h1 className="mb-4 text-2xl font-extrabold text-slate-900 dark:text-white">{t('bookings.title')}</h1>
       <Segmented
+        sliding
         className="mb-4 w-full sm:w-auto"
         value={tab}
         onChange={setTab}

@@ -335,6 +335,14 @@ dialog[open]::backdrop {
   display: none;
 }
 
+/* Tab segmen bergeser (mis. Aktif / Riwayat di Pesanan saya): kurva & durasi sama dengan pilihan layanan */
+.segment-pill {
+  transition: transform var(--service-dur) var(--service-ease), width var(--service-dur) var(--service-ease);
+}
+.segment-option {
+  transition: color var(--service-dur) var(--service-ease);
+}
+
 /* Ganti bahasa (View Transition): pudar silang singkat sebelum → sesudah */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -363,6 +371,6 @@ dialog[open]::backdrop {
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
-  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option * { transition: none !important; }
+  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option *, .segment-pill, .segment-option { transition: none !important; }
   .lift:hover, .lift:active, .btn-press:active { transform: none !important; }
 }
