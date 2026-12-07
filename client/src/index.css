@@ -299,6 +299,24 @@ dialog[open]::backdrop {
 .faq-item[open] > :not(summary) {
   animation: dropdown-item-in 0.28s var(--ease-out) both;
 }
+.dropdown-out {
+  animation: dropdown-out 0.16s ease-in both;
+}
+/* FAQ: jawaban naik & memudar saat ditutup (ditutup lewat skrip setelah animasi) */
+.faq-item.faq-closing > :not(summary) {
+  animation: dropdown-item-out 0.2s ease-in both;
+}
+.faq-item.faq-closing summary svg {
+  rotate: none !important;
+}
+@keyframes dropdown-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-6px) scale(0.96); }
+}
+@keyframes dropdown-item-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-4px); }
+}
 @keyframes dropdown-in {
   from { opacity: 0; transform: translateY(-6px) scale(0.96); }
   to { opacity: 1; transform: none; }
@@ -309,7 +327,7 @@ dialog[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dropdown-pop, .dropdown-items > *, .faq-item[open] > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > *, .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > *, .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }
