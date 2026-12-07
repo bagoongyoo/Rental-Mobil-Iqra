@@ -68,3 +68,25 @@ export const usePrefs = create(
 );
 
 media.addEventListener('change', () => applyThemeAnimated(usePrefs.getState().theme));
+
+// Sinkron antar tab: tema/bahasa yang dipilih di satu tab (mis. dashboard driver) langsung dipakai tab lain
+// di alamat yang sama. Tanpa ini, tab lain yang masih menyimpan pilihan lama akan menimpanya saat ia
+// menyimpan pengaturan (mis. ganti bahasa), sehingga pilihan tema terlihat hilang setelah dimuat ulang.
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'iqra-prefs' || !e.newValue) return;
+  try {
+    const next = JSON.parse(e.newValue).state || {};
+    const cur = usePrefs.getState();
+    if (next.theme && next.theme !== cur.theme) {
+      applyThemeAnimated(next.theme);
+      usePrefs.setState({ theme: next.theme });
+    }
+    if (next.lang && next.lang !== cur.lang) {
+      i18n.changeLanguage(next.lang);
+      document.documentElement.lang = next.lang;
+      usePrefs.setState({ lang: next.lang });
+    }
+  } catch {
+    /* data rusak: abaikan */
+  }
+});
