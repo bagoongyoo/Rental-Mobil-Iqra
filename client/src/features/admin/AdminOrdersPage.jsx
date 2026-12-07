@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CarFront, FileDown, MapPin, MessageCircle, Phone, ReceiptText, Search, Star, UserRound } from 'lucide-react';
-import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { downloadInvoice } from '../../lib/reviews';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { mapsLink } from '../../lib/maps';
@@ -19,7 +19,7 @@ export function AdminOrdersPage() {
   const status = params.get('status') || '';
   const openId = params.get('open');
   const [q, setQ] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => A.listOrders(), refetchInterval: 30_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => A.listOrders(), refetchInterval: 30_000 });
 
   const setParam = (k, v) => {
     const next = new URLSearchParams(params);
@@ -60,7 +60,7 @@ export function AdminOrdersPage() {
       {isLoading ? (
         <ListSkeleton count={5} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : shown.length === 0 ? (
         <div className="card"><EmptyState icon={ReceiptText} title={t('admin.noOrders')} /></div>
       ) : (
@@ -99,7 +99,7 @@ export function AdminOrdersPage() {
 function OrderDetail({ id, onClose }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: o, isLoading, error } = useQuery({ queryKey: ['admin', 'order', String(id)], queryFn: () => A.getOrder(id) });
+  const { data: o, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'order', String(id)], queryFn: () => A.getOrder(id) });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['admin', 'orders'] });
     qc.invalidateQueries({ queryKey: ['admin', 'order', String(id)] });
@@ -124,7 +124,7 @@ function OrderDetail({ id, onClose }) {
       {isLoading ? (
         <Spinner />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -271,7 +271,7 @@ function ConfirmPaymentForm({ order, onDone }) {
 function AssignForm({ order, onDone }) {
   const { t } = useTranslation();
   const needDriver = order.serviceType === 'WITH_DRIVER';
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'resources', order.id], queryFn: () => A.getResources(order) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'resources', order.id], queryFn: () => A.getResources(order) });
   const [unitId, setUnitId] = useState(order.carUnitId || '');
   const [driverId, setDriverId] = useState(order.driverId || '');
   const assign = useMutation({
@@ -283,7 +283,7 @@ function AssignForm({ order, onDone }) {
   });
 
   if (isLoading) return <Spinner className="py-4" />;
-  if (error) return <ErrorNote error={error} />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const units = data.freeUnits.map((u) => ({ value: u.id, label: `${u.plateNumber} · ${u.color} ${u.year}` }));
   const drivers = data.freeDrivers.map((d) => ({ value: d.id, label: `${d.name}${d.isReady ? ` · ${t('admin.ready')}` : ''}` }));

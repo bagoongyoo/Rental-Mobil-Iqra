@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ImagePlus, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
-import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast, ListSkeleton, CarCardSkeleton } from '../../components/ui';
+import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast, ListSkeleton, CarCardSkeleton, ErrorState } from '../../components/ui';
 import { formatIDR } from '../../lib/format';
 import { PLATE_PATTERN, PLATE_REGEX, formatPlate } from '../../lib/plate';
 import { toCarType } from '../../lib/adapters';
@@ -47,10 +47,10 @@ export function AdminCarsPage() {
 function TypesTab() {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(null); // null | {} (baru) | tipe
-  const { data: types, isLoading, error } = useQuery({ queryKey: ['admin', 'types'], queryFn: A.listTypes });
+  const { data: types, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'types'], queryFn: A.listTypes });
 
   if (isLoading) return <CarCardSkeleton count={3} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" />;
-  if (error) return <ErrorNote error={error} />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   return (
     <>

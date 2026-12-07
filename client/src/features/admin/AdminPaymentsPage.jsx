@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import * as A from './adminApi';
@@ -49,7 +49,7 @@ export function AdminPaymentsPage() {
   const status = params.get('status') || '';
   const openId = params.get('open');
   const [q, setQ] = useState('');
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['admin', 'payments', status, q],
     queryFn: () => A.listPayments({ status, q }),
     refetchInterval: 30_000,
@@ -105,7 +105,7 @@ export function AdminPaymentsPage() {
       {isLoading ? (
         <ListSkeleton count={5} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : payments.length === 0 ? (
         <div className="card"><EmptyState icon={CreditCard} title={t('admin.pay.empty')} /></div>
       ) : (
@@ -154,7 +154,7 @@ function PaymentDetail({ id, sandbox, onClose }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [rawOpen, setRawOpen] = useState(null);
-  const { data: p, isLoading, error } = useQuery({ queryKey: ['admin', 'payments', 'detail', String(id)], queryFn: () => A.getPayment(id) });
+  const { data: p, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'payments', 'detail', String(id)], queryFn: () => A.getPayment(id) });
   useOrderUpdates(() => qc.invalidateQueries({ queryKey: ['admin', 'payments'] }));
 
   const simulate = useMutation({
@@ -174,7 +174,7 @@ function PaymentDetail({ id, sandbox, onClose }) {
       {isLoading ? (
         <Spinner />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">

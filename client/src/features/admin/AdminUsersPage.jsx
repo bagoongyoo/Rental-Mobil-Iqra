@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileCheck2, History, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { PASSWORD_PATTERN } from '../../lib/password';
@@ -85,7 +85,7 @@ function RejectDialog({ title, onSubmit, onClose, loading }) {
 function DocsTab() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('PENDING');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'documents', status], queryFn: () => A.listDocuments(status) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'documents', status], queryFn: () => A.listDocuments(status) });
 
   return (
     <>
@@ -99,7 +99,7 @@ function DocsTab() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={FileCheck2} title={status === 'PENDING' ? t('admin.noPendingDocs') : t('admin.noDocs')} /></div>
       ) : (
@@ -164,7 +164,7 @@ function DocCard({ doc }) {
 function DriversTab() {
   const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers });
 
   const addButton = (
     <Button size="sm" onClick={() => setAdding(true)}>
@@ -184,7 +184,7 @@ function DriversTab() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : sorted.length === 0 ? (
         <div className="card"><EmptyState icon={UserRound} title={t('admin.noDrivers')} /></div>
       ) : (
@@ -400,7 +400,7 @@ function CustomersTab() {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'users', 'CUSTOMER', search], queryFn: () => A.listUsers({ role: 'CUSTOMER', q: search || undefined }) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'users', 'CUSTOMER', search], queryFn: () => A.listUsers({ role: 'CUSTOMER', q: search || undefined }) });
 
   return (
     <>
@@ -417,7 +417,7 @@ function CustomersTab() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={Users} title={t('admin.noCustomers')} /></div>
       ) : (
@@ -553,7 +553,7 @@ function DeletedTab() {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'users', 'deleted', search], queryFn: () => A.listDeletedUsers(search || undefined) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'users', 'deleted', search], queryFn: () => A.listDeletedUsers(search || undefined) });
 
   return (
     <>
@@ -571,7 +571,7 @@ function DeletedTab() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={UserX} title={t('admin.noDeleted')} /></div>
       ) : (

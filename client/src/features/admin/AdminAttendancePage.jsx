@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ExternalLink, Gauge, MapPin, ScanFace, UserRound } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { formatDateTime, timeAgo } from '../../lib/format';
 import { connectSocket } from '../../lib/socket';
 import { useAuth } from '../../lib/auth';
@@ -26,7 +26,7 @@ export function AdminAttendancePage() {
   const type = TYPES.includes(params.get('type')) ? params.get('type') : '';
   const driverId = /^\d+$/.test(params.get('driverId') || '') ? params.get('driverId') : '';
   const query = { status, type: type || undefined, driverId: driverId || undefined };
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'attendance', query], queryFn: () => A.listAttendance(query), refetchInterval: 60_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'attendance', query], queryFn: () => A.listAttendance(query), refetchInterval: 60_000 });
   const { data: driversList = [] } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers, staleTime: 60_000 });
 
   const driverOptions = [
@@ -100,7 +100,7 @@ export function AdminAttendancePage() {
       {isLoading ? (
         <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card">
           <EmptyState icon={ScanFace} title={status === 'PENDING' ? t('admin.attendance.emptyPending') : t('admin.attendance.empty')} />
