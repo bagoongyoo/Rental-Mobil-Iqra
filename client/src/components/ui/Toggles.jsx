@@ -116,8 +116,10 @@ export function Segmented({ value, onChange, options, className = '', sliding = 
       if (active) setPill({ left: active.offsetLeft, width: active.offsetWidth });
     };
     measure();
+    // Ukuran tab bisa berubah (mis. label berganti bahasa): ukur ulang saat wadah atau tab berubah ukuran.
     const ro = new ResizeObserver(measure);
     ro.observe(wrap);
+    wrap.querySelectorAll('[role="tab"]').forEach((el) => ro.observe(el));
     return () => ro.disconnect();
   }, [sliding, value, options.length]);
 
