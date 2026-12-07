@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { History, ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
-import { ErrorBoundary, LangToggle, Logo, Spinner, ThemeToggle } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, LangToggle, Logo, Spinner, ThemeToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import './driverTheme.css';
@@ -63,7 +63,9 @@ export function DriverLayout() {
   ];
 
   return (
-    <div className="driver-theme min-h-dvh bg-[#F5F6F4] text-[#102620] md:flex dark:bg-[#0F1211] dark:text-[#EEF5F1]">
+    <div className="driver-theme relative isolate min-h-dvh bg-[#F5F6F4] text-[#102620] md:flex dark:bg-[#0F1211] dark:text-[#EEF5F1]">
+      {/* Latar beranimasi di belakang konten, mengikuti kursor / gulir */}
+      <InteractiveBackdrop variant="page" />
       {/* Sidebar layar lebar (hanya saat sudah masuk sebagai driver) */}
       {isDriver && (
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-[#E0E5E2] bg-white md:flex dark:border-white/[0.08] dark:bg-[#141917]">
@@ -113,7 +115,7 @@ export function DriverLayout() {
         </aside>
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1">
         <header
           className={`sticky top-0 z-[1000] flex h-14 items-center gap-2 border-b border-[#E0E5E2]/90 bg-white/85 px-4 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0F1211]/85 ${
             isDriver ? 'md:hidden' : ''

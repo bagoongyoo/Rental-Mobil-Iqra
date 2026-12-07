@@ -335,11 +335,14 @@ dialog[open]::backdrop {
   display: none;
 }
 
-/* Latar hero interaktif: 3 cahaya warna yang melayang pelan + bergeser mengikuti kursor / gulir.
-   Lapisan luar = geser karena pengguna (--mx/--my, -1..1), ::before = gerak melayang otomatis. */
+/* Latar interaktif: cahaya warna yang melayang + bergeser mengikuti kursor / gulir, dan sorot cahaya
+   yang menyusul kursor (desktop). Lapisan luar = geser karena pengguna (--mx/--my, -1..1),
+   ::before = gerak melayang otomatis. */
 .interactive-bg {
   --mx: 0;
   --my: 0;
+  --px: 50%;
+  --py: 50%;
 }
 .ibg-blob {
   position: absolute;
@@ -353,31 +356,60 @@ dialog[open]::backdrop {
   inset: 0;
   border-radius: inherit;
   background: var(--glow);
-  animation: ibg-drift var(--drift, 16s) ease-in-out infinite alternate;
+  animation: ibg-drift var(--drift, 12s) ease-in-out infinite alternate;
 }
 .ibg-a { /* kuning hangat, kanan atas */
-  --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.30), transparent);
-  --dx: 46px; --dy: 30px; --drift: 17s;
-  width: 46rem; height: 30rem; top: -14rem; right: -14rem;
+  --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.48), transparent);
+  --dx: 120px; --dy: 80px; --drift: 11s;
+  width: 48rem; height: 32rem; top: -14rem; right: -12rem;
 }
 .ibg-b { /* hijau terang, kiri bawah */
-  --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.60), transparent);
-  --dx: -38px; --dy: -26px; --drift: 21s;
-  width: 40rem; height: 28rem; bottom: -16rem; left: -12rem;
+  --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.80), transparent);
+  --dx: -100px; --dy: -70px; --drift: 14s;
+  width: 44rem; height: 30rem; bottom: -15rem; left: -12rem;
 }
-.ibg-c { /* mint lembut, tengah */
-  --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.20), transparent);
-  --dx: 70px; --dy: 44px; --drift: 13s;
-  width: 26rem; height: 26rem; top: 18%; left: 38%;
+.ibg-c { /* mint, tengah */
+  --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.38), transparent);
+  --dx: 170px; --dy: 110px; --drift: 9s;
+  width: 28rem; height: 28rem; top: 12%; left: 34%;
+}
+/* Sorot cahaya yang menyusul kursor (hanya terlihat saat kursor di area) */
+.ibg-spot {
+  position: absolute;
+  width: 30rem;
+  height: 30rem;
+  left: var(--px);
+  top: var(--py);
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.16), transparent);
+  transform: translate3d(-50%, -50%, 0);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  will-change: left, top;
+}
+.ibg-active .ibg-spot {
+  opacity: 1;
 }
 @keyframes ibg-drift {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(3%, -4%, 0) scale(1.06); }
-  100% { transform: translate3d(-4%, 3%, 0) scale(0.97); }
+  50% { transform: translate3d(6%, -8%, 0) scale(1.12); }
+  100% { transform: translate3d(-8%, 6%, 0) scale(0.94); }
 }
 .ibg-paused .ibg-blob::before {
   animation-play-state: paused;
 }
+/* Variant halaman (dashboard admin & driver): di belakang konten, warna lembut untuk latar terang */
+.ibg-page {
+  z-index: 0;
+}
+.ibg-page .ibg-a { --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.26), transparent); top: -18rem; right: -16rem; }
+.ibg-page .ibg-b { --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.22), transparent); bottom: -18rem; left: -14rem; }
+.ibg-page .ibg-c { --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.24), transparent); top: 30%; left: 40%; }
+.ibg-page .ibg-spot { background: radial-gradient(closest-side, rgb(21 150 118 / 0.12), transparent); }
+.dark .ibg-page .ibg-a { --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.12), transparent); }
+.dark .ibg-page .ibg-b { --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.26), transparent); }
+.dark .ibg-page .ibg-c { --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.12), transparent); }
+.dark .ibg-page .ibg-spot { background: radial-gradient(closest-side, rgb(108 207 176 / 0.10), transparent); }
 
 /* Nilai Paket ikut bergeser saat layanan diganti (durasi & kurva sama dengan sorotan layanan) */
 .select-value-swap {
@@ -435,7 +467,7 @@ html.theme-vt::view-transition-new(root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ibg-blob::before, .select-value-swap, .anim-empty-icon, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .ibg-blob::before, .ibg-spot, .select-value-swap, .anim-empty-icon, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
   .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
     animation: none !important;
   }

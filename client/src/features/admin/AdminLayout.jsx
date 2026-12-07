@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, CreditCard, ScanFace, Star } from 'lucide-react';
-import { ErrorBoundary, Logo, ThemeToggle, LangToggle } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, Logo, ThemeToggle, LangToggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import { getDashboard } from './adminApi';
@@ -54,7 +54,9 @@ export function AdminLayout() {
   const Count = ({ n }) => (n > 0 ? <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] leading-5 font-bold text-white">{n > 99 ? '99+' : n}</span> : null);
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="relative isolate min-h-dvh md:flex">
+      {/* Latar beranimasi di belakang konten, mengikuti kursor / gulir */}
+      <InteractiveBackdrop variant="page" />
       {/* Sidebar layar lebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex dark:border-slate-800 dark:bg-slate-950">
         <div className="flex h-16 items-center px-4">
@@ -88,7 +90,7 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1">
         {/* Header HP */}
         <header className="sticky top-0 z-[1000] flex h-14 items-center gap-2 border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/90">
           <Logo to="/admin" small />
