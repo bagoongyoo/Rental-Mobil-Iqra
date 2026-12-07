@@ -166,7 +166,8 @@
     "choose": "Select",
     "emptyTitle": "No matching cars yet",
     "emptyText": "Try another date, city or package.",
-    "changeSearch": "Change search"
+    "changeSearch": "Change search",
+    "service": "Service type"
   },
   "checkout": {
     "title": "Complete your booking",
