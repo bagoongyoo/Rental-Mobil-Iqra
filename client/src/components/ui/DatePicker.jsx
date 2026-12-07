@@ -129,7 +129,7 @@ export function DatePicker({ value, min, max, today, onChange, id, className = '
         <div
           role="dialog"
           aria-label={t('datePicker.choose')}
-          className="absolute top-full left-0 z-30 mt-2 w-[18.5rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
+          className="dropdown-pop origin-top-left absolute top-full left-0 z-30 mt-2 w-[18.5rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="mb-2 flex items-center justify-between">
             <button

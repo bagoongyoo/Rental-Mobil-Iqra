@@ -156,7 +156,7 @@ export function PhoneInput({ value, onChange, id, required, autoFocus, boxClassN
       </div>
 
       {open && (
-        <div className="absolute top-full left-0 z-40 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <div className="dropdown-pop origin-top-left absolute top-full left-0 z-40 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
           <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
             <Search className="pointer-events-none absolute top-1/2 left-4.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
