@@ -335,13 +335,13 @@ dialog[open]::backdrop {
   display: none;
 }
 
-/* Ganti bahasa: konten memudar sebentar lalu muncul lagi dengan teks baru */
-html.lang-out #root {
-  opacity: 0.35;
-  transition: opacity 0.13s ease-out;
+/* Ganti bahasa: hanya huruf yang memudar lalu muncul lagi (ikon, gambar, latar tetap) */
+html.lang-switch #root * {
+  transition: -webkit-text-fill-color 0.26s ease-out;
 }
-html.lang-in #root {
-  animation: fade-in 0.26s ease-out;
+html.lang-out #root * {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor 15%, transparent);
+  transition-duration: 0.14s;
 }
 
 /* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
