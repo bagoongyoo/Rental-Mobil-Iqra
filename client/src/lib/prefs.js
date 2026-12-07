@@ -26,16 +26,16 @@ export const usePrefs = create(
           document.documentElement.lang = lang;
           set({ lang });
         };
-        // Transisi sederhana: konten memudar sebentar, bahasa berganti, lalu muncul lagi.
+        // Transisi hanya pada teks: huruf memudar, bahasa berganti, huruf muncul lagi.
+        // Ikon, gambar, latar, dan tata letak tidak ikut memudar.
         const root = document.documentElement;
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || root.classList.contains('lang-out')) return apply();
-        root.classList.add('lang-out');
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || root.classList.contains('lang-switch')) return apply();
+        root.classList.add('lang-switch', 'lang-out');
         setTimeout(() => {
           apply();
           root.classList.remove('lang-out');
-          root.classList.add('lang-in');
-          setTimeout(() => root.classList.remove('lang-in'), 260);
-        }, 130);
+          setTimeout(() => root.classList.remove('lang-switch'), 280);
+        }, 140);
       },
     }),
     {
