@@ -12,7 +12,7 @@ import { myDashboard } from '../../lib/adapters';
 import { useAuth } from '../../lib/auth';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR, localHour } from '../../lib/format';
-import { Badge, Button, CarImage, ErrorState, OrderProgress, Skeleton, StatusBadge, InteractiveBackdrop } from '../../components/ui';
+import { Badge, Button, CarImage, ErrorState, OrderProgress, Skeleton, StatusBadge, InteractiveBackdrop, TropicWave } from '../../components/ui';
 import { toSearchParams } from './HomePage';
 import { DEFAULT_CITY, REGION_LABEL, waLink } from './palu';
 import { useSite } from '../../lib/site';
@@ -98,6 +98,7 @@ export function DashboardPage() {
             ))}
           </dl>
         </div>
+        <TropicWave variant="shore" />
       </section>
 
       <div className="relative mx-auto -mt-10 max-w-5xl px-4">
