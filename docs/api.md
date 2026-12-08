@@ -45,7 +45,8 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | DELETE | `/users/:id` | admin | `{ reason? }` hapus akun pelanggan/driver (soft delete). 409 + `details.blocking` jika ada pesanan aktif |
 | POST/PUT/DELETE | `/cars/types[/:id]` | admin | CRUD tipe + harga per paket (hapus ditolak jika masih punya unit/riwayat pesanan) |
 | POST/DELETE | `/cars/types/:id/photo` | admin | multipart `photo` → WebP, menggantikan foto lama / hapus foto |
-| GET/POST/PUT/DELETE | `/cars/units[/:id]` | admin | CRUD unit (plat `DN 1234 AB`), `?carTypeId&status&q` |
+| GET/POST/PUT/DELETE | `/cars/units[/:id]` | admin | CRUD unit (plat `DN 1234 AB`, `color` nama warna, `colorHex` opsional `#rrggbb`), `?carTypeId&status&q` |
+| POST/DELETE | `/cars/units/:id/photo` | admin | foto unit: multipart `photo` → WebP, menggantikan foto lama / hapus foto (tanpa foto, panel admin memakai foto tipe) |
 | PATCH | `/cars/units/:id/status` | admin | `{ status: AVAILABLE\|RENTED\|MAINTENANCE }` |
 | GET | `/orders?status&q`, `/orders/:id` | admin | daftar & detail + opsi unit/driver yang bebas |
 | POST | `/orders/:id/assign` | admin | `{ unitId, driverId }` → Dikonfirmasi |

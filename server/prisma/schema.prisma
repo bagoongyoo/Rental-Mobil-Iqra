@@ -186,6 +186,8 @@ model CarUnit {
   carTypeId   Int
   year        Int
   color       String
+  colorHex    String?       @db.VarChar(7) // kode warna "#rrggbb" untuk bulatan warna di panel admin
+  photoUrl    String? // foto unit (opsional); bila kosong panel admin memakai foto tipe
   status      CarUnitStatus @default(AVAILABLE)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

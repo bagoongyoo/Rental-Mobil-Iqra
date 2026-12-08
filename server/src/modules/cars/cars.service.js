@@ -5,7 +5,7 @@ const sharp = require('sharp');
 const prisma = require('../../config/db');
 const { httpError } = require('../../utils/httpError');
 
-// Foto tipe mobil bersifat publik, disimpan di storage/cars (folder storage/ tidak di-commit).
+// Foto tipe & unit mobil bersifat publik, disimpan di storage/cars (folder storage/ tidak di-commit).
 const PHOTO_DIR = path.join(__dirname, '../../../storage/cars');
 const PHOTO_URL_PREFIX = '/api/cars/photos/';
 
@@ -80,20 +80,18 @@ async function deleteCarType(idParam) {
   await removePhotoFile(type.photoUrl);
 }
 
-// ---------- Foto tipe ----------
+// ---------- Foto tipe & unit ----------
 
 async function removePhotoFile(photoUrl) {
   if (!photoUrl || !photoUrl.startsWith(PHOTO_URL_PREFIX)) return;
   await fs.rm(path.join(PHOTO_DIR, path.basename(photoUrl)), { force: true });
 }
 
-async function setCarTypePhoto(idParam, buffer) {
-  const id = toId(idParam, 'tipe');
+/** Ubah gambar unggahan ke WebP (maks. 1200x800) di storage/cars. `kind` = "type" | "unit". */
+async function savePhotoFile(kind, id, buffer) {
   if (!buffer) throw httpError(400, 'File foto wajib diisi (gambar, maks. 5 MB).');
-  const type = await getCarType(id);
-
   await fs.mkdir(PHOTO_DIR, { recursive: true });
-  const fileName = `type-${id}-${Date.now()}.webp`;
+  const fileName = `${kind}-${id}-${Date.now()}.webp`;
   try {
     await sharp(buffer)
       .rotate()
@@ -103,6 +101,14 @@ async function setCarTypePhoto(idParam, buffer) {
   } catch {
     throw httpError(400, 'File bukan gambar yang valid.');
   }
+  return fileName;
+}
+
+async function setCarTypePhoto(idParam, buffer) {
+  const id = toId(idParam, 'tipe');
+  if (!buffer) throw httpError(400, 'File foto wajib diisi (gambar, maks. 5 MB).');
+  const type = await getCarType(id);
+  const fileName = await savePhotoFile('type', id, buffer);
 
   const updated = await prisma.carType.update({
     where: { id },
@@ -123,7 +129,7 @@ async function deleteCarTypePhoto(idParam) {
 /** Path file foto di disk, untuk GET /api/cars/photos/:file. */
 async function getPhotoPath(fileParam) {
   const fileName = path.basename(String(fileParam));
-  if (!/^type-\d+-\d+\.webp$/.test(fileName)) throw httpError(404, 'Foto tidak ditemukan.');
+  if (!/^(type|unit)-\d+-\d+\.webp$/.test(fileName)) throw httpError(404, 'Foto tidak ditemukan.');
   const filePath = path.join(PHOTO_DIR, fileName);
   try {
     await fs.access(filePath);
@@ -135,7 +141,7 @@ async function getPhotoPath(fileParam) {
 
 // ---------- Unit mobil ----------
 
-const UNIT_INCLUDE = { carType: { select: { id: true, name: true, transmission: true, capacity: true } } };
+const UNIT_INCLUDE = { carType: { select: { id: true, name: true, transmission: true, capacity: true, photoUrl: true } } };
 
 function listCarUnits({ carTypeId, status, q } = {}) {
   return prisma.carUnit.findMany({
@@ -214,6 +220,28 @@ async function deleteCarUnit(idParam) {
   if (active > 0) throw httpError(409, `Unit masih dipakai ${active} pesanan aktif, tidak bisa dihapus.`);
   // Order lama tetap tersimpan (carUnitId jadi null lewat onDelete: SetNull).
   await prisma.carUnit.delete({ where: { id: unit.id } });
+  await removePhotoFile(unit.photoUrl);
+}
+
+// ---------- Foto unit ----------
+
+async function setCarUnitPhoto(idParam, buffer) {
+  const unit = await getCarUnit(idParam);
+  const fileName = await savePhotoFile('unit', unit.id, buffer);
+  const updated = await prisma.carUnit.update({
+    where: { id: unit.id },
+    data: { photoUrl: PHOTO_URL_PREFIX + fileName },
+    include: UNIT_INCLUDE,
+  });
+  await removePhotoFile(unit.photoUrl);
+  return updated;
+}
+
+async function deleteCarUnitPhoto(idParam) {
+  const unit = await getCarUnit(idParam);
+  const updated = await prisma.carUnit.update({ where: { id: unit.id }, data: { photoUrl: null }, include: UNIT_INCLUDE });
+  await removePhotoFile(unit.photoUrl);
+  return updated;
 }
 
 module.exports = {
@@ -231,4 +259,6 @@ module.exports = {
   updateCarUnit,
   setCarUnitStatus,
   deleteCarUnit,
+  setCarUnitPhoto,
+  deleteCarUnitPhoto,
 };
