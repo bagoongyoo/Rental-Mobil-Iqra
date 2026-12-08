@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, CreditCard, ScanFace, Star } from 'lucide-react';
-import { ErrorBoundary, InteractiveBackdrop, Logo, SlidingIndicator, ThemeToggle, LangToggle, TropicBand } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, Logo, SlidingIndicator, ThemeToggle, LangToggle, TropicBand, BatikBackdrop } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import { getDashboard } from './adminApi';
@@ -60,6 +60,7 @@ export function AdminLayout() {
   return (
     <div className="relative isolate min-h-dvh md:flex">
       {/* Latar beranimasi di belakang konten, mengikuti kursor / gulir */}
+      <BatikBackdrop />
       <InteractiveBackdrop variant="page" />
       {/* Sidebar layar lebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex dark:border-slate-800 dark:bg-slate-950">

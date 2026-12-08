@@ -6,6 +6,11 @@ export function TropicBand({ className = '' }) {
   return <div aria-hidden className={`tropis-band ${className}`} />;
 }
 
+/** Aksen batik bomba tipis di latar utama dashboard (lapisan tetap di belakang konten). */
+export function BatikBackdrop() {
+  return <div aria-hidden className="batik-bg" />;
+}
+
 /**
  * Ombak dua lapis di dasar hero pasir, menyambung ke pita laut di bawahnya.
  * Letakkan di dalam elemen `relative`; warna lapisan depan sama dengan `.sea-band`.

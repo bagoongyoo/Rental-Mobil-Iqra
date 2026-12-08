@@ -489,6 +489,24 @@ dialog[open]::backdrop {
 .sea-band { background: linear-gradient(180deg, var(--color-sea-500) 0%, var(--color-sea-600) 100%); }
 .dark .sea-band { background: linear-gradient(180deg, var(--color-sea-900) 0%, var(--color-sea-950) 100%); }
 
+/* Aksen batik bomba (motif orisinal terinspirasi kain bomba Palu): kembang bersulur, bunga silang,
+   pita ikat diagonal. Tipis di latar utama setiap dashboard, di belakang konten. */
+.batik-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url('./assets/batik-bomba.svg');
+  background-size: 260px 260px;
+  opacity: 0.11;
+}
+.dark .batik-bg {
+  opacity: 0.07;
+}
+@media print {
+  .batik-bg { display: none; }
+}
+
 /* Pita tenun: belah ketupat pasir & coral di atas dasar teal */
 .tropis-band {
   height: 8px;
