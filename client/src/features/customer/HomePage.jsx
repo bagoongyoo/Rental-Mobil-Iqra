@@ -7,7 +7,8 @@ import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR, wibToISO } from '../../lib/format';
 import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop, TropicWave, SeaFade } from '../../components/ui';
 import { useReviewSummary } from '../../lib/reviews';
-import { SearchForm } from './SearchForm';
+import { SearchForm, defaultSearch } from './SearchForm';
+import { PACKAGE_PRICE_FIELD, SERVICE_PACKAGES } from '../../lib/constants';
 import { DEFAULT_CITY } from './palu';
 
 export const toSearchParams = (v) => new URLSearchParams({ service: v.service, package: v.package, city: v.city, date: v.date, time: v.time, qty: String(v.qty) });
@@ -97,15 +98,33 @@ function HorizontalScroller({ children, className = '', label }) {
   );
 }
 
+/**
+ * Layanan & paket untuk kartu armada: pakai pilihan di form pencarian bila tersedia untuk tipe ini;
+ * kalau paketnya tidak ada, pakai paket lain dari layanan yang sama; baru terakhir layanan lainnya.
+ */
+function fleetPick(type, search) {
+  const has = (pkg) => !!type[PACKAGE_PRICE_FIELD[pkg]];
+  if (has(search.package)) return { service: search.service, package: search.package, qty: search.qty || 1 };
+  const other = search.service === 'WITH_DRIVER' ? 'SELF_DRIVE' : 'WITH_DRIVER';
+  for (const service of [search.service, other]) {
+    const pkg = SERVICE_PACKAGES[service].find(has);
+    if (pkg) return { service, package: pkg, qty: 1 };
+  }
+  return { service: search.service, package: search.package, qty: 1 };
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  // Klik kartu armada langsung ke halaman pesan dengan jadwal awal besok 08.00 (bisa diubah di sana).
-  // Sisa unit dihitung untuk jadwal yang sama (besok 08.00, 24 jam), jadi angka di kartu sesuai halaman pesan.
-  const fleetDate = dateStrWIB(1);
-  const fleetStart = wibToISO(fleetDate, '08:00');
+  // Klik kartu armada langsung ke halaman pesan memakai pilihan di form pencarian (layanan, paket,
+  // tanggal, jam). Sisa unit dihitung untuk jadwal yang sama, jadi angka di kartu sesuai halaman pesan.
+  const [search, setSearch] = useState(defaultSearch);
+  const fleetDate = search.date || dateStrWIB(1);
+  const fleetTime = search.time || '08:00';
+  const fleetStart = wibToISO(fleetDate, fleetTime);
   const { data, isLoading } = useQuery({
-    queryKey: ['types', fleetDate],
+    queryKey: ['types', fleetDate, fleetTime],
+    placeholderData: (prev) => prev,
     queryFn: () => listCarTypes({ startISO: fleetStart, endISO: new Date(new Date(fleetStart).getTime() + 86400000).toISOString() }),
   });
   const ratings = useReviewSummary();
@@ -144,7 +163,7 @@ export function HomePage() {
       <div className="sea-band relative">
         <SeaFade />
         <div className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-10 sm:pt-4 lg:pb-12">
-          <SearchForm onSubmit={(v) => navigate(`/cari?${toSearchParams(v)}`)} />
+          <SearchForm onChange={setSearch} onSubmit={(v) => navigate(`/cari?${toSearchParams(v)}`)} />
         </div>
       </div>
 
@@ -174,11 +193,12 @@ export function HomePage() {
         {isLoading && <CarCardSkeleton count={5} className="-mx-4 flex gap-3 overflow-hidden px-4 pb-2 [&>div]:w-60 [&>div]:shrink-0 sm:[&>div]:w-64 lg:[&>div]:w-72" />}
         <HorizontalScroller label={t('home.fleetTitle')} className="stagger no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pt-1 pb-3 [@media(hover:hover)]:snap-none">
           {(data || []).map((type) => {
-            const from = type.priceDaily ?? type.priceDriver12h;
+            const pick = fleetPick(type, search);
+            const from = type[PACKAGE_PRICE_FIELD[pick.package]];
             return (
               <Link
                 key={type.id}
-                to={`/pesan?${toSearchParams({ service: type.priceDaily ? 'SELF_DRIVE' : 'WITH_DRIVER', package: type.priceDaily ? 'DAILY' : 'HOURS_12', city: DEFAULT_CITY, date: fleetDate, time: '08:00', qty: 1 })}&carTypeId=${type.id}`}
+                to={`/pesan?${toSearchParams({ ...pick, city: search.city || DEFAULT_CITY, date: fleetDate, time: fleetTime })}&carTypeId=${type.id}`}
                 aria-label={`${t('home.bookCar', { car: type.name })}${type.available != null ? ` · ${type.available > 0 ? t('search.left', { count: type.available }) : t('search.soldOut')}` : ''}`}
                 className="card lift group w-60 shrink-0 snap-start overflow-hidden sm:w-64 lg:w-72"
               >

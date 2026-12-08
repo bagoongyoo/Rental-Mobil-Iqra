@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Search, UserRound, KeyRound } from 'lucide-react';
 import { dateStrWIB, TZ_LABEL, TZ_OFFSET_HOURS } from '../../lib/format';
@@ -53,9 +53,15 @@ function validDate(s) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && s >= dateStrWIB(0) && s <= latestStartDate() ? s : null;
 }
 
-export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
+export function SearchForm({ initial, onSubmit, onChange, compact, submitLabel }) {
   const { t } = useTranslation();
   const [v, setV] = useState(initial || defaultSearch());
+  // Beri tahu induk pilihan yang sedang aktif (beranda memakainya untuk kartu armada).
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    onChangeRef.current?.(v);
+  }, [v]);
   // Skema bersama belum menyimpan kota per unit; layanan saat ini di Palu.
   const data = { cities: [DEFAULT_CITY] };
   const cities = data?.cities || [];
