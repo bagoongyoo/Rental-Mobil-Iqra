@@ -1,5 +1,6 @@
 // Info publik website, diatur lewat .env tanpa build ulang:
 //   SITE_NAME, SITE_WHATSAPP (62...), SITE_EMAIL, SITE_ADDRESS, SITE_HOURS
+//   ADMIN_WHATSAPP  daftar admin WhatsApp "Nama:+62 813-4479-2241, Nama 2:+62 ..." (bawaan: Admin Iqra +62 813-4479-2241)
 // GET /api/site  publik
 const { Router } = require('express');
 

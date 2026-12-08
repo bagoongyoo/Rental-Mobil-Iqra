@@ -13,6 +13,7 @@ import { downloadInvoice } from '../../lib/reviews';
 import { ReviewSection } from './ReviewSection';
 import { mapsLink } from '../../lib/maps';
 import { waLink } from './palu';
+import { useSite } from '../../lib/site';
 
 const PAID_STATUSES = ['PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'];
 
@@ -187,7 +188,9 @@ export function BookingDetailPage() {
   }
 
   const qtyUnit = b.package === 'MONTHLY' ? 'month' : b.package === 'YEARLY' ? 'year' : 'day';
-  const canCancel = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED'].includes(b.status);
+  // Sudah dibayar & mulai < 24 jam lagi: tidak bisa batal sendiri (aturan server), arahkan ke admin via WhatsApp.
+  const lateCancel = ['PAID', 'CONFIRMED'].includes(b.status) && new Date(b.startAt).getTime() - Date.now() < CANCEL_LIMIT_MS;
+  const canCancel = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED'].includes(b.status) && !lateCancel;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
@@ -283,6 +286,8 @@ export function BookingDetailPage() {
 
       {b.status === 'COMPLETED' && <ReviewSection booking={b} onSaved={refetch} />}
 
+      {lateCancel && <LateCancelCard booking={b} />}
+
       {canCancel && (
         <Button variant="ghost" className="mt-4 w-full !text-red-600 dark:!text-red-400" onClick={() => setCancelOpen(true)}>
           {t('detail.cancel')}
@@ -319,6 +324,33 @@ export function BookingDetailPage() {
         <ErrorNote className="mt-3" error={cancel.error} />
       </Modal>
     </div>
+  );
+}
+
+const CANCEL_LIMIT_MS = 24 * 3600000;
+
+/**
+ * Pesanan sudah dibayar dan mulai kurang dari 24 jam lagi: pembatalan hanya lewat admin.
+ * Tombol WhatsApp per admin (daftar dari server: ADMIN_WHATSAPP), pesan berisi kode pesanan.
+ */
+function LateCancelCard({ booking }) {
+  const { t } = useTranslation();
+  const site = useSite();
+  const admins = site.admins?.length ? site.admins : site.whatsapp ? [{ name: 'Admin', whatsapp: site.whatsapp }] : [];
+  const message = t('detail.lateCancelMessage', { code: booking.code, start: formatDateTime(booking.startAt) });
+  return (
+    <section className="mt-4 rounded-2xl border border-amber-300/80 bg-amber-50 p-4 dark:border-amber-800/60 dark:bg-amber-950/30">
+      <h2 className="flex items-center gap-2 font-bold text-amber-950 dark:text-amber-100"><Clock3 className="h-4 w-4 shrink-0" />{t('detail.lateCancelTitle')}</h2>
+      <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">{t('detail.lateCancelText')}</p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {admins.map((a) => (
+          <Button key={a.whatsapp} as="a" href={waLink(a.whatsapp, message)} target="_blank" rel="noreferrer" className="flex-1 !bg-[#25D366] !text-slate-950 hover:!bg-[#1ebe5b]">
+            <MessageCircle className="h-4 w-4" /> {admins.length > 1 ? t('detail.lateCancelChatName', { name: a.name }) : t('detail.lateCancelChat')}
+          </Button>
+        ))}
+      </div>
+      {admins.length === 0 && <p className="mt-2 text-sm font-semibold text-amber-900 dark:text-amber-100">{t('detail.lateCancelNoAdmin')}</p>}
+    </section>
   );
 }
 
