@@ -102,6 +102,8 @@ function HorizontalScroller({ children, className = '', label }) {
  * Layanan & paket untuk kartu armada: pakai pilihan di form pencarian bila tersedia untuk tipe ini;
  * kalau paketnya tidak ada, pakai paket lain dari layanan yang sama; baru terakhir layanan lainnya.
  */
+const PER_LABEL = { HOURS_4: 'home.per4h', HOURS_12: 'home.per12h', HOURS_24: 'home.per24h', DAILY: 'home.perDay', MONTHLY: 'home.perMonth', YEARLY: 'home.perYear' };
+
 function fleetPick(type, search) {
   const has = (pkg) => !!type[PACKAGE_PRICE_FIELD[pkg]];
   if (has(search.package)) return { service: search.service, package: search.package, qty: search.qty || 1 };
@@ -223,7 +225,7 @@ export function HomePage() {
                   </div>
                   <p className="mt-3 text-xs text-slate-500">
                     {t('home.from')} <span className="text-base font-extrabold text-brand-700 dark:text-brand-400">{formatIDR(from)}</span>
-                    {type.priceDaily ? t('home.perDay') : t('home.per12h')}
+                    {t(PER_LABEL[pick.package])}
                   </p>
                 </div>
               </Link>

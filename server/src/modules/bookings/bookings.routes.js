@@ -11,7 +11,8 @@ router.use(requireAuth, requireRole('CUSTOMER'));
 const createSchema = z.object({
   carTypeId: z.coerce.number().int().positive(),
   serviceType: z.enum(['WITH_DRIVER', 'SELF_DRIVE']),
-  packageType: z.enum(['HOURS_4', 'HOURS_12', 'DAILY', 'MONTHLY', 'YEARLY']),
+  // Paket dengan driver: 12 & 24 jam. HOURS_4 tidak dijual lagi (hanya ada di riwayat pesanan lama).
+  packageType: z.enum(['HOURS_12', 'HOURS_24', 'DAILY', 'MONTHLY', 'YEARLY'], { message: 'Paket tidak tersedia. Pilih 12 jam atau 24 jam untuk dengan driver.' }),
   duration: z.coerce.number().int().min(1).max(365),
   pickupCity: z.string().trim().min(2).max(60),
   pickupAddress: z.string().trim().min(5, 'Alamat jemput minimal 5 karakter').max(255),

@@ -39,13 +39,14 @@
   },
   "service": {
     "WITH_DRIVER": "Dengan driver",
-    "WITH_DRIVER_sub": "Paket 4 / 12 jam",
+    "WITH_DRIVER_sub": "Paket 12 / 24 jam",
     "SELF_DRIVE": "Lepas kunci",
     "SELF_DRIVE_sub": "Setir sendiri"
   },
   "package": {
     "HOURS_4": "4 jam / hari",
     "HOURS_12": "12 jam / hari",
+    "HOURS_24": "24 jam / hari",
     "DAILY": "Harian",
     "MONTHLY": "Bulanan",
     "YEARLY": "Tahunan"
@@ -128,11 +129,15 @@
     "step3": "Mobil siap",
     "step3Text": "Admin menyiapkan unit dan driver. Pantau statusnya dari halaman Pesanan.",
     "faqTitle": "Pertanyaan umum",
-    "bookCar": "Pesan {{car}}"
+    "bookCar": "Pesan {{car}}",
+    "per4h": "/4 jam",
+    "per24h": "/24 jam",
+    "perMonth": "/bulan",
+    "perYear": "/tahun"
   },
   "faq": {
     "q1": "Apa beda sewa dengan driver dan lepas kunci?",
-    "a1": "Dengan driver: mobil beserta pengemudi, paket 4 atau 12 jam per hari. Lepas kunci: Anda menyetir sendiri, sewa harian, bulanan, atau tahunan.",
+    "a1": "Dengan driver: mobil beserta pengemudi, paket 12 atau 24 jam per hari. Lepas kunci: Anda menyetir sendiri, sewa harian, bulanan, atau tahunan.",
     "q2": "Dokumen apa yang dibutuhkan untuk lepas kunci?",
     "a2": "Foto KTP dan SIM A yang masih berlaku. Unggah di halaman Akun, lalu tunggu admin menyetujuinya sebelum memesan.",
     "q3": "Apakah harga sudah termasuk BBM dan tol?",
@@ -661,6 +666,7 @@
     "price": {
       "priceDriver4h": "Driver 4 jam",
       "priceDriver12h": "Driver 12 jam",
+      "priceDriver24h": "Driver 24 jam",
       "priceDaily": "Harian",
       "priceMonthly": "Bulanan",
       "priceYearly": "Tahunan"
@@ -1197,7 +1203,7 @@
           "p": [
             "Harga yang tampil saat pemesanan sudah termasuk sewa mobil (dan driver untuk paket dengan driver), ditambah biaya layanan atau antar bila ada.",
             "BBM, tol, dan parkir ditanggung penyewa, kecuali disepakati lain dengan admin.",
-            "Paket dengan driver berlaku sesuai jumlah jam per hari yang dipilih (4 atau 12 jam). Pemakaian di luar paket dibicarakan langsung dengan admin atau driver."
+            "Paket dengan driver berlaku sesuai jumlah jam per hari yang dipilih (12 atau 24 jam). Pemakaian di luar paket dibicarakan langsung dengan admin atau driver."
           ]
         },
         {

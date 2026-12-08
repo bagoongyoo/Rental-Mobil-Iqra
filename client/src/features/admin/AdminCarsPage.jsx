@@ -13,8 +13,8 @@ import * as A from './adminApi';
 import { Group, MoneyInput, PageHeader } from './ui';
 
 const PRICE_FIELDS = [
-  { key: 'price4HoursDriver', label: 'priceDriver4h', group: 'WITH_DRIVER' },
   { key: 'price12HoursDriver', label: 'priceDriver12h', group: 'WITH_DRIVER' },
+  { key: 'price24HoursDriver', label: 'priceDriver24h', group: 'WITH_DRIVER' },
   { key: 'priceDailySelfDrive', label: 'priceDaily', group: 'SELF_DRIVE' },
   { key: 'priceMonthlySelfDrive', label: 'priceMonthly', group: 'SELF_DRIVE' },
   { key: 'priceYearlySelfDrive', label: 'priceYearly', group: 'SELF_DRIVE' },
@@ -96,7 +96,7 @@ function TypesTab() {
   );
 }
 
-const emptyType = { name: '', capacity: 7, transmission: 'AUTOMATIC', description: '', price4HoursDriver: '', price12HoursDriver: '', priceDailySelfDrive: '', priceMonthlySelfDrive: '', priceYearlySelfDrive: '' };
+const emptyType = { name: '', capacity: 7, transmission: 'AUTOMATIC', description: '', price12HoursDriver: '', price24HoursDriver: '', priceDailySelfDrive: '', priceMonthlySelfDrive: '', priceYearlySelfDrive: '' };
 
 function TypeForm({ type, onClose, onSaved }) {
   const { t } = useTranslation();

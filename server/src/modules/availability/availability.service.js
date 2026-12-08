@@ -119,6 +119,7 @@ async function searchAvailableCarTypes(filters = {}, db = prisma) {
       prices: {
         price4HoursDriver: ct.price4HoursDriver,
         price12HoursDriver: ct.price12HoursDriver,
+        price24HoursDriver: ct.price24HoursDriver,
         priceDailySelfDrive: ct.priceDailySelfDrive,
         priceMonthlySelfDrive: ct.priceMonthlySelfDrive,
         priceYearlySelfDrive: ct.priceYearlySelfDrive,

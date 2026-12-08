@@ -15,6 +15,7 @@ const TZ = 'Asia/Makassar';
 const PACKAGE = {
   HOURS_4: { label: '4 jam / hari', unit: 'hari' },
   HOURS_12: { label: '12 jam / hari', unit: 'hari' },
+  HOURS_24: { label: '24 jam / hari', unit: 'hari' },
   DAILY: { label: 'Harian', unit: 'hari' },
   MONTHLY: { label: 'Bulanan', unit: 'bulan' },
   YEARLY: { label: 'Tahunan', unit: 'tahun' },

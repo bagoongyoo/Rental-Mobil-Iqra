@@ -107,10 +107,11 @@ async function seedCustomer() {
 const desc = (name) => `${name} untuk perjalanan di Palu dan sekitarnya.`;
 
 // Harga dalam rupiah. 0 = paket tidak tersedia untuk tipe ini.
+// Dengan driver dijual per 12 jam & 24 jam; price4HoursDriver hanya untuk riwayat (tidak dijual lagi).
 const CAR_TYPES = [
   {
     name: 'Toyota Avanza', capacity: 7, transmission: 'MANUAL', description: desc('Toyota Avanza'),
-    price4HoursDriver: 350000, price12HoursDriver: 550000,
+    price4HoursDriver: 350000, price12HoursDriver: 550000, price24HoursDriver: 830000,
     priceDailySelfDrive: 350000, priceMonthlySelfDrive: 7500000, priceYearlySelfDrive: 80000000,
     units: [
       { plateNumber: 'DN 1201 AB', year: 2023, color: 'Putih' },
@@ -120,7 +121,7 @@ const CAR_TYPES = [
   },
   {
     name: 'Mitsubishi Xpander', capacity: 7, transmission: 'AUTOMATIC', description: desc('Mitsubishi Xpander'),
-    price4HoursDriver: 400000, price12HoursDriver: 600000,
+    price4HoursDriver: 400000, price12HoursDriver: 600000, price24HoursDriver: 900000,
     priceDailySelfDrive: 400000, priceMonthlySelfDrive: 8500000, priceYearlySelfDrive: 90000000,
     units: [
       { plateNumber: 'DN 1301 AC', year: 2023, color: 'Putih' },
@@ -129,7 +130,7 @@ const CAR_TYPES = [
   },
   {
     name: 'Toyota Innova Zenix', capacity: 7, transmission: 'AUTOMATIC', description: desc('Toyota Innova Zenix'),
-    price4HoursDriver: 550000, price12HoursDriver: 800000,
+    price4HoursDriver: 550000, price12HoursDriver: 800000, price24HoursDriver: 1200000,
     priceDailySelfDrive: 600000, priceMonthlySelfDrive: 12500000, priceYearlySelfDrive: 130000000,
     units: [
       { plateNumber: 'DN 1401 AD', year: 2023, color: 'Putih' },
@@ -138,7 +139,7 @@ const CAR_TYPES = [
   },
   {
     name: 'Honda Brio', capacity: 5, transmission: 'AUTOMATIC', description: desc('Honda Brio'),
-    price4HoursDriver: 300000, price12HoursDriver: 450000,
+    price4HoursDriver: 300000, price12HoursDriver: 450000, price24HoursDriver: 680000,
     priceDailySelfDrive: 300000, priceMonthlySelfDrive: 6500000, priceYearlySelfDrive: 70000000,
     units: [
       { plateNumber: 'DN 1501 AE', year: 2023, color: 'Putih' },
@@ -147,31 +148,31 @@ const CAR_TYPES = [
   },
   {
     name: 'Toyota Rush', capacity: 7, transmission: 'AUTOMATIC', description: desc('Toyota Rush'),
-    price4HoursDriver: 400000, price12HoursDriver: 600000,
+    price4HoursDriver: 400000, price12HoursDriver: 600000, price24HoursDriver: 900000,
     priceDailySelfDrive: 450000, priceMonthlySelfDrive: 9000000, priceYearlySelfDrive: 95000000,
     units: [{ plateNumber: 'DN 1601 AF', year: 2023, color: 'Putih' }],
   },
   {
     name: 'Toyota Fortuner', capacity: 7, transmission: 'AUTOMATIC', description: desc('Toyota Fortuner'),
-    price4HoursDriver: 750000, price12HoursDriver: 1100000,
+    price4HoursDriver: 750000, price12HoursDriver: 1100000, price24HoursDriver: 1650000,
     priceDailySelfDrive: 900000, priceMonthlySelfDrive: 0, priceYearlySelfDrive: 0,
     units: [{ plateNumber: 'DN 1701 AG', year: 2023, color: 'Putih' }],
   },
   {
     name: 'Toyota Hiace', capacity: 15, transmission: 'MANUAL', description: desc('Toyota HiAce'),
-    price4HoursDriver: 900000, price12HoursDriver: 1300000,
+    price4HoursDriver: 900000, price12HoursDriver: 1300000, price24HoursDriver: 1950000,
     priceDailySelfDrive: 0, priceMonthlySelfDrive: 0, priceYearlySelfDrive: 0,
     units: [{ plateNumber: 'DN 1801 AH', year: 2023, color: 'Putih' }],
   },
   {
     name: 'Toyota Alphard', capacity: 7, transmission: 'AUTOMATIC', description: desc('Toyota Alphard'),
-    price4HoursDriver: 1500000, price12HoursDriver: 2500000,
+    price4HoursDriver: 1500000, price12HoursDriver: 2500000, price24HoursDriver: 3750000,
     priceDailySelfDrive: 0, priceMonthlySelfDrive: 0, priceYearlySelfDrive: 0,
     units: [{ plateNumber: 'DN 1901 AI', year: 2023, color: 'Putih' }],
   },
   {
     name: 'Toyota Camry', capacity: 4, transmission: 'AUTOMATIC', description: 'Mobil mewah',
-    price4HoursDriver: 200000, price12HoursDriver: 800000,
+    price4HoursDriver: 200000, price12HoursDriver: 800000, price24HoursDriver: 1200000,
     priceDailySelfDrive: 600000, priceMonthlySelfDrive: 10000000, priceYearlySelfDrive: 120000000,
     units: [
       { plateNumber: 'AB 3000 FS', year: 2020, color: 'Hitam' },
@@ -180,7 +181,7 @@ const CAR_TYPES = [
   },
   {
     name: 'Honda Civic Ferio', capacity: 4, transmission: 'MANUAL', description: 'mobil ex bagoongyoo',
-    price4HoursDriver: 400000, price12HoursDriver: 800000,
+    price4HoursDriver: 400000, price12HoursDriver: 800000, price24HoursDriver: 1200000,
     priceDailySelfDrive: 200000, priceMonthlySelfDrive: 1500000, priceYearlySelfDrive: 16000000,
     units: [
       { plateNumber: 'AB 6000 BAA', year: 1996, color: 'Hijau' },
