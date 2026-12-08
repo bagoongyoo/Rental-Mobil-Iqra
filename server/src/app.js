@@ -104,6 +104,7 @@ app.use('/api/site', require('./modules/site/site.routes'));
 // Dev 1: auth, users, cars, finance, maintenance
 app.use('/api/auth', require('./modules/auth/auth.routes'));
 app.use('/api/account', require('./modules/account/account.routes'));
+app.use('/api/profile', require('./modules/profile/profile.routes'));
 app.use('/api/users', require('./modules/users/users.routes'));
 app.use('/api/cars', require('./modules/cars/cars.routes'));
 app.use('/api/finance', require('./modules/finance/finance.routes'));
