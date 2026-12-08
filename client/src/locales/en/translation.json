@@ -39,13 +39,14 @@
   },
   "service": {
     "WITH_DRIVER": "With driver",
-    "WITH_DRIVER_sub": "4 / 12 hour packages",
+    "WITH_DRIVER_sub": "12 / 24 hour packages",
     "SELF_DRIVE": "Self-drive",
     "SELF_DRIVE_sub": "Drive yourself"
   },
   "package": {
     "HOURS_4": "4 hours / day",
     "HOURS_12": "12 hours / day",
+    "HOURS_24": "24 hours / day",
     "DAILY": "Daily",
     "MONTHLY": "Monthly",
     "YEARLY": "Yearly"
@@ -133,11 +134,15 @@
     "step3": "Car ready",
     "step3Text": "Our admin prepares the car and driver. Track the status from Bookings.",
     "faqTitle": "FAQ",
-    "bookCar": "Book {{car}}"
+    "bookCar": "Book {{car}}",
+    "per4h": "/4 hrs",
+    "per24h": "/24 hrs",
+    "perMonth": "/month",
+    "perYear": "/year"
   },
   "faq": {
     "q1": "What's the difference between with-driver and self-drive?",
-    "a1": "With driver: the car comes with a driver, 4 or 12 hour packages per day. Self-drive: you drive yourself, rented daily, monthly or yearly.",
+    "a1": "With driver: the car comes with a driver, 12 or 24 hour packages per day. Self-drive: you drive yourself, rented daily, monthly or yearly.",
     "q2": "What documents do I need for self-drive?",
     "a2": "A photo of your national ID (KTP) and a valid driving licence (SIM A). Upload them on the Account page and wait for admin approval before booking.",
     "q3": "Do prices include fuel and tolls?",
@@ -671,6 +676,7 @@
     "price": {
       "priceDriver4h": "Driver 4 hrs",
       "priceDriver12h": "Driver 12 hrs",
+      "priceDriver24h": "Driver 24 hrs",
       "priceDaily": "Daily",
       "priceMonthly": "Monthly",
       "priceYearly": "Yearly"
@@ -1212,7 +1218,7 @@
           "p": [
             "The price shown when booking includes the car rental (and driver for packages with a driver), plus any service or delivery fee.",
             "Fuel, tolls, and parking are paid by the renter unless agreed otherwise with the admin.",
-            "Packages with a driver cover the chosen hours per day (4 or 12 hours). Use beyond the package is arranged directly with the admin or driver."
+            "Packages with a driver cover the chosen hours per day (12 or 24 hours). Use beyond the package is arranged directly with the admin or driver."
           ]
         },
         {

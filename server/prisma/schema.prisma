@@ -36,6 +36,7 @@ enum ServiceType {
 enum PackageType {
   HOURS_4
   HOURS_12
+  HOURS_24 // dengan driver, 24 jam per hari. HOURS_4 tidak dijual lagi (tetap ada untuk riwayat pesanan lama)
   DAILY
   MONTHLY
   YEARLY
@@ -166,6 +167,8 @@ model CarType {
   description           String?      @db.Text
   price4HoursDriver     Int          @default(0)
   price12HoursDriver    Int          @default(0)
+  /// Dengan driver 24 jam per hari. price4HoursDriver tidak dipakai lagi untuk pesanan baru.
+  price24HoursDriver    Int          @default(0)
   priceDailySelfDrive   Int          @default(0)
   priceMonthlySelfDrive Int          @default(0)
   priceYearlySelfDrive  Int          @default(0)
