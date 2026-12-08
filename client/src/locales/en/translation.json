@@ -345,7 +345,12 @@
     "docUploaded": "Document sent, awaiting review",
     "rejectReason": "Rejection reason",
     "compressed": "Compressed from {{before}} to {{after}}",
-    "profileSoon": "Profile editing will be available once the users module (Dev 1) is ready."
+    "profileText": "Drivers and admins use this to contact you.",
+    "addressHint": "Optional, e.g. your home or hotel address in Palu.",
+    "emailLocked": "Your email is used to sign in and receive verification codes, so it cannot be changed here.",
+    "saveProfile": "Save profile",
+    "profileSaved": "Profile saved.",
+    "noChanges": "No changes yet."
   },
   "auth": {
     "loginTitle": "Sign in",

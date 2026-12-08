@@ -339,7 +339,12 @@
     "docUploaded": "Dokumen terkirim, menunggu verifikasi",
     "rejectReason": "Alasan ditolak",
     "compressed": "Dikompres dari {{before}} menjadi {{after}}",
-    "profileSoon": "Ubah profil akan tersedia setelah modul pengguna (Dev 1) siap."
+    "profileText": "Data ini dipakai driver dan admin untuk menghubungi Anda.",
+    "addressHint": "Opsional, mis. alamat rumah atau hotel di Palu.",
+    "emailLocked": "Email dipakai untuk masuk dan menerima kode verifikasi, jadi tidak bisa diubah di sini.",
+    "saveProfile": "Simpan profil",
+    "profileSaved": "Profil berhasil disimpan.",
+    "noChanges": "Belum ada perubahan."
   },
   "auth": {
     "loginTitle": "Masuk",
