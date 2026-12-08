@@ -6,6 +6,7 @@ export * from './Modal';
 export * from './Toast';
 export * from './CarArt';
 export * from './Brand';
+export * from './Tropis';
 export * from './Toggles';
 export * from './StatusBadge';
 export * from './carPhotos';

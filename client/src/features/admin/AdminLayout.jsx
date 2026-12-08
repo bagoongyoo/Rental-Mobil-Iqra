@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutDashboard, ReceiptText, CarFront, Wallet, Menu, Wrench, Users, MapPinned, LogOut, UserCog, CreditCard, ScanFace, Star } from 'lucide-react';
-import { ErrorBoundary, InteractiveBackdrop, Logo, SlidingIndicator, ThemeToggle, LangToggle } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, Logo, SlidingIndicator, ThemeToggle, LangToggle, TropicBand } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import { getDashboard } from './adminApi';
@@ -63,6 +63,7 @@ export function AdminLayout() {
       <InteractiveBackdrop variant="page" />
       {/* Sidebar layar lebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex dark:border-slate-800 dark:bg-slate-950">
+        <TropicBand />
         <div className="flex h-16 items-center px-4">
           <Logo to="/admin" small />
         </div>
@@ -98,12 +99,15 @@ export function AdminLayout() {
 
       <div className="relative min-w-0 flex-1">
         {/* Header HP */}
-        <header className="sticky top-0 z-[1000] flex h-14 items-center gap-2 border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/90">
+        <header className="sticky top-0 z-[1000] border-b border-slate-200/70 bg-sand-50/90 backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/90">
+          <TropicBand />
+          <div className="flex h-14 items-center gap-2 px-4">
           <Logo to="/admin" small />
           <span className="rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase dark:bg-white dark:text-slate-900">Admin</span>
           <div className="ml-auto flex items-center">
             <LangToggle />
             <ThemeToggle />
+          </div>
           </div>
         </header>
 

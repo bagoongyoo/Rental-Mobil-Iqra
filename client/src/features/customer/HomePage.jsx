@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR, wibToISO } from '../../lib/format';
-import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop } from '../../components/ui';
+import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop, TropicWave } from '../../components/ui';
 import { useReviewSummary } from '../../lib/reviews';
 import { SearchForm } from './SearchForm';
 import { DEFAULT_CITY } from './palu';
@@ -122,25 +122,29 @@ export function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-brand-800 text-white dark:bg-brand-950">
+      <section className="hero-tropis relative overflow-hidden">
         <InteractiveBackdrop />
-        <div className="relative mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-28 sm:pt-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pb-36">
+        <div className="relative mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-16 sm:pt-12 sm:pb-20 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pb-24">
           <div>
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/15">
-              <span className="h-1.5 w-1.5 rounded-full bg-sun-400" /> {t('home.eyebrow')}
+            <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-700/15 dark:bg-white/10 dark:text-brand-100 dark:ring-white/15">
+              <span className="h-1.5 w-1.5 rounded-full bg-coral-400" /> {t('home.eyebrow')}
             </p>
             <h1 className="text-[2rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl">{t('home.title')}</h1>
-            <p className="mt-3 max-w-xl text-[15px] text-brand-100/90 sm:text-lg">{t('home.subtitle')}</p>
+            <p className="mt-3 max-w-xl text-[15px] text-slate-700 sm:text-lg dark:text-brand-100/90">{t('home.subtitle')}</p>
           </div>
           <div className="relative hidden lg:block">
-            <div className="absolute inset-x-6 bottom-2 h-10 rounded-[50%] bg-black/25 blur-xl" />
-            <CarSvg category="SUV" color="#f5b83d" className="relative w-full drop-shadow-2xl" />
+            <div className="absolute inset-x-6 bottom-2 h-10 rounded-[50%] bg-brand-900/20 blur-xl dark:bg-black/30" />
+            <CarSvg category="SUV" color="#f98c5f" className="relative w-full drop-shadow-2xl" />
           </div>
         </div>
+        <TropicWave />
       </section>
 
-      <div className="relative z-10 mx-auto -mt-24 max-w-6xl px-4 lg:-mt-28">
-        <SearchForm onSubmit={(v) => navigate(`/cari?${toSearchParams(v)}`)} />
+      {/* Pita laut tempat form pencarian */}
+      <div className="sea-band">
+        <div className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-10 sm:pt-4 lg:pb-12">
+          <SearchForm onSubmit={(v) => navigate(`/cari?${toSearchParams(v)}`)} />
+        </div>
       </div>
 
       {/* Keunggulan */}

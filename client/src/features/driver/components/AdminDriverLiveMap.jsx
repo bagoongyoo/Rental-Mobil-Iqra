@@ -28,14 +28,14 @@ export function AdminDriverLiveMap({ defaultCenter = [-0.8917, 119.8707], defaul
           <div>Status: <strong>${driver.activeOrder ? 'Sedang Bertugas' : driver.isReady ? 'Siap Jalan' : 'Standby'}</strong></div>
           ${
             driver.activeOrder
-              ? `<div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #e2e8f0;">
+              ? `<div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #ece2c6;">
                    <div>Order: <strong>#${escapeHtml(driver.activeOrder.orderCode)}</strong></div>
                    <div>Mobil: ${escapeHtml(driver.activeOrder.carName || '-')} (${escapeHtml(driver.activeOrder.plateNumber || '-')})</div>
                    <div>Pelanggan: ${escapeHtml(driver.activeOrder.customerName || '-')}</div>
                  </div>`
               : ''
           }
-          <div style="margin-top: 4px; color: #64748b; font-size: 11px;">
+          <div style="margin-top: 4px; color: #6f6e5b; font-size: 11px;">
             Update: ${driver.lastLocationAt ? new Date(driver.lastLocationAt).toLocaleTimeString('id-ID') : 'Baru saja'}
           </div>
         </div>
