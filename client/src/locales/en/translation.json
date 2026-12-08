@@ -334,7 +334,13 @@
     "qrisOpen": "Open QRIS payment page",
     "qrisReturned": "Thank you! We are waiting for confirmation from the payment gateway. This page updates automatically.",
     "qrisCancelled": "Payment not completed yet. You can try again before the deadline.",
-    "qrisSandbox": "Test mode (sandbox): the QR cannot be paid with a real app. The admin can simulate the payment from the Payments panel."
+    "qrisSandbox": "Test mode (sandbox): the QR cannot be paid with a real app. The admin can simulate the payment from the Payments panel.",
+    "lateCancelTitle": "Cancel through the admin",
+    "lateCancelText": "This booking is paid and starts in less than 24 hours, so it can no longer be cancelled here. Contact the admin on WhatsApp to cancel or reschedule.",
+    "lateCancelChat": "Contact admin on WhatsApp",
+    "lateCancelChatName": "Chat {{name}}",
+    "lateCancelNoAdmin": "The admin number has not been set. Please contact the Rental Mobil Iqra office.",
+    "lateCancelMessage": "Hello Rental Mobil Iqra admin, I would like to cancel booking {{code}} (starting {{start}}). Thank you."
   },
   "account": {
     "title": "My account",
