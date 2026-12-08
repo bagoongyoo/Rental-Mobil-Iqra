@@ -522,7 +522,7 @@ function UnitPhoto({ unit, view, pending, onPick, onChanged }) {
               size="sm"
               variant="ghost"
               loading={remove.isPending}
-              onClick={() => (isNew ? onPick(null) : window.confirm(t('admin.confirmRemoveUnitPhoto')) && remove.mutate())}
+              onClick={() => (isNew ? onPick(null) : askConfirm(t('admin.confirmRemoveUnitPhoto'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate()))}
             >
               {t('admin.removePhoto')}
             </Button>
