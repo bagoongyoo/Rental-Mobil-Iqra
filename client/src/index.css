@@ -486,6 +486,11 @@ dialog[open]::backdrop {
 .tropis-wave-front { fill: var(--color-sea-500); }
 .dark .tropis-wave-back { fill: var(--color-sea-800); }
 .dark .tropis-wave-front { fill: var(--color-sea-900); }
+/* Varian pantai (dasbor pelanggan): ombak menyatu ke latar halaman */
+.tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-300); opacity: 0.55; }
+.tropis-wave--shore .tropis-wave-front { fill: var(--color-sand-50); }
+.dark .tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-800); opacity: 0.7; }
+.dark .tropis-wave--shore .tropis-wave-front { fill: var(--color-slate-950); }
 .sea-band { background: linear-gradient(180deg, var(--color-sea-500) 0%, var(--color-sea-600) 100%); }
 .dark .sea-band { background: linear-gradient(180deg, var(--color-sea-900) 0%, var(--color-sea-950) 100%); }
 
