@@ -241,9 +241,9 @@ function TripOverviewChart({ series }) {
       >
         <defs>
           <linearGradient id="driverMintArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4C8B74" stopOpacity="0.26" />
-            <stop offset="85%" stopColor="#4C8B74" stopOpacity="0.03" />
-            <stop offset="100%" stopColor="#4C8B74" stopOpacity="0" />
+            <stop offset="0%" stopColor="#518B6E" stopOpacity="0.26" />
+            <stop offset="85%" stopColor="#518B6E" stopOpacity="0.03" />
+            <stop offset="100%" stopColor="#518B6E" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -254,7 +254,7 @@ function TripOverviewChart({ series }) {
             y1={padTop - 4}
             x2={pt.x}
             y2={height - padBottom}
-            className="stroke-[#DDEBE4] dark:stroke-white/[0.06]"
+            className="stroke-[#EFE6D2] dark:stroke-white/[0.06]"
             strokeWidth="1"
             strokeDasharray="3 4"
           />
@@ -265,7 +265,7 @@ function TripOverviewChart({ series }) {
           <path
             d={linePath}
             fill="none"
-            className="stroke-[#2E6E5A] dark:stroke-[#8FB8A6]"
+            className="stroke-[#366E53] dark:stroke-[#91B8A3]"
             strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -274,12 +274,12 @@ function TripOverviewChart({ series }) {
 
         {activePt && (
           <g>
-            <circle cx={activePt.x} cy={activePt.y} r="8" className="fill-[#2F6F5B]/20 dark:fill-[#8FB8A6]/22" />
+            <circle cx={activePt.x} cy={activePt.y} r="8" className="fill-[#376F54]/20 dark:fill-[#91B8A3]/22" />
             <circle
               cx={activePt.x}
               cy={activePt.y}
               r="4"
-              className="fill-white stroke-[#2E6E5A] dark:fill-[#0E1614] dark:stroke-[#8FB8A6]"
+              className="fill-white stroke-[#366E53] dark:fill-[#0E1612] dark:stroke-[#91B8A3]"
               strokeWidth="2.5"
             />
             <rect
@@ -288,13 +288,13 @@ function TripOverviewChart({ series }) {
               width={bubbleWidth}
               height="20"
               rx="10"
-              className="fill-[#1F352E] dark:fill-white"
+              className="fill-[#22352B] dark:fill-white"
             />
             <text
               x={bubbleX + bubbleWidth / 2}
               y={bubbleY + 13.5}
               textAnchor="middle"
-              className="fill-[#FFFFFF] dark:fill-[#121C19]"
+              className="fill-[#FFFFFF] dark:fill-[#121C17]"
               fontSize="10"
               fontWeight="700"
             >
@@ -310,8 +310,8 @@ function TripOverviewChart({ series }) {
             key={`${s.label}-${idx}`}
             className={`rounded-full px-2 py-0.5 transition ${
               idx === highlightIdx
-                ? 'bg-[#EBF1EE] font-bold text-[#104435] dark:bg-white/12 dark:text-white'
-                : 'text-[#6A8178] dark:text-[#768C83]'
+                ? 'bg-[#F5EFDF] font-bold text-[#184430] dark:bg-white/12 dark:text-white'
+                : 'text-[#7D7C6B] dark:text-[#888775]'
             }`}
           >
             {s.label}
@@ -330,7 +330,7 @@ function Notice({ type = 'error', children, action }) {
       role={ok ? 'status' : 'alert'}
       className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
         ok
-          ? 'border-[#CFDCD5] bg-[#EBF1EE] text-[#0F4938] dark:border-[#8FB8A6]/35 dark:bg-[#13221D] dark:text-[#9BC0B0]'
+          ? 'border-[#E0D8C5] bg-[#F5EFDF] text-[#174933] dark:border-[#91B8A3]/35 dark:bg-[#12231A] dark:text-[#9DC0AD]'
           : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/60 dark:text-red-300'
       }`}
     >
@@ -570,9 +570,9 @@ export function DriverDashboardPage() {
       {/* 1. Header Ringkas */}
       <header className="flex items-center justify-between gap-3 pt-0.5">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-[#5A7067] dark:text-[#8CA198]">{t(getGreetingKey())}</p>
+          <p className="text-xs font-medium text-[#6C6B5A] dark:text-[#A69A80]">{t(getGreetingKey())}</p>
           <div className="flex items-center gap-2">
-            <h1 className="truncate text-2xl font-bold tracking-tight text-[#102620] dark:text-white">
+            <h1 className="truncate text-2xl font-bold tracking-tight text-[#13261D] dark:text-white">
               {loading && !displayProfile ? '...' : displayProfile?.name || t('driver.profile.fallbackName')}
             </h1>
             <span
@@ -581,7 +581,7 @@ export function DriverDashboardPage() {
                 isChecking
                   ? 'animate-pulse bg-amber-400'
                   : isOnline
-                    ? 'bg-[#3A8D6E] dark:bg-[#D6E2DC]'
+                    ? 'bg-[#408D69] dark:bg-[#E5DECD]'
                     : 'bg-red-500'
               }`}
             />
@@ -594,7 +594,7 @@ export function DriverDashboardPage() {
             onClick={handleManualRefresh}
             disabled={loading || isChecking}
             aria-label={t('driver.profile.refresh')}
-            className="grid h-10 w-10 place-items-center rounded-full border border-[#DCE2DF] bg-white text-[#14392F] shadow-2xs transition hover:bg-[#ECF0EE] disabled:opacity-50 dark:border-white/10 dark:bg-[#1A211E] dark:text-white dark:hover:bg-[#242F2B]"
+            className="grid h-10 w-10 place-items-center rounded-full border border-[#E6E0D0] bg-white text-[#1A392A] shadow-2xs transition hover:bg-[#F5EFDF] disabled:opacity-50 dark:border-white/10 dark:bg-[#18221D] dark:text-white dark:hover:bg-[#232F29]"
           >
             <RefreshCw className={`h-4 w-4 ${loading || isChecking ? 'animate-spin' : ''}`} />
           </button>
@@ -602,7 +602,7 @@ export function DriverDashboardPage() {
           <Link
             to="/driver/daftar"
             aria-label={t('driver.nav.profile')}
-            className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-[#CFDCD5] bg-[#EBF1EE] text-xs font-bold text-[#104637] shadow-2xs ring-2 ring-white transition hover:scale-[1.03] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:ring-[#242F2B]"
+            className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-[#E0D8C5] bg-[#F5EFDF] text-xs font-bold text-[#184631] shadow-2xs ring-2 ring-white transition hover:scale-[1.03] dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17] dark:ring-[#232F29]"
           >
             {profilePhotoUrl ? (
               <img src={profilePhotoUrl} alt={displayProfile?.name || ''} className="h-full w-full object-cover" />
@@ -621,25 +621,25 @@ export function DriverDashboardPage() {
           aria-pressed={taskFilter === 'today'}
           className={`driver-hero-dark col-span-7 flex min-h-[136px] flex-col justify-between rounded-[26px] border border-white/[0.08] p-4 text-left text-white shadow-[0_10px_24px_rgba(16,52,42,0.13)] transition hover:-translate-y-0.5 dark:shadow-[0_12px_28px_rgba(0,0,0,0.35)] ${
             taskFilter === 'today'
-              ? 'ring-2 ring-[#2F6F5B]/45 ring-offset-2 ring-offset-[#F5F6F4] dark:ring-[#8FB8A6] dark:ring-offset-[#0F1211]'
+              ? 'ring-2 ring-[#376F54]/45 ring-offset-2 ring-offset-[#FDF8EA] dark:ring-[#91B8A3] dark:ring-offset-[#0B140F]'
               : ''
           }`}
         >
           <div className="flex items-center justify-between">
             <span className="flex items-center" aria-hidden="true">
               <span className="h-4.5 w-4.5 rounded-full bg-white/85" />
-              <span className="-ml-1.5 h-4.5 w-4.5 rounded-full bg-[#C6D8CF]/45" />
+              <span className="-ml-1.5 h-4.5 w-4.5 rounded-full bg-[#DDD2B8]/45" />
             </span>
-            <Radio className="h-4 w-4 text-[#A8C4B8]" />
+            <Radio className="h-4 w-4 text-[#C7BCA0]" />
           </div>
 
           <div>
-            <p className="text-[11px] font-medium text-[#B8D7C9] dark:text-[#94AAA0]">Hari ini</p>
+            <p className="text-[11px] font-medium text-[#D9CEB1] dark:text-[#AEA388]">Hari ini</p>
             <div className="mt-0.5 flex items-center justify-between gap-2">
               <span className="driver-display text-4xl leading-none font-bold text-white tabular-nums">
                 {mergedTasksByFilter.today.length}
               </span>
-              <span className="rounded-full bg-[#A8C4B8]/18 px-2.5 py-0.5 text-[10px] font-bold text-[#D6E4DD]">
+              <span className="rounded-full bg-[#C7BCA0]/18 px-2.5 py-0.5 text-[10px] font-bold text-[#E8DFCB]">
                 {mergedTasksByFilter.today.some((x) => x.status === 'ONGOING') ? 'Jalan' : 'Siap'}
               </span>
             </div>
@@ -656,21 +656,21 @@ export function DriverDashboardPage() {
               setTaskFilter('active');
             }
           }}
-          className={`driver-accent-sheen col-span-5 flex min-h-[136px] cursor-pointer flex-col justify-between rounded-[26px] border border-[#CFDCD5] p-4 text-left text-[#0F3329] shadow-[0_8px_20px_rgba(22,96,74,0.08)] transition hover:-translate-y-0.5 dark:border-transparent dark:text-[#121C19] dark:shadow-[0_10px_26px_rgba(0,0,0,0.22)] ${
+          className={`driver-accent-sheen col-span-5 flex min-h-[136px] cursor-pointer flex-col justify-between rounded-[26px] border border-[#E0D8C5] p-4 text-left text-[#143324] shadow-[0_8px_20px_rgba(22,96,74,0.08)] transition hover:-translate-y-0.5 dark:border-transparent dark:text-[#121C17] dark:shadow-[0_10px_26px_rgba(0,0,0,0.22)] ${
             taskFilter === 'active'
-              ? 'ring-2 ring-[#1D7F62]/45 ring-offset-2 ring-offset-[#F5F6F4] dark:ring-white dark:ring-offset-[#0F1211]'
+              ? 'ring-2 ring-[#2B7E5A]/45 ring-offset-2 ring-offset-[#FDF8EA] dark:ring-white dark:ring-offset-[#0B140F]'
               : ''
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-[#22352B] text-[#FFFFFF] dark:bg-[#121C17] dark:text-[#9DC0AD]">
               <Car className="h-3.5 w-3.5" />
             </span>
-            <ArrowUpRight className="h-4 w-4 text-[#1F352E]/65 dark:text-[#121C19]/70" />
+            <ArrowUpRight className="h-4 w-4 text-[#22352B]/65 dark:text-[#121C17]/70" />
           </div>
 
           <div>
-            <p className="text-[11px] font-semibold text-[#164A3B]/80 dark:text-[#121C19]/75">Aktif</p>
+            <p className="text-[11px] font-semibold text-[#1D4A35]/80 dark:text-[#121C17]/75">Aktif</p>
             <div className="mt-0.5 flex items-end justify-between gap-1">
               <span className="driver-display text-4xl leading-none font-bold tabular-nums">
                 {mergedTasksByFilter.active.length}
@@ -683,8 +683,8 @@ export function DriverDashboardPage() {
                 }}
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums transition ${
                   taskFilter === 'history'
-                    ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
-                    : 'bg-white/80 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
+                    ? 'bg-[#22352B] text-[#FFFFFF] dark:bg-[#121C17] dark:text-[#9DC0AD]'
+                    : 'bg-white/80 text-[#194531] hover:bg-white dark:bg-[#121C17]/12 dark:text-[#121C17]'
                 }`}
               >
                 <History className="h-2.5 w-2.5" />
@@ -702,7 +702,7 @@ export function DriverDashboardPage() {
       {/* 3. Daftar Tugas Ringkas */}
       <section id="daftar-tugas" aria-label={t('driver.tasks.title')} className="scroll-mt-20 space-y-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="truncate text-base font-bold tracking-tight text-[#102620] dark:text-white">
+          <h2 className="truncate text-base font-bold tracking-tight text-[#13261D] dark:text-white">
             {taskFilter === 'history' && displayProfile?.name
               ? `Riwayat · ${displayProfile.name}`
               : 'Daftar Tugas'}
@@ -712,7 +712,7 @@ export function DriverDashboardPage() {
               type="button"
               onClick={handleAddDevDemoTask}
               disabled={!currentDriverId}
-              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[#CFDCD5] bg-[#EBF1EE] px-3 text-[11px] font-bold text-[#104A39] transition hover:bg-[#DCE6E1] disabled:opacity-50 dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-[#E0D8C5] bg-[#F5EFDF] px-3 text-[11px] font-bold text-[#184A34] transition hover:bg-[#E9E3D3] disabled:opacity-50 dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17] dark:hover:bg-[#D7CEB8]"
             >
               <FlaskConical className="h-3 w-3" /> + Uji
             </button>
@@ -724,9 +724,9 @@ export function DriverDashboardPage() {
           ref={taskTabsRef}
           role="tablist"
           aria-label="Filter tugas"
-          className="relative grid grid-cols-3 gap-1 rounded-full border border-[#D9E8E0] bg-[#E8ECEA] p-1 dark:border-white/[0.08] dark:bg-[#171D1B]"
+          className="relative grid grid-cols-3 gap-1 rounded-full border border-[#ECE3CD] bg-[#F1EBDB] p-1 dark:border-white/[0.08] dark:bg-[#151E19]"
         >
-          <SlidingIndicator containerRef={taskTabsRef} selector='[aria-selected="true"]' watch={taskFilter} speed="tab" className="rounded-full bg-white shadow-xs dark:bg-[#D6E2DC]" />
+          <SlidingIndicator containerRef={taskTabsRef} selector='[aria-selected="true"]' watch={taskFilter} speed="tab" className="rounded-full bg-white shadow-xs dark:bg-[#E5DECD]" />
           {[
             { id: 'today', label: 'Hari ini', count: mergedTasksByFilter.today.length },
             { id: 'active', label: 'Aktif', count: mergedTasksByFilter.active.length },
@@ -742,16 +742,16 @@ export function DriverDashboardPage() {
                 onClick={() => setTaskFilter(tab.id)}
                 className={`btn-press segment-option relative flex min-h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold whitespace-nowrap ${
                   selected
-                    ? 'text-[#103D30] dark:text-[#121C19]'
-                    : 'text-[#556B63] hover:text-[#102620] dark:text-[#8CA198] dark:hover:text-white'
+                    ? 'text-[#163D2B] dark:text-[#121C17]'
+                    : 'text-[#676655] hover:text-[#13261D] dark:text-[#A69A80] dark:hover:text-white'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                     selected
-                      ? 'bg-[#EBF1EE] text-[#104A39] dark:bg-[#121C19]/15 dark:text-[#121C19]'
-                      : 'bg-black/[0.05] text-[#556B63] dark:bg-white/[0.08] dark:text-[#94AAA0]'
+                      ? 'bg-[#F5EFDF] text-[#184A34] dark:bg-[#121C17]/15 dark:text-[#121C17]'
+                      : 'bg-black/[0.05] text-[#676655] dark:bg-white/[0.08] dark:text-[#AEA388]'
                   }`}
                 >
                   {tab.count}
@@ -765,7 +765,7 @@ export function DriverDashboardPage() {
         {loading ? (
           <div className="space-y-2.5" role="status" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="space-y-3 rounded-[24px] border border-[#E0E5E2] bg-white p-4 dark:border-white/[0.08] dark:bg-[#171D1B]">
+              <div key={i} className="space-y-3 rounded-[24px] border border-[#EAE3D4] bg-white p-4 dark:border-white/[0.08] dark:bg-[#151E19]">
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-full" />
                   <div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/3" /></div>
@@ -777,7 +777,7 @@ export function DriverDashboardPage() {
             ))}
           </div>
         ) : fetchError ? (
-          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-2 dark:border-white/[0.08] dark:bg-[#171D1B]">
+          <div className="rounded-[24px] border border-[#EAE3D4] bg-white p-2 dark:border-white/[0.08] dark:bg-[#151E19]">
             <EmptyState
               icon={AlertTriangle}
               title="Gagal memuat tugas"
@@ -791,7 +791,7 @@ export function DriverDashboardPage() {
             </EmptyState>
           </div>
         ) : tasks.length === 0 ? (
-          <div className="rounded-[24px] border border-[#E0E5E2] bg-white p-2 dark:border-white/[0.08] dark:bg-[#171D1B]">
+          <div className="rounded-[24px] border border-[#EAE3D4] bg-white p-2 dark:border-white/[0.08] dark:bg-[#151E19]">
             <EmptyState
               icon={Car}
               title="Belum ada tugas"
@@ -800,7 +800,7 @@ export function DriverDashboardPage() {
                   <button
                     type="button"
                     onClick={handleAddDevDemoTask}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#1F352E] px-4 text-xs font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#22352B] px-4 text-xs font-bold text-[#FFFFFF] transition hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17]"
                   >
                     <FlaskConical className="h-3.5 w-3.5" /> Tambah Tugas Uji
                   </button>
@@ -823,14 +823,14 @@ export function DriverDashboardPage() {
               const attendanceUrl = buildAttendanceUrl(task);
 
               const cardSurface = isOngoing
-                ? 'driver-accent-sheen border border-[#CFDCD5] text-[#0E3027] shadow-[0_8px_22px_rgba(20,90,69,0.10)] dark:border-transparent dark:text-[#121C19]'
+                ? 'driver-accent-sheen border border-[#E0D8C5] text-[#133022] shadow-[0_8px_22px_rgba(20,90,69,0.10)] dark:border-transparent dark:text-[#121C17]'
                 : isConfirmed
-                  ? 'border border-[#DCE2DF] bg-white text-[#102620] shadow-[0_4px_16px_rgba(16,52,42,0.05)] dark:border-white/[0.10] dark:bg-[#1C2421] dark:text-white'
-                  : 'border border-[#E2E6E4] bg-white/95 text-[#102620] dark:border-white/[0.08] dark:bg-[#171D1B] dark:text-white';
+                  ? 'border border-[#E6E0D0] bg-white text-[#13261D] shadow-[0_4px_16px_rgba(16,52,42,0.05)] dark:border-white/[0.10] dark:bg-[#1B2420] dark:text-white'
+                  : 'border border-[#EBE5D5] bg-white/95 text-[#13261D] dark:border-white/[0.08] dark:bg-[#151E19] dark:text-white';
 
               const mutedText = isOngoing
-                ? 'text-[#154437]/80 dark:text-[#121C19]/70'
-                : 'text-[#5A7067] dark:text-[#94AAA0]';
+                ? 'text-[#1C4431]/80 dark:text-[#121C17]/70'
+                : 'text-[#6C6B5A] dark:text-[#AEA388]';
 
               return (
                 <article key={task.id} className={`lift space-y-3 rounded-[24px] p-4 ${cardSurface}`}>
@@ -839,10 +839,10 @@ export function DriverDashboardPage() {
                     <span
                       className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
                         isOngoing
-                          ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                          ? 'bg-[#22352B] text-[#FFFFFF] dark:bg-[#121C17] dark:text-[#9DC0AD]'
                           : isConfirmed
-                            ? 'bg-[#EBF1EE] text-[#14503F] dark:bg-white dark:text-[#0E1614]'
-                            : 'bg-[#EEF2F0] text-[#355147] dark:bg-white/[0.08] dark:text-[#9BC0B0]'
+                            ? 'bg-[#F5EFDF] text-[#1D5039] dark:bg-white dark:text-[#0E1612]'
+                            : 'bg-[#F7F1E1] text-[#3C4F45] dark:bg-white/[0.08] dark:text-[#9DC0AD]'
                       }`}
                     >
                       {isSelfDrive ? <KeyRound className="h-5 w-5" /> : <Car className="h-5 w-5" />}
@@ -858,7 +858,7 @@ export function DriverDashboardPage() {
                             <span
                               className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
                                 isOngoing
-                                  ? 'bg-white/75 text-[#0E3027]'
+                                  ? 'bg-white/75 text-[#133022]'
                                   : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
                               }`}
                             >
@@ -869,12 +869,12 @@ export function DriverDashboardPage() {
                         <span
                           className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                             isHandoverDone
-                              ? 'bg-[#EBF1EE] text-[#104C3A] dark:bg-[#1F2F29] dark:text-[#9BC0B0]'
+                              ? 'bg-[#F5EFDF] text-[#184C35] dark:bg-[#1E3027] dark:text-[#9DC0AD]'
                               : isOngoing
-                                ? 'bg-[#1F352E] text-[#FFFFFF] dark:bg-[#121C19] dark:text-[#9BC0B0]'
+                                ? 'bg-[#22352B] text-[#FFFFFF] dark:bg-[#121C17] dark:text-[#9DC0AD]'
                                 : isConfirmed
-                                  ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104C3A] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
-                                  : 'bg-[#E8ECEA] text-[#3A544B] dark:bg-white/10 dark:text-[#C2D4CC]'
+                                  ? 'border border-[#E0D8C5] bg-[#F5EFDF] text-[#184C35] dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17]'
+                                  : 'bg-[#F1EBDB] text-[#4F4F3E] dark:bg-white/10 dark:text-[#D9CEB5]'
                           }`}
                         >
                           {isHandoverDone ? 'Kunci Diserahkan' : t(`status.${task.status}`, task.status)}
@@ -903,8 +903,8 @@ export function DriverDashboardPage() {
                         to={attendanceUrl}
                         className={`flex min-h-11 w-full items-center justify-between rounded-full px-4 text-xs font-bold transition ${
                           isOngoing
-                            ? 'bg-[#1F352E] text-[#FFFFFF] hover:bg-[#2A463D] dark:bg-[#121C19] dark:text-[#9BC0B0]'
-                            : 'bg-[#1F352E] text-[#FFFFFF] shadow-xs hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]'
+                            ? 'bg-[#22352B] text-[#FFFFFF] hover:bg-[#31453B] dark:bg-[#121C17] dark:text-[#9DC0AD]'
+                            : 'bg-[#22352B] text-[#FFFFFF] shadow-xs hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17] dark:hover:bg-[#D7CEB8]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
@@ -928,8 +928,8 @@ export function DriverDashboardPage() {
                         rel="noreferrer"
                         className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
                           isOngoing
-                            ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
-                            : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
+                            ? 'bg-white/75 text-[#194531] hover:bg-white dark:bg-[#121C17]/12 dark:text-[#121C17]'
+                            : 'border border-[#EAE3D4] bg-[#F9F3E3] text-[#1A392A] hover:bg-[#F6EFDE] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
                         }`}
                       >
                         <Navigation className="h-3.5 w-3.5" /> Maps
@@ -940,8 +940,8 @@ export function DriverDashboardPage() {
                         onClick={() => setSelectedTask(task)}
                         className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition ${
                           isOngoing
-                            ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
-                            : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
+                            ? 'bg-white/75 text-[#194531] hover:bg-white dark:bg-[#121C17]/12 dark:text-[#121C17]'
+                            : 'border border-[#EAE3D4] bg-[#F9F3E3] text-[#1A392A] hover:bg-[#F6EFDE] dark:border-white/10 dark:bg-white/[0.07] dark:text-white'
                         }`}
                       >
                         Detail
@@ -954,8 +954,8 @@ export function DriverDashboardPage() {
                           title={task.customer.phone}
                           className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition ${
                             isOngoing
-                              ? 'bg-white/75 text-[#124536] hover:bg-white dark:bg-[#121C19]/12 dark:text-[#121C19]'
-                              : 'border border-[#E0E5E2] bg-[#F1F4F2] text-[#14392F] hover:bg-[#E7F3ED] dark:border-white/10 dark:bg-white/[0.07] dark:text-[#9BC0B0]'
+                              ? 'bg-white/75 text-[#194531] hover:bg-white dark:bg-[#121C17]/12 dark:text-[#121C17]'
+                              : 'border border-[#EAE3D4] bg-[#F9F3E3] text-[#1A392A] hover:bg-[#F6EFDE] dark:border-white/10 dark:bg-white/[0.07] dark:text-[#9DC0AD]'
                           }`}
                         >
                           <Phone className="h-3.5 w-3.5" />
@@ -989,15 +989,15 @@ export function DriverDashboardPage() {
       {/* 4. Grafik Ringkasan Trip */}
       <section
         aria-label="Ringkasan Trip"
-        className="space-y-3 rounded-[26px] border border-[#E0E5E2] bg-white p-4.5 text-[#102620] shadow-[0_4px_18px_rgba(16,52,42,0.05)] dark:border-white/[0.08] dark:bg-[#171D1B] dark:text-white"
+        className="space-y-3 rounded-[26px] border border-[#EAE3D4] bg-white p-4.5 text-[#13261D] shadow-[0_4px_18px_rgba(16,52,42,0.05)] dark:border-white/[0.08] dark:bg-[#151E19] dark:text-white"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-2">
-            <p className="text-xs font-semibold text-[#5A7067] dark:text-[#8EA59B]">Trip</p>
+            <p className="text-xs font-semibold text-[#6C6B5A] dark:text-[#A99E83]">Trip</p>
             <p className="driver-display text-2xl leading-none font-bold tabular-nums">{totalPeriodTrips}</p>
           </div>
 
-          <div className="inline-flex items-center gap-1 rounded-full bg-[#E8ECEA] p-1 dark:bg-white/[0.07]">
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#F1EBDB] p-1 dark:bg-white/[0.07]">
             {[
               { id: 'week', label: '7H' },
               { id: 'month', label: '4M' },
@@ -1008,8 +1008,8 @@ export function DriverDashboardPage() {
                 onClick={() => setChartRange(opt.id)}
                 className={`min-h-7 rounded-full px-2.5 text-[11px] font-bold transition ${
                   chartRange === opt.id
-                    ? 'bg-white text-[#103D30] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]'
-                    : 'text-[#5A7067] hover:text-[#102620] dark:text-[#8EA59B] dark:hover:text-white'
+                    ? 'bg-white text-[#163D2B] shadow-2xs dark:bg-[#E5DECD] dark:text-[#121C17]'
+                    : 'text-[#6C6B5A] hover:text-[#13261D] dark:text-[#A99E83] dark:hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -1038,7 +1038,7 @@ export function DriverDashboardPage() {
                   <Link
                     to={buildAttendanceUrl(selectedTask)}
                     onClick={() => setSelectedTask(null)}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-4 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#22352B] px-4 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17]"
                   >
                     {modalAction.icon === 'key' ? (
                       <KeyRound className="h-4 w-4" />
@@ -1072,47 +1072,47 @@ export function DriverDashboardPage() {
                 {selectedTask.serviceType === 'SELF_DRIVE' ? 'Lepas Kunci · Antar' : 'Dengan Driver'}
               </Badge>
             </div>
-            <dl className="space-y-1.5 rounded-2xl bg-[#F1F4F2] p-3.5 dark:bg-white/[0.05]">
+            <dl className="space-y-1.5 rounded-2xl bg-[#F9F3E3] p-3.5 dark:bg-white/[0.05]">
               {[
                 ['Unit', selectedTask.carType?.name || '-'],
                 ['Plat', selectedTask.carUnit?.plateNumber || '-'],
                 ['Paket', t(`package.${selectedTask.packageType}`, selectedTask.packageType)],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3">
-                  <dt className="text-[#5A7067] dark:text-[#8CA198]">{k}</dt>
-                  <dd className="text-right font-semibold text-[#102620] dark:text-white">{v}</dd>
+                  <dt className="text-[#6C6B5A] dark:text-[#A69A80]">{k}</dt>
+                  <dd className="text-right font-semibold text-[#13261D] dark:text-white">{v}</dd>
                 </div>
               ))}
             </dl>
-            <div className="space-y-2 rounded-2xl bg-[#F1F4F2] p-3.5 dark:bg-white/[0.05]">
+            <div className="space-y-2 rounded-2xl bg-[#F9F3E3] p-3.5 dark:bg-white/[0.05]">
               <p className="flex items-center gap-2">
-                <UserRound className="h-4 w-4 shrink-0 text-[#5A7067]" />
-                <span className="font-semibold text-[#102620] dark:text-white">{selectedTask.customer?.name || '-'}</span>
+                <UserRound className="h-4 w-4 shrink-0 text-[#6C6B5A]" />
+                <span className="font-semibold text-[#13261D] dark:text-white">{selectedTask.customer?.name || '-'}</span>
               </p>
               {selectedTask.customer?.phone && (
                 <p className="flex items-center gap-2 tabular-nums">
-                  <Phone className="h-4 w-4 shrink-0 text-[#5A7067]" />
+                  <Phone className="h-4 w-4 shrink-0 text-[#6C6B5A]" />
                   <a
                     href={`tel:${selectedTask.customer.phone}`}
-                    className="font-bold text-[#145B47] underline decoration-[#8FB8A6] decoration-2 dark:text-[#9BC0B0]"
+                    className="font-bold text-[#1F5B40] underline decoration-[#91B8A3] decoration-2 dark:text-[#9DC0AD]"
                   >
                     {selectedTask.customer.phone}
                   </a>
                 </p>
               )}
               <p className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5A7067]" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#6C6B5A]" />
                 <span>
-                  <span className="font-semibold text-[#102620] dark:text-white">{selectedTask.pickupCity}:</span>{' '}
+                  <span className="font-semibold text-[#13261D] dark:text-white">{selectedTask.pickupCity}:</span>{' '}
                   {selectedTask.pickupAddress}
                 </span>
               </p>
               <p className="flex items-center gap-2 tabular-nums">
-                <Clock className="h-4 w-4 shrink-0 text-[#5A7067]" />
+                <Clock className="h-4 w-4 shrink-0 text-[#6C6B5A]" />
                 {formatDateTime(selectedTask.startTime)} — {formatDateTime(selectedTask.endTime)}
               </p>
               {extractPickupMeta(selectedTask).cleanNotes && (
-                <p className="border-t border-[#D9E6DF] pt-2 text-xs dark:border-white/10">
+                <p className="border-t border-[#EAE2CF] pt-2 text-xs dark:border-white/10">
                   {extractPickupMeta(selectedTask).cleanNotes}
                 </p>
               )}

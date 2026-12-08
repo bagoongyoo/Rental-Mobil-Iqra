@@ -772,20 +772,20 @@ export function DriverAttendancePage() {
           <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Tugas
         </Link>
 
-        <section className="anim-fade-up rounded-[28px] border border-[#E0E5E2] bg-white p-6 text-center shadow-2xs dark:border-white/[0.08] dark:bg-[#171D1B]">
-          <span className="anim-float mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] dark:bg-[#D6E2DC] dark:text-[#121C19]">
+        <section className="anim-fade-up rounded-[28px] border border-[#EAE3D4] bg-white p-6 text-center shadow-2xs dark:border-white/[0.08] dark:bg-[#151E19]">
+          <span className="anim-float mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#F5EFDF] text-[#1D5039] dark:bg-[#E5DECD] dark:text-[#121C17]">
             <Lock className="h-6 w-6" />
           </span>
-          <h1 className="mt-4 text-lg font-bold tracking-tight text-[#102620] dark:text-white">
+          <h1 className="mt-4 text-lg font-bold tracking-tight text-[#13261D] dark:text-white">
             Belum Ada Tugas
           </h1>
-          <p className="mx-auto mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+          <p className="mx-auto mt-1 max-w-xs text-xs text-[#6C6B5A] dark:text-[#A69A80]">
             Absen terbuka otomatis saat ada tugas masuk.
           </p>
           <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
             <Link
               to="/driver"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#22352B] px-5 text-sm font-bold text-[#FFFFFF] transition hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17]"
             >
               <ArrowLeft className="h-4 w-4" /> Kembali
             </Link>
@@ -835,7 +835,7 @@ export function DriverAttendancePage() {
       <div className="flex items-center justify-between gap-2">
         <Link
           to="/driver"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-[#4F665E] transition hover:bg-[#E8ECEA] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-[#626150] transition hover:bg-[#F1EBDB] hover:text-[#13261D] dark:text-[#A69A80] dark:hover:bg-white/[0.06] dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Kembali
         </Link>
@@ -848,17 +848,17 @@ export function DriverAttendancePage() {
       </div>
 
       {/* SHELL UTAMA */}
-      <div className="overflow-hidden rounded-[30px] border border-[#DCE2DF] bg-[#E8ECEA] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#121614] dark:shadow-[0_14px_34px_rgba(0,0,0,0.35)]">
+      <div className="overflow-hidden rounded-[30px] border border-[#E6E0D0] bg-[#F1EBDB] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#0E1713] dark:shadow-[0_14px_34px_rgba(0,0,0,0.35)]">
         {/* Header kartu progres */}
         <section className="driver-hero-dark rounded-[24px] border border-white/[0.08] p-5 text-white">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-[#D6E2DC] px-2.5 py-0.5 text-[11px] font-bold text-[#121C19]">
+                <span className="rounded-full bg-[#E5DECD] px-2.5 py-0.5 text-[11px] font-bold text-[#121C17]">
                   {stageHeaderTitle}
                 </span>
                 {currentOrder.isDemo && (
-                  <span className="rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-bold text-[#9BC0B0]">
+                  <span className="rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-bold text-[#9DC0AD]">
                     Uji Lokal
                   </span>
                 )}
@@ -866,7 +866,7 @@ export function DriverAttendancePage() {
               <h1 className="driver-display mt-2 truncate text-2xl font-bold tracking-tight text-white tabular-nums">
                 #{currentOrder.orderCode}
               </h1>
-              <p className="mt-0.5 truncate text-xs text-[#94AAA0]">
+              <p className="mt-0.5 truncate text-xs text-[#AEA388]">
                 {currentOrder.carType?.name || 'Unit Rental'} ·{' '}
                 <span className="font-mono font-bold text-white/90">{currentOrder.carUnit?.plateNumber || '-'}</span>
               </p>
@@ -908,17 +908,17 @@ export function DriverAttendancePage() {
                     <span
                       className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
                         step.done
-                          ? 'bg-[#D6E2DC] text-[#121C19]'
+                          ? 'bg-[#E5DECD] text-[#121C17]'
                           : step.active
-                            ? 'bg-white text-[#121C19] shadow-sm ring-4 ring-[#8FB8A6]/30'
-                            : 'border border-white/15 bg-white/[0.06] text-[#8CA198]'
+                            ? 'bg-white text-[#121C17] shadow-sm ring-4 ring-[#91B8A3]/30'
+                            : 'border border-white/15 bg-white/[0.06] text-[#A69A80]'
                       }`}
                     >
                       {step.done ? <Check className="h-4 w-4 stroke-[2.5]" /> : <Icon className="h-4 w-4" />}
                     </span>
                     <span
                       className={`text-[10px] font-semibold whitespace-nowrap ${
-                        step.active || step.done ? 'text-white' : 'text-[#8CA198]'
+                        step.active || step.done ? 'text-white' : 'text-[#A69A80]'
                       }`}
                     >
                       {step.label}
@@ -927,7 +927,7 @@ export function DriverAttendancePage() {
                   {index < steps.length - 1 && (
                     <span
                       className={`mx-2 -mt-4 flex-1 border-t-2 border-dashed ${
-                        step.done ? 'border-[#8FB8A6]/85' : 'border-white/15'
+                        step.done ? 'border-[#91B8A3]/85' : 'border-white/15'
                       }`}
                     />
                   )}
@@ -938,13 +938,13 @@ export function DriverAttendancePage() {
         </section>
 
         {/* LAYAR STAGE AKTIF */}
-        <div className="mt-2 space-y-4 rounded-[24px] bg-white p-5 text-[#102620] dark:bg-[#171D1B] dark:text-[#EEF5F1]">
+        <div className="mt-2 space-y-4 rounded-[24px] bg-white p-5 text-[#13261D] dark:bg-[#151E19] dark:text-[#F9F3E3]">
           {statusNotice && (
             <div
               role={statusNotice.type === 'success' ? 'status' : 'alert'}
               className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-sm ${
                 statusNotice.type === 'success'
-                  ? 'border-[#CFDCD5] bg-[#EBF1EE] text-[#0F4938] dark:border-[#8FB8A6]/35 dark:bg-[#1F2825] dark:text-[#9BC0B0]'
+                  ? 'border-[#E0D8C5] bg-[#F5EFDF] text-[#174933] dark:border-[#91B8A3]/35 dark:bg-[#1F2823] dark:text-[#9DC0AD]'
                   : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300'
               }`}
             >
@@ -963,13 +963,13 @@ export function DriverAttendancePage() {
           {activeStage === 'first_attendance' && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
-                <span className="grid h-16 w-16 place-items-center rounded-full bg-[#EBF1EE] text-[#14503F] shadow-2xs dark:bg-[#D6E2DC] dark:text-[#121C19]">
+                <span className="grid h-16 w-16 place-items-center rounded-full bg-[#F5EFDF] text-[#1D5039] shadow-2xs dark:bg-[#E5DECD] dark:text-[#121C17]">
                   {isSelfDrive ? <KeyRound className="h-8 w-8" /> : <MapPin className="h-8 w-8" />}
                 </span>
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#13261D] dark:text-white">
                   {isSelfDrive ? 'Absen Ambil Kunci di Pool' : 'Absen Jemput Pelanggan'}
                 </h2>
-                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                <p className="mt-1 max-w-xs text-xs text-[#6C6B5A] dark:text-[#A69A80]">
                   {isSelfDrive
                     ? 'Wajib dilakukan di pool saat mengambil kunci & unit sebelum diantar ke client.'
                     : 'Absen awal menyatu di lokasi penjemputan pelanggan sebelum perjalanan dimulai.'}
@@ -977,23 +977,23 @@ export function DriverAttendancePage() {
               </div>
 
               {isSelfDrive ? (
-                <div className="flex items-start gap-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
-                  <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
+                <div className="flex items-start gap-2 rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                  <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#1D5039] dark:text-[#9DC0AD]" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-[#102620] dark:text-white">{poolConfig.name}</p>
-                    <p className="mt-0.5 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                    <p className="font-bold text-[#13261D] dark:text-white">{poolConfig.name}</p>
+                    <p className="mt-0.5 text-[11px] text-[#6C6B5A] dark:text-[#AEA388]">
                       Wajib berada dalam radius {poolConfig.radiusMeters} m dari pool (dicek server).
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <div className="space-y-2 rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                   <div className="flex items-start gap-2">
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-[#102620] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
-                      <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
-                      <p className="mt-1 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                      <p className="font-bold text-[#13261D] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
+                      <p className="mt-0.5 text-[#6C6B5A] dark:text-[#AEA388]">{currentOrder.pickupAddress || '-'}</p>
+                      <p className="mt-1 text-[11px] text-[#6C6B5A] dark:text-[#AEA388]">
                         {pickupPoint
                           ? `Absen jemput hanya bisa dalam radius ${pickupPoint.radiusMeters} m dari pin pelanggan (dicek server).`
                           : 'Pelanggan tidak memasang pin: koordinat GPS Anda tetap dicatat untuk dicek admin.'}
@@ -1022,7 +1022,7 @@ export function DriverAttendancePage() {
               )}
 
               {(firstLocal || valid(firstServer)) && (
-                <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+                <div className="flex items-center gap-3 rounded-2xl border border-[#E0D8C5] bg-[#FAF4E4] p-2.5 dark:border-[#91B8A3]/25 dark:bg-[#1F2823]">
                   <AttendanceThumb
                     localUrl={firstLocal?.previewUrl}
                     serverId={firstServer?.id}
@@ -1031,10 +1031,10 @@ export function DriverAttendancePage() {
                     onOpen={openPhoto(firstLabel, firstLocal?.formattedTime)}
                   />
                   <div className="min-w-0 flex-1 text-xs">
-                    <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                    <p className="inline-flex items-center gap-1 font-bold text-[#184A34] dark:text-[#9DC0AD]">
                       <ShieldCheck className="h-3.5 w-3.5" /> {firstLabel} diambil
                     </p>
-                    <p className="mt-0.5 truncate text-[#5A7067] tabular-nums dark:text-[#94AAA0]">
+                    <p className="mt-0.5 truncate text-[#6C6B5A] tabular-nums dark:text-[#AEA388]">
                       {firstLocal?.formattedTime || ''}
                     </p>
                     <AttendanceStatusBadges server={firstLocal?.server || firstServer} local={firstLocal} />
@@ -1046,7 +1046,7 @@ export function DriverAttendancePage() {
                 <button
                   type="button"
                   onClick={() => handleOpenFaceModal(isSelfDrive ? 'check_in' : 'pickup')}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#22352B] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17] dark:hover:bg-[#D7CEB8]"
                 >
                   <ScanFace className="h-5 w-5" />
                   {hasFirstAttendance
@@ -1075,10 +1075,10 @@ export function DriverAttendancePage() {
             <section className="anim-fade-up space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold tracking-tight text-[#102620] dark:text-white">
+                  <h2 className="text-lg font-bold tracking-tight text-[#13261D] dark:text-white">
                     Foto Kondisi Mobil
                   </h2>
-                  <p className="text-xs text-[#5A7067] dark:text-[#8CA198]">
+                  <p className="text-xs text-[#6C6B5A] dark:text-[#A69A80]">
                     {isSelfDrive
                       ? '1 foto kondisi unit & odometer sebelum keluar pool'
                       : '1 foto kondisi unit & odometer saat penjemputan'}
@@ -1248,7 +1248,7 @@ export function DriverAttendancePage() {
                   type="button"
                   disabled={!hasLocalOrServerCondition || actionLoading}
                   onClick={handleStartAfterCondition}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] disabled:opacity-45 dark:bg-[#D6E2DC] dark:text-[#121C19] dark:hover:bg-[#C4D3CB]"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#22352B] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#31453B] disabled:opacity-45 dark:bg-[#E5DECD] dark:text-[#121C17] dark:hover:bg-[#D7CEB8]"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   {actionLoading
@@ -1271,7 +1271,7 @@ export function DriverAttendancePage() {
                       setStatusNotice(null);
                       setRevisitFirstStep(true);
                     }}
-                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#6C6B5A] transition hover:bg-[#F5EEDE] hover:text-[#13261D] dark:text-[#A69A80] dark:hover:bg-white/[0.06] dark:hover:text-white"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" /> Ulangi {isSelfDrive ? 'Absen Pool' : 'Absen Jemput'}
                   </button>
@@ -1284,18 +1284,18 @@ export function DriverAttendancePage() {
           {activeStage === 'second_stage' && isSelfDrive && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
-                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
+                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C17] shadow-sm">
                   <KeyRound className="h-7 w-7" />
                 </span>
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#13261D] dark:text-white">
                   Antar &amp; Serah Terima Kunci
                 </h2>
-                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                <p className="mt-1 max-w-xs text-xs text-[#6C6B5A] dark:text-[#A69A80]">
                   Setibanya di lokasi client, ambil foto serah terima kunci bersama client (ber-timestamp &amp; GPS).
                 </p>
               </div>
 
-              <div className="flex items-start gap-2 rounded-2xl border border-[#DCE6E1] bg-[#F3F7F5] px-3 py-2.5 text-xs text-[#315548] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#A4BFB3]">
+              <div className="flex items-start gap-2 rounded-2xl border border-[#E9E3D3] bg-[#FAF6EC] px-3 py-2.5 text-xs text-[#345544] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#C2B79B]">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   Pelacakan GPS di perjalanan tidak aktif untuk lepas kunci. <strong>GPS dipakai kembali saat foto serah terima kunci</strong> di lokasi client.
@@ -1303,7 +1303,7 @@ export function DriverAttendancePage() {
               </div>
 
               {/* Ringkasan ambil kunci di pool */}
-              <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+              <div className="flex items-center gap-3 rounded-2xl border border-[#E0D8C5] bg-[#FAF4E4] p-2.5 dark:border-[#91B8A3]/25 dark:bg-[#1F2823]">
                 <AttendanceThumb
                   localUrl={trip.checkIn?.previewUrl}
                   serverId={records.CHECK_IN?.id}
@@ -1312,7 +1312,7 @@ export function DriverAttendancePage() {
                   onOpen={openPhoto('Absen Ambil Kunci di Pool', trip.checkIn?.formattedTime)}
                 />
                 <div className="min-w-0 flex-1 text-xs">
-                  <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                  <p className="inline-flex items-center gap-1 font-bold text-[#184A34] dark:text-[#9DC0AD]">
                     <ShieldCheck className="h-3.5 w-3.5" /> Kunci &amp; unit diambil dari pool
                   </p>
                   <AttendanceStatusBadges server={trip.checkIn?.server || records.CHECK_IN} local={trip.checkIn} />
@@ -1320,13 +1320,13 @@ export function DriverAttendancePage() {
               </div>
 
               {/* Info tujuan antar client */}
-              <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+              <div className="space-y-2 rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex items-start gap-2">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-[#102620] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
-                    <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
-                    <p className="mt-1 text-[11px] text-[#5A7067] dark:text-[#94AAA0]">
+                    <p className="font-bold text-[#13261D] dark:text-white">{currentOrder.customer?.name || 'Pelanggan'}</p>
+                    <p className="mt-0.5 text-[#6C6B5A] dark:text-[#AEA388]">{currentOrder.pickupAddress || '-'}</p>
+                    <p className="mt-1 text-[11px] text-[#6C6B5A] dark:text-[#AEA388]">
                       {pickupPoint
                         ? `Serah terima kunci dicek dalam radius ${pickupPoint.radiusMeters} m dari pin lokasi client.`
                         : 'Pelanggan tidak memasang pin: koordinat GPS saat foto serah terima tetap tercatat.'}
@@ -1358,7 +1358,7 @@ export function DriverAttendancePage() {
                   type="button"
                   disabled={actionLoading}
                   onClick={handleOpenHandoverModal}
-                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#CFDCD5] px-5 text-sm font-bold text-[#0E3027] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C19]"
+                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#E0D8C5] px-5 text-sm font-bold text-[#133022] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C17]"
                 >
                   <Camera className="h-4 w-4" />
                   Foto Serah Terima Kunci + Client
@@ -1366,7 +1366,7 @@ export function DriverAttendancePage() {
 
                 <Link
                   to="/driver"
-                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#6C6B5A] transition hover:bg-[#F5EEDE] hover:text-[#13261D] dark:text-[#A69A80] dark:hover:bg-white/[0.06] dark:hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> Kembali
                 </Link>
@@ -1378,19 +1378,19 @@ export function DriverAttendancePage() {
           {activeStage === 'second_stage' && !isSelfDrive && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-1 text-center">
-                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C19] shadow-sm">
+                <span className="driver-accent-sheen grid h-14 w-14 place-items-center rounded-full text-[#121C17] shadow-sm">
                   <Car className="h-7 w-7" />
                 </span>
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#13261D] dark:text-white">
                   Sedang Jalan
                 </h2>
-                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                <p className="mt-1 max-w-xs text-xs text-[#6C6B5A] dark:text-[#A69A80]">
                   Pelanggan sudah dijemput. Lakukan absen pulang saat mobil benar-benar kembali ke pool.
                 </p>
               </div>
 
               {/* Ringkasan absen jemput */}
-              <div className="flex items-center gap-3 rounded-2xl border border-[#CFDCD5] bg-[#F2F5F3] p-2.5 dark:border-[#8FB8A6]/25 dark:bg-[#1F2825]">
+              <div className="flex items-center gap-3 rounded-2xl border border-[#E0D8C5] bg-[#FAF4E4] p-2.5 dark:border-[#91B8A3]/25 dark:bg-[#1F2823]">
                 <AttendanceThumb
                   localUrl={trip.pickup?.previewUrl}
                   serverId={records.PICKUP?.id}
@@ -1399,7 +1399,7 @@ export function DriverAttendancePage() {
                   onOpen={openPhoto('Absen Jemput', trip.pickup?.formattedTime)}
                 />
                 <div className="min-w-0 flex-1 text-xs">
-                  <p className="inline-flex items-center gap-1 font-bold text-[#104A39] dark:text-[#9BC0B0]">
+                  <p className="inline-flex items-center gap-1 font-bold text-[#184A34] dark:text-[#9DC0AD]">
                     <ShieldCheck className="h-3.5 w-3.5" /> Absen jemput &amp; kondisi tercatat
                   </p>
                   <AttendanceStatusBadges server={trip.pickup?.server || records.PICKUP} local={trip.pickup} />
@@ -1431,14 +1431,14 @@ export function DriverAttendancePage() {
                 </div>
               )}
 
-              <div className="space-y-2 rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+              <div className="space-y-2 rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] p-3.5 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                 <div className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#14503F] dark:text-[#9BC0B0]" />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1D5039] dark:text-[#9DC0AD]" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-[#102620] dark:text-white">
+                    <p className="font-bold text-[#13261D] dark:text-white">
                       {currentOrder.customer?.name || 'Pelanggan'}
                     </p>
-                    <p className="mt-0.5 text-[#5A7067] dark:text-[#94AAA0]">{currentOrder.pickupAddress || '-'}</p>
+                    <p className="mt-0.5 text-[#6C6B5A] dark:text-[#AEA388]">{currentOrder.pickupAddress || '-'}</p>
                   </div>
                 </div>
 
@@ -1459,7 +1459,7 @@ export function DriverAttendancePage() {
                   type="button"
                   disabled={actionLoading}
                   onClick={() => handleOpenFaceModal('check_out')}
-                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#CFDCD5] px-5 text-sm font-bold text-[#0E3027] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C19]"
+                  className="driver-accent-sheen inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#E0D8C5] px-5 text-sm font-bold text-[#133022] shadow-sm transition hover:opacity-95 disabled:opacity-50 dark:border-transparent dark:text-[#121C17]"
                 >
                   <Flag className="h-4 w-4" />
                   Absen Pulang di Pool
@@ -1467,7 +1467,7 @@ export function DriverAttendancePage() {
 
                 <Link
                   to="/driver"
-                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#5A7067] transition hover:bg-[#E8F1ED] hover:text-[#102620] dark:text-[#8CA198] dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold text-[#6C6B5A] transition hover:bg-[#F5EEDE] hover:text-[#13261D] dark:text-[#A69A80] dark:hover:bg-white/[0.06] dark:hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> Kembali
                 </Link>
@@ -1479,13 +1479,13 @@ export function DriverAttendancePage() {
           {activeStage === 'completed' && (
             <section className="anim-fade-up space-y-4">
               <div className="flex flex-col items-center pt-2 text-center">
-                <span className="driver-accent-sheen grid h-16 w-16 place-items-center rounded-full text-[#0E3027] shadow-sm dark:text-[#121C19]">
+                <span className="driver-accent-sheen grid h-16 w-16 place-items-center rounded-full text-[#133022] shadow-sm dark:text-[#121C17]">
                   <CheckCircle2 className="h-8 w-8" />
                 </span>
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#102620] dark:text-white">
+                <h2 className="mt-3 text-xl font-bold tracking-tight text-[#13261D] dark:text-white">
                   {isSelfDrive ? 'Kunci Diserahkan' : 'Trip Selesai'}
                 </h2>
-                <p className="mt-1 max-w-xs text-xs text-[#5A7067] dark:text-[#8CA198]">
+                <p className="mt-1 max-w-xs text-xs text-[#6C6B5A] dark:text-[#A69A80]">
                   {isSelfDrive
                     ? 'Tugas antar Anda selesai & masuk ke Riwayat. Status sewa mobil tetap Berjalan hingga dikembalikan ke Admin.'
                     : 'Bukti absen jemput & absen pulang tersimpan dan menunggu verifikasi admin.'}
@@ -1527,7 +1527,7 @@ export function DriverAttendancePage() {
               <div className="space-y-2 pt-1">
                 <Link
                   to="/driver"
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1F352E] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#2A463D] dark:bg-[#D6E2DC] dark:text-[#121C19]"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#22352B] px-5 text-sm font-bold text-[#FFFFFF] shadow-sm transition hover:bg-[#31453B] dark:bg-[#E5DECD] dark:text-[#121C17]"
                 >
                   <ArrowLeft className="h-4 w-4" /> Kembali ke Daftar Tugas
                 </Link>

@@ -75,12 +75,12 @@ export function DashboardPage() {
   return (
     <div className="pb-6">
       {/* Sapaan + statistik */}
-      <section className="relative overflow-hidden bg-brand-800 text-white dark:bg-brand-950">
+      <section className="hero-tropis relative overflow-hidden">
         <InteractiveBackdrop />
         <div className="relative mx-auto max-w-5xl px-4 pt-5 pb-16 sm:pt-8">
-          <p className="text-sm text-brand-100/90">{t(`dashboard.${greet}`)},</p>
+          <p className="text-sm text-slate-700 dark:text-brand-100/90">{t(`dashboard.${greet}`)},</p>
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{user.name}</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-brand-100/80 sm:text-sm">
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600 sm:text-sm dark:text-brand-100/80">
             <MapPin className="h-3.5 w-3.5" /> {REGION_LABEL} · {formatDate(Date.now(), { weekday: 'long', year: undefined })}
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-2">
@@ -89,8 +89,8 @@ export function DashboardPage() {
               { icon: CircleCheck, label: t('dashboard.statCompleted'), value: data ? data.stats.completedCount : '–' },
               { icon: Wallet, label: t('dashboard.statSpent'), value: data ? formatIDR(data.stats.totalSpent) : '–', small: true },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl bg-white/10 p-2.5 ring-1 ring-white/15 sm:p-3">
-                <dt className="flex items-center gap-1 text-[11px] leading-tight text-brand-100/90 sm:text-xs">
+              <div key={s.label} className="rounded-xl bg-white/70 p-2.5 ring-1 ring-brand-700/10 sm:p-3 dark:bg-white/10 dark:ring-white/15">
+                <dt className="flex items-center gap-1 text-[11px] leading-tight text-slate-600 sm:text-xs dark:text-brand-100/90">
                   <s.icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" /> {s.label}
                 </dt>
                 <dd className={`mt-1 font-extrabold tabular-nums ${s.small ? 'truncate text-[13px] sm:text-lg' : 'text-xl sm:text-2xl'}`}>{s.value}</dd>

@@ -79,10 +79,10 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
   return (
     <form onSubmit={submit} className={compact ? '' : 'card p-4 shadow-xl shadow-slate-900/5 sm:p-5'}>
       {/* Pilihan layanan: satu wadah bersama (seperti tab Aktif / Riwayat), sorotan putih bergeser ke pilihan aktif */}
-      <div className="relative mb-4 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label={t('search.service')}>
+      <div className="relative mb-4 grid grid-cols-2 rounded-2xl bg-sea-50 p-1 dark:bg-slate-800" role="group" aria-label={t('search.service')}>
         <span
           aria-hidden
-          className="service-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-950 dark:ring-white/5"
+          className="service-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-brand-700 shadow-sm shadow-brand-900/20 dark:bg-brand-600"
           style={{ transform: v.service === 'SELF_DRIVE' ? 'translateX(100%)' : 'translateX(0)' }}
         />
         {[
@@ -96,14 +96,14 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
               key={s.key}
               onClick={() => setService(s.key)}
               aria-pressed={on}
-              className="service-option relative flex items-center gap-2.5 rounded-xl p-2.5 text-left sm:p-3"
+              className="service-option relative flex items-center gap-2 rounded-xl p-2 text-left sm:gap-2.5 sm:p-3"
             >
-              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${on ? 'bg-brand-700 text-white' : 'bg-white/70 text-slate-500 dark:bg-slate-900/60'}`}>
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 ${on ? 'bg-white/15 text-white' : 'bg-white/80 text-brand-700 dark:bg-slate-900/60 dark:text-slate-300'}`}>
                 <s.icon className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0">
-                <span className={`block text-sm font-bold ${on ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}>{s.label}</span>
-                <span className="block truncate text-xs text-slate-500">{s.sub}</span>
+                <span className={`block truncate text-sm font-bold tracking-tight ${on ? 'text-white' : 'text-brand-800 dark:text-slate-300'}`}>{s.label}</span>
+                <span className={`block truncate text-xs ${on ? 'text-brand-100' : 'text-slate-500'}`}>{s.sub}</span>
               </span>
             </button>
           );
@@ -144,7 +144,7 @@ export function SearchForm({ initial, onSubmit, compact, submitLabel }) {
             onChange={(qty) => setV((s) => ({ ...s, qty }))}
           />
         </div>
-        <Button type="submit" size="lg" className="col-span-2 lg:col-span-1">
+        <Button type="submit" size="lg" variant={compact ? 'primary' : 'accent'} className="col-span-2 lg:col-span-1">
           <Search className="h-5 w-5" /> {submitLabel || t('search.submit')}
         </Button>
       </div>

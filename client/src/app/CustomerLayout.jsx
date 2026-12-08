@@ -2,7 +2,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router';
 import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Home, LayoutDashboard, ReceiptText, UserRound, LogIn } from 'lucide-react';
-import { ErrorBoundary, Logo, ThemeToggle, LangToggle, Spinner } from '../components/ui';
+import { ErrorBoundary, Logo, ThemeToggle, LangToggle, Spinner, TropicBand } from '../components/ui';
 import { useSite } from '../lib/site';
 import { waLink } from '../features/customer/palu';
 import { homeFor, useAuth } from '../lib/auth';
@@ -32,7 +32,8 @@ export function CustomerLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-[1000] border-b border-slate-200/70 bg-white/85 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
+      <header className="sticky top-0 z-[1000] border-b border-slate-200/70 bg-sand-50/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
+        <TropicBand />
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:h-16">
           <Logo />
           <nav className="ml-8 hidden items-center gap-1 md:flex">
@@ -51,7 +52,7 @@ export function CustomerLayout() {
                 {user.name.split(' ')[0]}
               </Link>
             ) : (
-              <Link to="/masuk" className="ml-1 hidden h-10 items-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 md:flex">
+              <Link to="/masuk" className="ml-1 hidden h-10 items-center rounded-full bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800 md:flex">
                 {t('nav.login')}
               </Link>
             )}
