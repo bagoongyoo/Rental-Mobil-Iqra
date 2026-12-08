@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ImagePlus, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
-import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast, ListSkeleton, CarCardSkeleton, ErrorState } from '../../components/ui';
+import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast, ListSkeleton, CarCardSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { formatIDR } from '../../lib/format';
 import { PLATE_PATTERN, PLATE_REGEX, formatPlate } from '../../lib/plate';
 import { toCarType } from '../../lib/adapters';
@@ -144,7 +144,7 @@ function TypeForm({ type, onClose, onSaved }) {
       footer={
         <>
           {!isNew && (
-            <Button variant="ghost" className="text-red-600" loading={remove.isPending} onClick={() => window.confirm(t('admin.confirmDeleteType')) && remove.mutate()} aria-label={t('common.delete')}>
+            <Button variant="ghost" className="text-red-600" loading={remove.isPending} onClick={() => askConfirm(t('admin.confirmDeleteType'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate())} aria-label={t('common.delete')}>
               <Trash2 className="h-4 w-4" />
             </Button>
           )}
@@ -245,7 +245,7 @@ function TypePhoto({ type, onChanged }) {
             <ImagePlus className="h-4 w-4" /> {type.photoUrl ? t('admin.replacePhoto') : t('admin.uploadPhoto')}
           </Button>
           {type.photoUrl && (
-            <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => window.confirm(t('admin.confirmRemovePhoto')) && remove.mutate()}>
+            <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => askConfirm(t('admin.confirmRemovePhoto'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate())}>
               {t('admin.removePhoto')}
             </Button>
           )}
@@ -362,7 +362,7 @@ function UnitForm({ unit, types, onClose }) {
       footer={
         <>
           {!isNew && (
-            <Button variant="ghost" className="text-red-600" loading={remove.isPending} onClick={() => window.confirm(t('admin.confirmDeleteUnit')) && remove.mutate()} aria-label={t('common.delete')}>
+            <Button variant="ghost" className="text-red-600" loading={remove.isPending} onClick={() => askConfirm(t('admin.confirmDeleteUnit'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate())} aria-label={t('common.delete')}>
               <Trash2 className="h-4 w-4" />
             </Button>
           )}

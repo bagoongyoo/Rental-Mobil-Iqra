@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CheckCircle2, Plus, Wrench, XCircle } from 'lucide-react';
-import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
+import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { dateStrWIB, formatDate, formatIDR } from '../../lib/format';
 import * as A from './adminApi';
 import { Group, MoneyInput, PageHeader, toDateStr } from './ui';
@@ -141,7 +141,7 @@ function ScheduleCard({ m, onEdit, onComplete }) {
         <Button size="sm" className="flex-1" onClick={onComplete}>
           {t('admin.markDone')}
         </Button>
-        <Button size="sm" variant="ghost" loading={act.isPending && act.variables === 'cancel'} onClick={() => window.confirm(t('admin.confirmCancelSchedule')) && act.mutate('cancel')} aria-label={t('common.cancel')}>
+        <Button size="sm" variant="ghost" loading={act.isPending && act.variables === 'cancel'} onClick={() => askConfirm(t('admin.confirmCancelSchedule'), { tone: 'danger' }).then((ok) => ok && act.mutate('cancel'))} aria-label={t('common.cancel')}>
           <XCircle className="h-4 w-4" />
         </Button>
       </div>

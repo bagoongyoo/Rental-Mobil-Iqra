@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download, Plus, Receipt, Trash2, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
-import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton } from '../../components/ui';
+import { Badge, Button, DatePicker, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, toast, ListSkeleton, askConfirm } from '../../components/ui';
 import { dateStrWIB, formatDate, formatDateTime, formatIDR } from '../../lib/format';
 import i18n from '../../lib/i18n';
 import * as A from './adminApi';
@@ -218,7 +218,7 @@ function TransactionList({ items }) {
             </p>
             {x.source === 'MANUAL' && (
               <button
-                onClick={() => window.confirm(t('admin.confirmDeleteTxn')) && remove.mutate(x.id)}
+                onClick={() => askConfirm(t('admin.confirmDeleteTxn'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate(x.id))}
                 className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                 aria-label={t('common.delete')}
               >

@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Modal, Spinner, errorText, toast, ListSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { useOrderUpdates } from '../../lib/useOrderUpdates';
 import * as A from './adminApi';
@@ -228,7 +228,7 @@ function PaymentDetail({ id, sandbox, onClose }) {
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
               <p className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-100"><FlaskConical className="h-4 w-4" />{t('admin.pay.simulateTitle')}</p>
               <p className="mt-1 text-amber-900 dark:text-amber-100">{t('admin.pay.simulateText')}</p>
-              <Button className="mt-3" size="sm" loading={simulate.isPending} onClick={() => window.confirm(t('admin.pay.simulateAsk')) && simulate.mutate()}>
+              <Button className="mt-3" size="sm" loading={simulate.isPending} onClick={() => askConfirm(t('admin.pay.simulateAsk')).then((ok) => ok && simulate.mutate())}>
                 {t('admin.pay.simulateButton')}
               </Button>
             </div>

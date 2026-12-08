@@ -1331,5 +1331,9 @@
     "ask": "Beri rating",
     "promptTitle": "Beri rating untuk {{car}}",
     "promptText": "Perjalanan selesai. Bagaimana pengalaman Anda?"
+  },
+  "confirm": {
+    "yes": "Ya, lanjutkan",
+    "no": "Kembali"
   }
 }
