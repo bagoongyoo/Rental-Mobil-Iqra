@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ErrorBoundary, FormGuard, Spinner, Toaster } from '../components/ui';
+import { ConfirmHost, ErrorBoundary, FormGuard, Spinner, Toaster } from '../components/ui';
 import { RequireRole } from './RequireRole';
 import { CustomerLayout } from './CustomerLayout';
 import { HomePage } from '../features/customer/HomePage';
@@ -48,6 +48,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Toaster />
+        <ConfirmHost />
         <FormGuard />
         <ErrorBoundary>
         <Suspense fallback={<Spinner className="min-h-dvh items-center" />}>

@@ -461,6 +461,19 @@ dialog[open]::backdrop {
 .dark .ibg-page .ibg-c { --glow: radial-gradient(closest-side, rgb(95 162 122 / 0.14), transparent); }
 .dark .ibg-page .ibg-spot { background: radial-gradient(closest-side, rgb(127 207 201 / 0.10), transparent); }
 
+/* ---------- Dialog konfirmasi (pengganti window.confirm) ---------- */
+.confirm-in { animation: confirm-in 0.22s var(--ease-out) both; }
+.confirm-in::backdrop { animation: confirm-backdrop-in 0.22s ease-out both; }
+.confirm-out { animation: confirm-out 0.17s ease-in both; }
+.confirm-out::backdrop { animation: confirm-backdrop-out 0.17s ease-in both; }
+@keyframes confirm-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes confirm-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(0.97); } }
+@keyframes confirm-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirm-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .confirm-in, .confirm-out, .confirm-in::backdrop, .confirm-out::backdrop { animation: none; }
+}
+
 /* ---------- Tema Tropis Sulawesi: hero pasir, ombak, pita laut, pita tenun ---------- */
 /* Hero pasir pantai (beranda & dasbor pelanggan). Gelap: malam di pesisir. */
 .hero-tropis {

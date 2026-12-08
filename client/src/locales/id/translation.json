@@ -328,7 +328,13 @@
     "qrisOpen": "Buka halaman pembayaran QRIS",
     "qrisReturned": "Terima kasih! Kami sedang menunggu konfirmasi dari payment gateway. Halaman ini akan diperbarui otomatis.",
     "qrisCancelled": "Pembayaran belum selesai. Anda bisa mencoba lagi sebelum batas waktu habis.",
-    "qrisSandbox": "Mode uji (sandbox): QR tidak bisa dibayar dengan aplikasi sungguhan. Admin dapat menyimulasikan pembayaran dari panel Pembayaran."
+    "qrisSandbox": "Mode uji (sandbox): QR tidak bisa dibayar dengan aplikasi sungguhan. Admin dapat menyimulasikan pembayaran dari panel Pembayaran.",
+    "lateCancelTitle": "Pembatalan lewat admin",
+    "lateCancelText": "Pesanan ini sudah dibayar dan mulai kurang dari 24 jam lagi, jadi tidak bisa dibatalkan sendiri. Hubungi admin lewat WhatsApp untuk membatalkan atau mengubah jadwal.",
+    "lateCancelChat": "Hubungi admin via WhatsApp",
+    "lateCancelChatName": "Chat {{name}}",
+    "lateCancelNoAdmin": "Nomor admin belum diatur. Silakan hubungi kantor Rental Mobil Iqra.",
+    "lateCancelMessage": "Halo Admin Rental Mobil Iqra, saya ingin membatalkan pesanan {{code}} (mulai {{start}}). Mohon bantuannya."
   },
   "account": {
     "title": "Akun saya",
@@ -1377,5 +1383,9 @@
     "ask": "Beri rating",
     "promptTitle": "Beri rating untuk {{car}}",
     "promptText": "Perjalanan selesai. Bagaimana pengalaman Anda?"
+  },
+  "confirm": {
+    "yes": "Ya, lanjutkan",
+    "no": "Kembali"
   }
 }

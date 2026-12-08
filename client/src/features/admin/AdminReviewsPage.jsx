@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, Eye, EyeOff, MessageSquareQuote, Search, Star, UserRound } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Stars, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorState, ListSkeleton, Stars, errorText, toast, askConfirm } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
 import * as A from './adminApi';
 import { Chips, PageHeader, StatTile } from './ui';
@@ -89,7 +89,7 @@ export function AdminReviewsPage() {
                   size="sm"
                   variant="ghost"
                   loading={toggle.isPending && toggle.variables?.id === r.id}
-                  onClick={() => (r.isHidden || window.confirm(t('admin.reviews.confirmHide'))) && toggle.mutate({ id: r.id, isHidden: !r.isHidden })}
+                  onClick={() => (r.isHidden ? Promise.resolve(true) : askConfirm(t('admin.reviews.confirmHide'), { tone: 'danger' })).then((ok) => ok && toggle.mutate({ id: r.id, isHidden: !r.isHidden }))}
                 >
                   {r.isHidden ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />} {r.isHidden ? t('admin.reviews.show') : t('admin.reviews.hide')}
                 </Button>

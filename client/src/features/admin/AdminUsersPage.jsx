@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, FileCheck2, History, KeyRound, MailCheck, MailWarning, MessageCircle, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { PASSWORD_PATTERN } from '../../lib/password';
@@ -387,7 +387,7 @@ function useBlock(user) {
 function BlockButton({ user, block }) {
   const { t } = useTranslation();
   return user.isActive ? (
-    <Button size="sm" variant="ghost" className="flex-1 text-red-600" loading={block.isPending} onClick={() => window.confirm(t('admin.confirmBlock')) && block.mutate()}>
+    <Button size="sm" variant="ghost" className="flex-1 text-red-600" loading={block.isPending} onClick={() => askConfirm(t('admin.confirmBlock'), { tone: 'danger' }).then((ok) => ok && block.mutate())}>
       {t('admin.block')}
     </Button>
   ) : (

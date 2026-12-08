@@ -3,6 +3,7 @@ export * from './Badge';
 export * from './Feedback';
 export * from './Field';
 export * from './Modal';
+export * from './ConfirmDialog';
 export * from './Toast';
 export * from './CarArt';
 export * from './Brand';

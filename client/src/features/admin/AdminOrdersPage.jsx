@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CarFront, FileDown, MapPin, MessageCircle, Phone, ReceiptText, Search, Star, UserRound } from 'lucide-react';
-import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
+import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { downloadInvoice } from '../../lib/reviews';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { mapsLink } from '../../lib/maps';
@@ -116,7 +116,11 @@ function OrderDetail({ id, onClose }) {
     onError: (e) => toast(errorText(e, t), 'error'),
   });
 
-  const ask = (status, message) => (!message || window.confirm(message)) && change.mutate(status);
+  // Konfirmasi bertema (bukan pop-up browser); batal & refund ditandai merah.
+  const ask = async (status, message) => {
+    if (message && !(await askConfirm(message, { tone: ['CANCELLED', 'REFUNDED'].includes(status) ? 'danger' : 'primary', confirmLabel: status === 'CANCELLED' ? t('admin.cancelOrder') : undefined }))) return;
+    change.mutate(status);
+  };
   const wa = o?.customer?.phone && `https://wa.me/${o.customer.phone.replace(/\D/g, '').replace(/^0/, '62')}`;
 
   return (
@@ -268,7 +272,7 @@ function ConfirmPaymentForm({ order, onDone }) {
       className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30"
       onSubmit={(e) => {
         e.preventDefault();
-        if (method && window.confirm(t('admin.confirmPaymentAsk', { amount: formatIDR(order.totalPrice) }))) confirm.mutate();
+        if (method) askConfirm(t('admin.confirmPaymentAsk', { amount: formatIDR(order.totalPrice) })).then((ok) => ok && confirm.mutate());
       }}
     >
       <h3 className="font-bold text-slate-900 dark:text-white">{t('admin.confirmPaymentTitle')}</h3>
