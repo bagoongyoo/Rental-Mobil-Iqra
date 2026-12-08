@@ -6,6 +6,7 @@ import { api } from './api';
 const PRICE_FIELDS = {
   HOURS_4: 'price4HoursDriver',
   HOURS_12: 'price12HoursDriver',
+  HOURS_24: 'price24HoursDriver',
   DAILY: 'priceDailySelfDrive',
   MONTHLY: 'priceMonthlySelfDrive',
   YEARLY: 'priceYearlySelfDrive',
@@ -37,6 +38,7 @@ export function toCarType(ct) {
     imagePath: ct.photoUrl || null,
     priceDriver4h: price('price4HoursDriver'),
     priceDriver12h: price('price12HoursDriver'),
+    priceDriver24h: price('price24HoursDriver'),
     priceDaily: price('priceDailySelfDrive'),
     priceMonthly: price('priceMonthlySelfDrive'),
     priceYearly: price('priceYearlySelfDrive'),
@@ -77,8 +79,9 @@ export const toDocument = (d) => (d ? { ...d, rejectReason: d.rejectionReason } 
 /** Waktu selesai sewa (sama dengan perhitungan server). */
 export function computeEndISO(pkg, startISO, qty) {
   const start = new Date(startISO);
-  if (pkg === 'HOURS_4' || pkg === 'HOURS_12') {
-    const hours = pkg === 'HOURS_4' ? 4 : 12;
+  const HOURS = { HOURS_4: 4, HOURS_12: 12, HOURS_24: 24 };
+  if (HOURS[pkg]) {
+    const hours = HOURS[pkg];
     return new Date(start.getTime() + (qty - 1) * 86400000 + hours * 3600000).toISOString();
   }
   if (pkg === 'DAILY') return new Date(start.getTime() + qty * 86400000).toISOString();
@@ -101,9 +104,9 @@ export async function searchCars({ pkg, startISO, qty, carTypeId }) {
     .filter((t) => t.unitPrice > 0);
 }
 
-/** Semua tipe mobil untuk beranda (stok 24 jam ke depan). */
-export async function listCarTypes() {
-  const { data } = await api('/availability');
+/** Semua tipe mobil untuk beranda. Tanpa jadwal: stok 24 jam ke depan; dengan jadwal: stok di rentang itu. */
+export async function listCarTypes({ startISO, endISO } = {}) {
+  const { data } = await api('/availability', { query: { startTime: startISO, endTime: endISO } });
   return (data || []).map(toCarType);
 }
 

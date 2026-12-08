@@ -3,8 +3,9 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, CarFront, MapPin, MessageCircle, Phone, ReceiptText, Search, UserRound } from 'lucide-react';
-import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, StatusBadge, errorText, toast } from '../../components/ui';
+import { CalendarClock, CarFront, FileDown, MapPin, MessageCircle, Phone, ReceiptText, Search, Star, UserRound } from 'lucide-react';
+import { Button, EmptyState, ErrorNote, Modal, Select, Spinner, Stars, StatusBadge, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
+import { downloadInvoice } from '../../lib/reviews';
 import { formatDateTime, formatIDR } from '../../lib/format';
 import { mapsLink } from '../../lib/maps';
 import * as A from './adminApi';
@@ -18,7 +19,7 @@ export function AdminOrdersPage() {
   const status = params.get('status') || '';
   const openId = params.get('open');
   const [q, setQ] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => A.listOrders(), refetchInterval: 30_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'orders'], queryFn: () => A.listOrders(), refetchInterval: 30_000 });
 
   const setParam = (k, v) => {
     const next = new URLSearchParams(params);
@@ -57,16 +58,16 @@ export function AdminOrdersPage() {
       </div>
 
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={5} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : shown.length === 0 ? (
         <div className="card"><EmptyState icon={ReceiptText} title={t('admin.noOrders')} /></div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="stagger space-y-2">
           {shown.map((o) => (
             <li key={o.id}>
-              <button onClick={() => setParam('open', o.id)} className="card flex w-full items-start gap-3 p-3.5 text-left transition hover:border-brand-400">
+              <button onClick={() => setParam('open', o.id)} className="card lift flex w-full items-start gap-3 p-3.5 text-left hover:border-brand-400">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-slate-500">{o.orderCode}</span>
@@ -98,7 +99,7 @@ export function AdminOrdersPage() {
 function OrderDetail({ id, onClose }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: o, isLoading, error } = useQuery({ queryKey: ['admin', 'order', String(id)], queryFn: () => A.getOrder(id) });
+  const { data: o, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'order', String(id)], queryFn: () => A.getOrder(id) });
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['admin', 'orders'] });
     qc.invalidateQueries({ queryKey: ['admin', 'order', String(id)] });
@@ -123,7 +124,7 @@ function OrderDetail({ id, onClose }) {
       {isLoading ? (
         <Spinner />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -172,13 +173,43 @@ function OrderDetail({ id, onClose }) {
             <span className="text-sm text-slate-500">{t('admin.col.total')}</span>
             <span className="text-lg font-extrabold">{formatIDR(o.totalPrice)}</span>
           </div>
+          {o.status !== 'EXPIRED' && <AdminInvoiceButton order={o} />}
+          {o.review && (
+            <div className="rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-800">
+              <p className="mb-1 flex items-center gap-2 font-semibold"><Star className="h-4 w-4 fill-sun-400 text-sun-400" />{t('admin.reviews.fromCustomer')}{o.review.isHidden ? ` · ${t('admin.reviews.hidden')}` : ''}</p>
+              <div className="flex flex-wrap gap-x-4 text-slate-500">
+                <span className="flex items-center gap-1.5">{t('reviews.car')} <Stars value={o.review.carRating} size="h-3.5 w-3.5" /></span>
+                {o.review.driverRating && <span className="flex items-center gap-1.5">{t('reviews.driver')} <Stars value={o.review.driverRating} size="h-3.5 w-3.5" /></span>}
+              </div>
+              {o.review.comment && <p className="mt-1.5 text-slate-700 dark:text-slate-200">{o.review.comment}</p>}
+            </div>
+          )}
 
           {o.status === 'WAITING_PAYMENT' && <ConfirmPaymentForm order={o} onDone={refresh} />}
           {['PAID', 'CONFIRMED'].includes(o.status) && <AssignForm order={o} onDone={refresh} />}
 
+          {o.status === 'CONFIRMED' && o.driverId && (
+            <p className="rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              {t('admin.driverManagedOngoingHint', { name: o.driver?.name || t('admin.driver') })}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             {o.status === 'CONFIRMED' && (
-              <Button className="flex-1" loading={change.isPending} onClick={() => ask('ONGOING', t('admin.confirmHandOver'))}>{t('admin.handOver')}</Button>
+              <Button
+                className="flex-1"
+                loading={change.isPending}
+                onClick={() =>
+                  ask(
+                    'ONGOING',
+                    o.driverId
+                      ? t('admin.confirmHandOverWithDriver', { name: o.driver?.name || t('admin.driver') })
+                      : t('admin.confirmHandOver')
+                  )
+                }
+              >
+                {t('admin.handOver')}
+              </Button>
             )}
             {o.status === 'ONGOING' && (
               <Button className="flex-1" loading={change.isPending} onClick={() => ask('COMPLETED', t('admin.confirmReturned'))}>{t('admin.returned')}</Button>
@@ -193,6 +224,16 @@ function OrderDetail({ id, onClose }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+function AdminInvoiceButton({ order: o }) {
+  const { t } = useTranslation();
+  const dl = useMutation({ mutationFn: () => downloadInvoice(o.id, o.orderCode), onError: (e) => toast(errorText(e, t), 'error') });
+  return (
+    <Button variant="soft" size="sm" loading={dl.isPending} onClick={() => dl.mutate()}>
+      {!dl.isPending && <FileDown className="h-4 w-4" />} {['PAID', 'CONFIRMED', 'ONGOING', 'COMPLETED'].includes(o.status) ? t('invoice.downloadFull') : t('invoice.download')}
+    </Button>
   );
 }
 
@@ -249,7 +290,7 @@ function ConfirmPaymentForm({ order, onDone }) {
 function AssignForm({ order, onDone }) {
   const { t } = useTranslation();
   const needDriver = order.serviceType === 'WITH_DRIVER';
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'resources', order.id], queryFn: () => A.getResources(order) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'resources', order.id], queryFn: () => A.getResources(order) });
   const [unitId, setUnitId] = useState(order.carUnitId || '');
   const [driverId, setDriverId] = useState(order.driverId || '');
   const assign = useMutation({
@@ -261,7 +302,7 @@ function AssignForm({ order, onDone }) {
   });
 
   if (isLoading) return <Spinner className="py-4" />;
-  if (error) return <ErrorNote error={error} />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const units = data.freeUnits.map((u) => ({ value: u.id, label: `${u.plateNumber} · ${u.color} ${u.year}` }));
   const drivers = data.freeDrivers.map((d) => ({ value: d.id, label: `${d.name}${d.isReady ? ` · ${t('admin.ready')}` : ''}` }));
@@ -284,15 +325,30 @@ function AssignForm({ order, onDone }) {
             <p className="text-sm text-red-600">{t('admin.noFreeUnit')}</p>
           )}
         </Group>
-        {needDriver && (
-          <Group label={t('admin.driver')}>
-            {drivers.length ? (
-              <Select required value={driverId} onChange={setDriverId} options={[{ value: '', label: t('admin.chooseDriver', { count: drivers.length }) }, ...drivers]} aria-label={t('admin.driver')} />
+        <Group label={needDriver ? t('admin.driver') : t('admin.deliveryDriverOptional')}>
+          {needDriver ? (
+            drivers.length ? (
+              <Select
+                required
+                value={driverId}
+                onChange={setDriverId}
+                options={[{ value: '', label: t('admin.chooseDriver', { count: drivers.length }) }, ...drivers]}
+                aria-label={t('admin.driver')}
+              />
             ) : (
               <p className="text-sm text-red-600">{t('admin.noFreeDriver')}</p>
-            )}
-          </Group>
-        )}
+            )
+          ) : drivers.length ? (
+            <Select
+              value={driverId}
+              onChange={setDriverId}
+              options={[{ value: '', label: t('admin.noDeliveryDriverSelfPickup') }, ...drivers]}
+              aria-label={t('admin.deliveryDriverOptional')}
+            />
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('admin.noFreeDriverOptionalHint')}</p>
+          )}
+        </Group>
       </div>
       <Button type="submit" className="mt-3 w-full" loading={assign.isPending} disabled={!units.length || (needDriver && !drivers.length)}>
         {t('admin.assignButton')}

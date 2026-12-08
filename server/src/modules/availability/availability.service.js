@@ -3,6 +3,17 @@ const { httpError } = require('../../utils/httpError');
 
 const ACTIVE_ORDER_STATUSES = ['WAITING_PAYMENT', 'PAID', 'CONFIRMED', 'ONGOING'];
 const ACTIVE_MAINTENANCE_STATUSES = ['SCHEDULED', 'IN_PROGRESS'];
+// Jendela waktu tugas pengantaran driver untuk order SELF_DRIVE (2 jam sejak startTime),
+// sehingga driver pengantar tidak ikut terkunci selama sewa lepas kunci harian/bulanan/tahunan.
+const SELF_DRIVE_DELIVERY_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+function effectiveDriverWindow(startDate, endDate, serviceType) {
+  if (serviceType === 'SELF_DRIVE') {
+    const windowEnd = new Date(Math.min(endDate.getTime(), startDate.getTime() + SELF_DRIVE_DELIVERY_WINDOW_MS));
+    return { start: startDate, end: windowEnd };
+  }
+  return { start: startDate, end: endDate };
+}
 
 /**
  * Normalisasi rentang tanggal pencarian ketersediaan
@@ -108,6 +119,7 @@ async function searchAvailableCarTypes(filters = {}, db = prisma) {
       prices: {
         price4HoursDriver: ct.price4HoursDriver,
         price12HoursDriver: ct.price12HoursDriver,
+        price24HoursDriver: ct.price24HoursDriver,
         priceDailySelfDrive: ct.priceDailySelfDrive,
         priceMonthlySelfDrive: ct.priceMonthlySelfDrive,
         priceYearlySelfDrive: ct.priceYearlySelfDrive,
@@ -173,10 +185,15 @@ async function getFreeUnitsByCarType(carTypeId, startTime, endTime, excludeOrder
 }
 
 /**
- * Mengambil daftar driver aktif & sudah disetujui yang tidak bentrok jadwal di rentang tanggal order
+ * Mengambil daftar driver aktif & sudah disetujui yang tidak bentrok jadwal di rentang tanggal order.
+ * - Order SELF_DRIVE yang sudah memiliki bukti serah terima kunci (PICKUP != REJECTED) tidak lagi mengunci driver.
+ * - Order SELF_DRIVE yang belum serah terima hanya mengunci driver pada jendela pengantaran (2 jam dari startTime).
+ * - Jika order kandidat (serviceType) adalah SELF_DRIVE, pengecekan bentrok juga memakai jendela pengantaran 2 jam.
  */
-async function getFreeDrivers(startTime, endTime, excludeOrderId = null, db = prisma) {
+async function getFreeDrivers(startTime, endTime, excludeOrderId = null, db = prisma, options = {}) {
   const { start, end } = parseDateRange(startTime, endTime);
+  const candidateServiceType = options?.serviceType || 'WITH_DRIVER';
+  const reqWindow = effectiveDriverWindow(start, end, candidateServiceType);
 
   const drivers = await db.user.findMany({
     where: {
@@ -193,16 +210,38 @@ async function getFreeDrivers(startTime, endTime, excludeOrderId = null, db = pr
         where: {
           ...(excludeOrderId ? { id: { not: Number(excludeOrderId) } } : {}),
           status: { in: ['CONFIRMED', 'ONGOING'] },
-          startTime: { lt: end },
-          endTime: { gt: start },
+          startTime: { lt: reqWindow.end },
+          endTime: { gt: reqWindow.start },
+        },
+        select: {
+          id: true,
+          serviceType: true,
+          startTime: true,
+          endTime: true,
+          attendances: {
+            where: {
+              type: 'PICKUP',
+              status: { not: 'REJECTED' },
+            },
+            select: { id: true },
+          },
         },
       },
     },
     orderBy: { name: 'asc' },
   });
 
+  const hasScheduleConflict = (order) => {
+    // Tugas antar lepas kunci yang kuncinya sudah diserahkan → driver sudah bebas!
+    if (order.serviceType === 'SELF_DRIVE' && order.attendances.length > 0) {
+      return false;
+    }
+    const busyWindow = effectiveDriverWindow(order.startTime, order.endTime, order.serviceType);
+    return busyWindow.start < reqWindow.end && busyWindow.end > reqWindow.start;
+  };
+
   return drivers
-    .filter((d) => d.driverOrders.length === 0)
+    .filter((d) => !d.driverOrders.some(hasScheduleConflict))
     .map((d) => ({
       id: d.id,
       name: d.name,

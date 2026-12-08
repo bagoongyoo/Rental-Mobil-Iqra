@@ -9,8 +9,10 @@ const { searchAvailableCarTypes } = require('../availability/availability.servic
 
 // Paket sewa: layanan yang cocok, kolom harga di CarType, dan lama per satuan.
 const PACKAGES = {
+  // HOURS_4 tidak dijual lagi; tetap di sini supaya pesanan lama tetap terbaca.
   HOURS_4: { serviceType: 'WITH_DRIVER', priceField: 'price4HoursDriver', hours: 4 },
   HOURS_12: { serviceType: 'WITH_DRIVER', priceField: 'price12HoursDriver', hours: 12 },
+  HOURS_24: { serviceType: 'WITH_DRIVER', priceField: 'price24HoursDriver', hours: 24 },
   DAILY: { serviceType: 'SELF_DRIVE', priceField: 'priceDailySelfDrive' },
   MONTHLY: { serviceType: 'SELF_DRIVE', priceField: 'priceMonthlySelfDrive' },
   YEARLY: { serviceType: 'SELF_DRIVE', priceField: 'priceYearlySelfDrive' },
@@ -47,7 +49,7 @@ function addMonths(date, n) {
 
 /**
  * Waktu selesai sewa.
- * - Dengan driver (4/12 jam): `duration` = jumlah hari, tiap hari berlaku sekian jam.
+ * - Dengan driver (12/24 jam): `duration` = jumlah hari, tiap hari berlaku sekian jam.
  * - Lepas kunci: `duration` = jumlah hari / bulan / tahun sesuai paket.
  */
 function computeEndTime(packageType, startTime, duration) {
@@ -166,7 +168,7 @@ async function cancelMyBooking(customerId, id, reason) {
 /** Ringkasan untuk dashboard pelanggan. */
 async function getDashboard(customerId) {
   const now = new Date();
-  const include = { carType: true, carUnit: true, payment: true, driver: { select: { id: true, name: true, phone: true } } };
+  const include = { carType: true, carUnit: true, payment: true, review: true, driver: { select: { id: true, name: true, phone: true } } };
   const [current, upcoming, pendingPayment, recent, documents, completedCount, activeCount, spent, user] = await Promise.all([
     prisma.order.findFirst({ where: { customerId, status: 'ONGOING' }, include, orderBy: { startTime: 'asc' } }),
     prisma.order.findMany({ where: { customerId, status: { in: ['PAID', 'CONFIRMED'] } }, include, orderBy: { startTime: 'asc' }, take: 3 }),

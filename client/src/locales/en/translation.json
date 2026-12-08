@@ -11,7 +11,8 @@
     "previous": "Previous",
     "notFound": "Not found",
     "networkError": "Can't reach the server. Check your internet connection.",
-    "close": "Close"
+    "close": "Close",
+    "loading": "Loading…"
   },
   "nav": {
     "home": "Home",
@@ -32,19 +33,20 @@
     "title": "Display & language",
     "language": "Language",
     "theme": "Theme",
-    "system": "System",
+    "system": "Match device",
     "light": "Light",
     "dark": "Dark"
   },
   "service": {
     "WITH_DRIVER": "With driver",
-    "WITH_DRIVER_sub": "4 / 12 hour packages",
+    "WITH_DRIVER_sub": "12 / 24 hour packages",
     "SELF_DRIVE": "Self-drive",
     "SELF_DRIVE_sub": "Drive yourself"
   },
   "package": {
     "HOURS_4": "4 hours / day",
     "HOURS_12": "12 hours / day",
+    "HOURS_24": "24 hours / day",
     "DAILY": "Daily",
     "MONTHLY": "Monthly",
     "YEARLY": "Yearly"
@@ -131,11 +133,16 @@
     "step2Text": "Pay before the deadline so the car is locked in for you.",
     "step3": "Car ready",
     "step3Text": "Our admin prepares the car and driver. Track the status from Bookings.",
-    "faqTitle": "FAQ"
+    "faqTitle": "FAQ",
+    "bookCar": "Book {{car}}",
+    "per4h": "/4 hrs",
+    "per24h": "/24 hrs",
+    "perMonth": "/month",
+    "perYear": "/year"
   },
   "faq": {
     "q1": "What's the difference between with-driver and self-drive?",
-    "a1": "With driver: the car comes with a driver, 4 or 12 hour packages per day. Self-drive: you drive yourself, rented daily, monthly or yearly.",
+    "a1": "With driver: the car comes with a driver, 12 or 24 hour packages per day. Self-drive: you drive yourself, rented daily, monthly or yearly.",
     "q2": "What documents do I need for self-drive?",
     "a2": "A photo of your national ID (KTP) and a valid driving licence (SIM A). Upload them on the Account page and wait for admin approval before booking.",
     "q3": "Do prices include fuel and tolls?",
@@ -163,7 +170,9 @@
     "soldOut": "Sold out",
     "choose": "Select",
     "emptyTitle": "No matching cars yet",
-    "emptyText": "Try another date, city or package."
+    "emptyText": "Try another date, city or package.",
+    "changeSearch": "Change search",
+    "service": "Service type"
   },
   "checkout": {
     "title": "Complete your booking",
@@ -183,7 +192,13 @@
     "docsRequired": "ID & licence not approved yet",
     "docsRequiredText": "Self-drive rentals need an ID and driving licence approved by our admin.",
     "uploadDocs": "Upload documents now",
-    "deliveryFee": "Delivery fee"
+    "deliveryFee": "Delivery fee",
+    "change": "Change",
+    "changeSchedule": "Change schedule & package",
+    "applySchedule": "Apply",
+    "soldOutText": "This car is sold out for that schedule. Change the date, time or package to see available units.",
+    "notOffered": "This package is not available for this car",
+    "notOfferedText": "Choose another service or package for this car."
   },
   "pickup": {
     "driverHint": "Your driver will meet you at this point.",
@@ -216,7 +231,9 @@
     "history": "History",
     "empty": "No bookings yet",
     "emptyText": "Bookings you make will show up here.",
-    "bookNow": "Find a car"
+    "bookNow": "Find a car",
+    "emptyHistory": "No history yet",
+    "emptyHistoryText": "Completed, cancelled or expired bookings will appear here."
   },
   "dashboard": {
     "greetMorning": "Good morning",
@@ -264,7 +281,12 @@
     "helpMessage": "Hello Rental Mobil Iqra admin, this is {{name}}, I have a question.",
     "durDH": "{{d}}d {{h}}h",
     "durHM": "{{h}}h {{m}}m",
-    "durM": "{{m}} min"
+    "durM": "{{m}} min",
+    "lockTitle": "Self-drive rental is not available yet because:",
+    "lockMissing": "{{doc}} has not been uploaded.",
+    "lockPending": "{{doc}} is waiting for admin verification.",
+    "lockRejected": "{{doc}} was rejected by admin. Please upload a clear photo again.",
+    "lockRejectedReason": "{{doc}} was rejected by admin: {{reason}}"
   },
   "credits": {
     "link": "Photo credits",
@@ -328,7 +350,12 @@
     "docUploaded": "Document sent, awaiting review",
     "rejectReason": "Rejection reason",
     "compressed": "Compressed from {{before}} to {{after}}",
-    "profileSoon": "Profile editing will be available once the users module (Dev 1) is ready."
+    "profileText": "Drivers and admins use this to contact you.",
+    "addressHint": "Optional, e.g. your home or hotel address in Palu.",
+    "emailLocked": "Your email is used to sign in and receive verification codes, so it cannot be changed here.",
+    "saveProfile": "Save profile",
+    "profileSaved": "Profile saved.",
+    "noChanges": "No changes yet."
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -358,13 +385,17 @@
       "resendIn": "Resend ({{s}} s)",
       "back": "← Back",
       "devCode": "Development mode: code = {{code}} (on the real server the code is only sent by email)."
-    }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "driver": {
     "nav": {
       "tasks": "Tasks",
       "profile": "Profile",
-      "logout": "Log out"
+      "logout": "Log out",
+      "attendance": "Check-in",
+      "history": "History"
     },
     "offline": {
       "banner": "Connection lost. Tasks & data sending are paused.",
@@ -563,6 +594,10 @@
       "photosRequired": "License photo and selfie are required.",
       "notImage": "The selected file must be an image.",
       "registered": "Registration sent! Your account is active once an admin approves it."
+    },
+    "rating": {
+      "title": "Your rating",
+      "empty": "No ratings from customers yet."
     }
   },
   "admin": {
@@ -577,7 +612,8 @@
       "more": "More",
       "account": "My account",
       "attendance": "Attendance check",
-      "payments": "Payments"
+      "payments": "Payments",
+      "reviews": "Reviews"
     },
     "newPaidOrder": "Booking {{code}} has been paid",
     "todoAssign_one": "{{count}} booking needs a car & driver",
@@ -616,6 +652,9 @@
     "reassignTitle": "Change car / driver",
     "unit": "Car",
     "driver": "Driver",
+    "deliveryDriverOptional": "Delivery driver (optional)",
+    "noDeliveryDriverSelfPickup": "No driver (customer pickup at pool)",
+    "noFreeDriverOptionalHint": "No driver free during the delivery window — you can still save without a driver (pool pickup).",
     "chooseUnit": "Choose car ({{count}} available)",
     "chooseDriver": "Choose driver ({{count}} available)",
     "chooseUnitPlain": "Choose car",
@@ -637,6 +676,7 @@
     "price": {
       "priceDriver4h": "Driver 4 hrs",
       "priceDriver12h": "Driver 12 hrs",
+      "priceDriver24h": "Driver 24 hrs",
       "priceDaily": "Daily",
       "priceMonthly": "Monthly",
       "priceYearly": "Yearly"
@@ -748,7 +788,8 @@
       "mapSub": "Live driver positions",
       "accountSub": "Profile and change password",
       "attendanceSub": "Match driver attendance photos with profiles",
-      "paymentsSub": "Monitor QRIS payments & payment proof"
+      "paymentsSub": "Monitor QRIS payments & payment proof",
+      "reviewsSub": "Car & driver ratings from customers"
     },
     "greet": {
       "morning": "Good morning",
@@ -817,6 +858,8 @@
     "noUnitYet": "No unit assigned yet",
     "pickup": "Pickup location",
     "confirmHandOver": "Has the car been handed over to the customer? The booking becomes Ongoing.",
+    "confirmHandOverWithDriver": "Warning: This booking is assigned to driver {{name}}. Status should switch to Ongoing automatically once the driver checks in (pool key pickup / customer pickup). Still switch to Ongoing manually?",
+    "driverManagedOngoingHint": "Note: This booking is assigned to driver {{name}}. Status updates to Ongoing automatically once the driver completes check-in.",
     "confirmReturned": "Has the car been returned? The booking becomes Completed.",
     "confirmRefund": "Mark the money as refunded? The amount will be recorded as a Refund expense.",
     "statusChanged": "Booking status: {{status}}",
@@ -886,9 +929,18 @@
         "REJECTED": "Rejected"
       },
       "type": {
+        "CHECK_IN": "Pool key pickup / Check-in",
+        "PICKUP": "Pickup / Key handover",
+        "CHECK_OUT": "Check-out at pool"
+      },
+      "withDriverType": {
         "CHECK_IN": "Check-in at pool",
         "PICKUP": "Pickup on site",
         "CHECK_OUT": "Check-out at pool"
+      },
+      "selfDriveType": {
+        "CHECK_IN": "Pool key pickup",
+        "PICKUP": "Key handover + client"
       },
       "emptyPending": "No attendance waiting for review",
       "empty": "No attendance yet",
@@ -897,11 +949,13 @@
       "filteredDriver": "Showing attendance history for: {{name}}",
       "profilePhoto": "Profile photo",
       "attendancePhoto": "Attendance photo",
+      "handoverPhoto": "Key handover photo",
       "noProfilePhoto": "This driver has no profile photo. Contact the driver before approving.",
       "conditionPhoto": "Car condition photo",
       "odometer": "Odometer {{km}} km",
       "targetPool": "the pool",
       "targetPickup": "the pickup point",
+      "targetHandover": "the handover point",
       "within": "{{m}} m from {{target}} (limit {{max}} m)",
       "noPin": "Customer set no pin: check location manually",
       "accuracy": "GPS accuracy ±{{m}} m",
@@ -1019,6 +1073,25 @@
       "waText": "Hi {{name}}, here is the link to reset your Rental Mobil Iqra password: {{link}} (valid {{min}} minutes, single use). Do not share this link with anyone.",
       "onceNote": "The link is shown only once. If closed, create a new one: the previous link stops working automatically.",
       "close": "Close"
+    },
+    "reviews": {
+      "total": "Total reviews",
+      "carAvg": "Car average",
+      "driverAvg": "Driver average",
+      "byDriver": "Rating per driver",
+      "search": "Search code, customer, car, review…",
+      "all": "All",
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "allStars": "All stars",
+      "empty": "No reviews yet",
+      "emptyText": "Reviews appear after customers rate completed bookings.",
+      "hide": "Hide",
+      "show": "Show",
+      "confirmHide": "Hide this review from public pages? The average rating will be recalculated.",
+      "hiddenToast": "Review hidden",
+      "shownToast": "Review visible again",
+      "fromCustomer": "Customer review"
     }
   },
   "security": {
@@ -1191,7 +1264,7 @@
           "p": [
             "The price shown when booking includes the car rental (and driver for packages with a driver), plus any service or delivery fee.",
             "Fuel, tolls, and parking are paid by the renter unless agreed otherwise with the admin.",
-            "Packages with a driver cover the chosen hours per day (4 or 12 hours). Use beyond the package is arranged directly with the admin or driver."
+            "Packages with a driver cover the chosen hours per day (12 or 24 hours). Use beyond the package is arranged directly with the admin or driver."
           ]
         },
         {
@@ -1238,5 +1311,87 @@
         }
       ]
     }
+  },
+  "errors": {
+    "offlineTitle": "You are offline",
+    "authTitle": "Session ended",
+    "authText": "Please sign in again to continue.",
+    "forbiddenTitle": "No access",
+    "forbiddenText": "This page is not available for your account.",
+    "notFoundTitle": "Not found",
+    "notFoundText": "It may have been deleted or the link is wrong.",
+    "tooManyTitle": "Too many attempts",
+    "tooManyText": "Please wait a moment and try again.",
+    "serverTitle": "Server problem",
+    "serverText": "It's not your fault. Please try again shortly.",
+    "genericTitle": "Something went wrong",
+    "genericText": "The request could not be processed. Please try again.",
+    "retry": "Try again"
+  },
+  "invoice": {
+    "download": "Download invoice (PDF)",
+    "downloadFull": "Download invoice & rental contract (PDF)",
+    "downloaded": "Invoice downloaded"
+  },
+  "timeline": {
+    "title": "Booking progress",
+    "booked": "Booked",
+    "paid": "Paid",
+    "pickup": "Picked up",
+    "handover": "Handed over",
+    "done": "Completed",
+    "CANCELLED": "Cancelled",
+    "EXPIRED": "Expired",
+    "REFUNDED": "Refunded",
+    "CANCELLED_text": "This booking was cancelled.",
+    "EXPIRED_text": "The payment deadline passed, so the booking was cancelled automatically.",
+    "REFUNDED_text": "The payment for this booking has been refunded.",
+    "hintPay": "Complete the payment before the deadline.",
+    "hintAssign": "Payment received. Admin is preparing the car and driver.",
+    "hintReadySelf": "Car is ready and will be handed over on schedule.",
+    "hintReadyDriver": "Car and driver are ready to pick you up on schedule.",
+    "hintOngoingSelf": "You are using the car. Have a safe trip!",
+    "hintOngoingDriver": "The driver has picked you up, trip in progress.",
+    "planned": "Scheduled",
+    "state_done": "done",
+    "state_current": "in progress",
+    "state_todo": "not yet",
+    "state_failed": "stopped",
+    "step": "Step {{n}}/{{total}}"
+  },
+  "reviews": {
+    "new": "New",
+    "badgeLabel": "Rated {{avg}} from {{count}} reviews",
+    "word1": "Poor",
+    "word2": "Fair",
+    "word3": "Okay",
+    "word4": "Good",
+    "word5": "Excellent",
+    "pick": "Tap a star",
+    "thanks": "Thank you for your review!",
+    "yours": "Your review",
+    "car": "Car",
+    "driver": "Driver",
+    "hiddenByAdmin": "This review was hidden by admin and is not public.",
+    "editTitle": "Edit review",
+    "formTitle": "How was your trip?",
+    "formText": "Your rating helps other customers and improves our service.",
+    "rateCar": "Rate the {{car}}",
+    "rateDriver": "Rate driver {{name}}",
+    "needCar": "Choose a star rating for the car.",
+    "needDriver": "Choose a star rating for the driver.",
+    "comment": "Review (optional)",
+    "commentPh": "Tell us about cleanliness, punctuality, the driver…",
+    "update": "Save changes",
+    "submit": "Submit review",
+    "modalTitle": "{{car}} reviews",
+    "emptyTitle": "No reviews yet",
+    "emptyText": "Be the first to review after renting this car.",
+    "count_one": "{{count}} review",
+    "count_other": "{{count}} reviews",
+    "see": "See reviews for {{car}}",
+    "ask": "Rate it",
+    "promptTitle": "Rate your {{car}}",
+    "promptText": "Trip completed. How was it?"
   }
 }

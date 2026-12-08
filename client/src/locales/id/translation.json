@@ -11,7 +11,8 @@
     "previous": "Sebelumnya",
     "notFound": "Data tidak ditemukan",
     "networkError": "Tidak bisa terhubung ke server. Periksa koneksi internet Anda.",
-    "close": "Tutup"
+    "close": "Tutup",
+    "loading": "Memuat…"
   },
   "nav": {
     "home": "Beranda",
@@ -32,19 +33,20 @@
     "title": "Tampilan & bahasa",
     "language": "Bahasa",
     "theme": "Tema",
-    "system": "Ikuti sistem",
+    "system": "Ikuti perangkat",
     "light": "Terang",
     "dark": "Gelap"
   },
   "service": {
     "WITH_DRIVER": "Dengan driver",
-    "WITH_DRIVER_sub": "Paket 4 / 12 jam",
+    "WITH_DRIVER_sub": "Paket 12 / 24 jam",
     "SELF_DRIVE": "Lepas kunci",
     "SELF_DRIVE_sub": "Setir sendiri"
   },
   "package": {
     "HOURS_4": "4 jam / hari",
     "HOURS_12": "12 jam / hari",
+    "HOURS_24": "24 jam / hari",
     "DAILY": "Harian",
     "MONTHLY": "Bulanan",
     "YEARLY": "Tahunan"
@@ -126,11 +128,16 @@
     "step2Text": "Selesaikan pembayaran sebelum batas waktu agar unit terkunci untuk Anda.",
     "step3": "Mobil siap",
     "step3Text": "Admin menyiapkan unit dan driver. Pantau statusnya dari halaman Pesanan.",
-    "faqTitle": "Pertanyaan umum"
+    "faqTitle": "Pertanyaan umum",
+    "bookCar": "Pesan {{car}}",
+    "per4h": "/4 jam",
+    "per24h": "/24 jam",
+    "perMonth": "/bulan",
+    "perYear": "/tahun"
   },
   "faq": {
     "q1": "Apa beda sewa dengan driver dan lepas kunci?",
-    "a1": "Dengan driver: mobil beserta pengemudi, paket 4 atau 12 jam per hari. Lepas kunci: Anda menyetir sendiri, sewa harian, bulanan, atau tahunan.",
+    "a1": "Dengan driver: mobil beserta pengemudi, paket 12 atau 24 jam per hari. Lepas kunci: Anda menyetir sendiri, sewa harian, bulanan, atau tahunan.",
     "q2": "Dokumen apa yang dibutuhkan untuk lepas kunci?",
     "a2": "Foto KTP dan SIM A yang masih berlaku. Unggah di halaman Akun, lalu tunggu admin menyetujuinya sebelum memesan.",
     "q3": "Apakah harga sudah termasuk BBM dan tol?",
@@ -157,7 +164,9 @@
     "soldOut": "Habis",
     "choose": "Pilih",
     "emptyTitle": "Belum ada mobil yang cocok",
-    "emptyText": "Coba ganti tanggal, kota, atau paket sewa."
+    "emptyText": "Coba ganti tanggal, kota, atau paket sewa.",
+    "changeSearch": "Ubah pencarian",
+    "service": "Jenis layanan"
   },
   "checkout": {
     "title": "Lengkapi pesanan",
@@ -177,7 +186,13 @@
     "docsRequired": "KTP & SIM belum disetujui",
     "docsRequiredText": "Sewa lepas kunci membutuhkan KTP dan SIM yang sudah diverifikasi admin.",
     "uploadDocs": "Unggah dokumen sekarang",
-    "deliveryFee": "Biaya antar unit"
+    "deliveryFee": "Biaya antar unit",
+    "change": "Ubah",
+    "changeSchedule": "Ubah jadwal & paket",
+    "applySchedule": "Terapkan",
+    "soldOutText": "Mobil ini habis di jadwal tersebut. Ubah tanggal, jam, atau paket untuk melihat unit yang tersedia.",
+    "notOffered": "Paket ini belum tersedia untuk mobil ini",
+    "notOfferedText": "Pilih layanan atau paket lain untuk mobil ini."
   },
   "pickup": {
     "driverHint": "Driver akan menghampiri Anda di titik ini.",
@@ -210,7 +225,9 @@
     "history": "Riwayat",
     "empty": "Belum ada pesanan",
     "emptyText": "Pesanan yang Anda buat akan muncul di sini.",
-    "bookNow": "Cari mobil"
+    "bookNow": "Cari mobil",
+    "emptyHistory": "Riwayat masih kosong",
+    "emptyHistoryText": "Pesanan yang selesai, batal, atau kedaluwarsa akan tampil di sini."
   },
   "dashboard": {
     "greetMorning": "Selamat pagi",
@@ -258,7 +275,12 @@
     "helpMessage": "Halo admin Rental Mobil Iqra, saya {{name}} ingin bertanya.",
     "durDH": "{{d}} hari {{h}} jam",
     "durHM": "{{h}} jam {{m}} mnt",
-    "durM": "{{m}} menit"
+    "durM": "{{m}} menit",
+    "lockTitle": "Sewa lepas kunci belum bisa dipesan karena:",
+    "lockMissing": "{{doc}} belum diunggah.",
+    "lockPending": "{{doc}} masih menunggu verifikasi admin.",
+    "lockRejected": "{{doc}} ditolak admin. Unggah ulang dokumen yang jelas.",
+    "lockRejectedReason": "{{doc}} ditolak admin: {{reason}}"
   },
   "credits": {
     "link": "Kredit foto",
@@ -322,7 +344,12 @@
     "docUploaded": "Dokumen terkirim, menunggu verifikasi",
     "rejectReason": "Alasan ditolak",
     "compressed": "Dikompres dari {{before}} menjadi {{after}}",
-    "profileSoon": "Ubah profil akan tersedia setelah modul pengguna (Dev 1) siap."
+    "profileText": "Data ini dipakai driver dan admin untuk menghubungi Anda.",
+    "addressHint": "Opsional, mis. alamat rumah atau hotel di Palu.",
+    "emailLocked": "Email dipakai untuk masuk dan menerima kode verifikasi, jadi tidak bisa diubah di sini.",
+    "saveProfile": "Simpan profil",
+    "profileSaved": "Profil berhasil disimpan.",
+    "noChanges": "Belum ada perubahan."
   },
   "auth": {
     "loginTitle": "Masuk",
@@ -352,13 +379,17 @@
       "resendIn": "Kirim ulang ({{s}} dtk)",
       "back": "← Kembali",
       "devCode": "Mode pengembangan: kode = {{code}} (di server asli kode hanya dikirim ke email)."
-    }
+    },
+    "showPassword": "Lihat kata sandi",
+    "hidePassword": "Sembunyikan kata sandi"
   },
   "driver": {
     "nav": {
       "tasks": "Tugas",
       "profile": "Profil",
-      "logout": "Keluar"
+      "logout": "Keluar",
+      "attendance": "Absen",
+      "history": "Riwayat"
     },
     "offline": {
       "banner": "Koneksi terputus. Tugas & pengiriman data ditunda sementara.",
@@ -557,6 +588,10 @@
       "photosRequired": "Foto SIM dan foto diri wajib diunggah.",
       "notImage": "File yang dipilih harus berupa gambar.",
       "registered": "Pendaftaran terkirim! Akun aktif setelah disetujui admin."
+    },
+    "rating": {
+      "title": "Rating Anda",
+      "empty": "Belum ada penilaian dari pelanggan."
     }
   },
   "admin": {
@@ -571,7 +606,8 @@
       "more": "Lainnya",
       "account": "Akun saya",
       "attendance": "Verifikasi absen",
-      "payments": "Pembayaran"
+      "payments": "Pembayaran",
+      "reviews": "Ulasan"
     },
     "newPaidOrder": "Pesanan {{code}} sudah dibayar",
     "todoAssign": "{{count}} pesanan perlu unit & driver",
@@ -607,6 +643,9 @@
     "reassignTitle": "Ganti unit / driver",
     "unit": "Unit",
     "driver": "Driver",
+    "deliveryDriverOptional": "Driver pengantar (opsional)",
+    "noDeliveryDriverSelfPickup": "Tanpa driver (ambil sendiri di pool)",
+    "noFreeDriverOptionalHint": "Tidak ada driver bebas di jam antar — bisa simpan tanpa driver (ambil sendiri di pool).",
     "chooseUnit": "Pilih unit ({{count}} tersedia)",
     "chooseDriver": "Pilih driver ({{count}} tersedia)",
     "chooseUnitPlain": "Pilih unit",
@@ -627,6 +666,7 @@
     "price": {
       "priceDriver4h": "Driver 4 jam",
       "priceDriver12h": "Driver 12 jam",
+      "priceDriver24h": "Driver 24 jam",
       "priceDaily": "Harian",
       "priceMonthly": "Bulanan",
       "priceYearly": "Tahunan"
@@ -737,7 +777,8 @@
       "mapSub": "Posisi driver secara langsung",
       "accountSub": "Profil dan ganti kata sandi",
       "attendanceSub": "Cocokkan foto absen driver dengan profil",
-      "paymentsSub": "Pantau pembayaran QRIS & bukti pembayaran"
+      "paymentsSub": "Pantau pembayaran QRIS & bukti pembayaran",
+      "reviewsSub": "Rating mobil & driver dari pelanggan"
     },
     "greet": {
       "morning": "Selamat pagi",
@@ -804,6 +845,8 @@
     "noUnitYet": "Unit belum ditugaskan",
     "pickup": "Lokasi jemput",
     "confirmHandOver": "Mobil sudah diserahkan ke pelanggan? Status pesanan menjadi Berjalan.",
+    "confirmHandOverWithDriver": "Peringatan: Pesanan ini ditugaskan ke driver {{name}}. Status seharusnya otomatis menjadi Berjalan setelah driver absen (ambil kunci di pool / jemput pelanggan). Tetap ubah ke Berjalan secara manual?",
+    "driverManagedOngoingHint": "Catatan: Pesanan ini ditugaskan ke driver {{name}}. Status otomatis berubah menjadi Berjalan setelah driver melakukan absen.",
     "confirmReturned": "Mobil sudah kembali? Status pesanan menjadi Selesai.",
     "confirmRefund": "Tandai dana sudah dikembalikan? Nominal akan dicatat sebagai pengeluaran Refund.",
     "statusChanged": "Status pesanan: {{status}}",
@@ -871,9 +914,18 @@
         "REJECTED": "Ditolak"
       },
       "type": {
+        "CHECK_IN": "Ambil kunci / Masuk pool",
+        "PICKUP": "Jemput / Serah kunci",
+        "CHECK_OUT": "Pulang pool"
+      },
+      "withDriverType": {
         "CHECK_IN": "Masuk pool",
         "PICKUP": "Jemput di lokasi",
         "CHECK_OUT": "Pulang pool"
+      },
+      "selfDriveType": {
+        "CHECK_IN": "Ambil kunci di pool",
+        "PICKUP": "Serah terima kunci + client"
       },
       "emptyPending": "Tidak ada absen yang menunggu verifikasi",
       "empty": "Belum ada absen",
@@ -882,11 +934,13 @@
       "filteredDriver": "Menampilkan riwayat absen khusus: {{name}}",
       "profilePhoto": "Foto profil",
       "attendancePhoto": "Foto absen",
+      "handoverPhoto": "Foto serah terima kunci",
       "noProfilePhoto": "Driver belum punya foto profil. Hubungi driver sebelum menyetujui.",
       "conditionPhoto": "Foto kondisi mobil",
       "odometer": "Odometer {{km}} km",
       "targetPool": "pool",
       "targetPickup": "titik jemput",
+      "targetHandover": "titik serah terima",
       "within": "{{m}} m dari {{target}} (batas {{max}} m)",
       "noPin": "Pelanggan tanpa pin: cek lokasi manual",
       "accuracy": "Akurasi GPS ±{{m}} m",
@@ -1004,6 +1058,25 @@
       "waText": "Halo {{name}}, ini link untuk mengatur ulang kata sandi akun Rental Mobil Iqra Anda: {{link}} (berlaku {{min}} menit, sekali pakai). Jangan berikan link ini kepada siapa pun.",
       "onceNote": "Link hanya ditampilkan sekali. Bila tertutup, buat link baru: link sebelumnya otomatis tidak berlaku.",
       "close": "Tutup"
+    },
+    "reviews": {
+      "total": "Total ulasan",
+      "carAvg": "Rata-rata mobil",
+      "driverAvg": "Rata-rata driver",
+      "byDriver": "Nilai per driver",
+      "search": "Cari kode, pelanggan, mobil, isi ulasan…",
+      "all": "Semua",
+      "visible": "Tampil",
+      "hidden": "Disembunyikan",
+      "allStars": "Semua bintang",
+      "empty": "Belum ada ulasan",
+      "emptyText": "Ulasan muncul setelah pelanggan menilai pesanan yang selesai.",
+      "hide": "Sembunyikan",
+      "show": "Tampilkan",
+      "confirmHide": "Sembunyikan ulasan ini dari halaman publik? Rata-rata rating akan dihitung ulang.",
+      "hiddenToast": "Ulasan disembunyikan",
+      "shownToast": "Ulasan ditampilkan lagi",
+      "fromCustomer": "Ulasan pelanggan"
     }
   },
   "security": {
@@ -1176,7 +1249,7 @@
           "p": [
             "Harga yang tampil saat pemesanan sudah termasuk sewa mobil (dan driver untuk paket dengan driver), ditambah biaya layanan atau antar bila ada.",
             "BBM, tol, dan parkir ditanggung penyewa, kecuali disepakati lain dengan admin.",
-            "Paket dengan driver berlaku sesuai jumlah jam per hari yang dipilih (4 atau 12 jam). Pemakaian di luar paket dibicarakan langsung dengan admin atau driver."
+            "Paket dengan driver berlaku sesuai jumlah jam per hari yang dipilih (12 atau 24 jam). Pemakaian di luar paket dibicarakan langsung dengan admin atau driver."
           ]
         },
         {
@@ -1223,5 +1296,86 @@
         }
       ]
     }
+  },
+  "errors": {
+    "offlineTitle": "Anda sedang offline",
+    "authTitle": "Sesi berakhir",
+    "authText": "Silakan masuk lagi untuk melanjutkan.",
+    "forbiddenTitle": "Tidak punya akses",
+    "forbiddenText": "Halaman ini tidak tersedia untuk akun Anda.",
+    "notFoundTitle": "Data tidak ditemukan",
+    "notFoundText": "Mungkin sudah dihapus atau tautannya salah.",
+    "tooManyTitle": "Terlalu banyak percobaan",
+    "tooManyText": "Tunggu sebentar lalu coba lagi.",
+    "serverTitle": "Server sedang bermasalah",
+    "serverText": "Ini bukan kesalahan Anda. Coba lagi dalam beberapa saat.",
+    "genericTitle": "Terjadi kesalahan",
+    "genericText": "Permintaan tidak bisa diproses. Coba lagi.",
+    "retry": "Coba lagi"
+  },
+  "invoice": {
+    "download": "Unduh invoice (PDF)",
+    "downloadFull": "Unduh invoice & kontrak sewa (PDF)",
+    "downloaded": "Invoice diunduh"
+  },
+  "timeline": {
+    "title": "Progres pesanan",
+    "booked": "Dipesan",
+    "paid": "Dibayar",
+    "pickup": "Dijemput",
+    "handover": "Diserahkan",
+    "done": "Selesai",
+    "CANCELLED": "Dibatalkan",
+    "EXPIRED": "Kedaluwarsa",
+    "REFUNDED": "Dana kembali",
+    "CANCELLED_text": "Pesanan ini dibatalkan.",
+    "EXPIRED_text": "Batas waktu bayar terlewat, pesanan otomatis batal.",
+    "REFUNDED_text": "Dana pesanan ini sudah dikembalikan.",
+    "hintPay": "Selesaikan pembayaran sebelum batas waktu.",
+    "hintAssign": "Pembayaran diterima. Admin sedang menyiapkan unit & driver.",
+    "hintReadySelf": "Unit siap. Mobil diserahkan sesuai jadwal.",
+    "hintReadyDriver": "Unit & driver siap menjemput sesuai jadwal.",
+    "hintOngoingSelf": "Mobil sedang Anda gunakan. Selamat jalan!",
+    "hintOngoingDriver": "Driver sudah menjemput, perjalanan berlangsung.",
+    "planned": "Jadwal",
+    "state_done": "selesai",
+    "state_current": "sedang berjalan",
+    "state_todo": "belum",
+    "state_failed": "berhenti",
+    "step": "Langkah {{n}}/{{total}}"
+  },
+  "reviews": {
+    "new": "Baru",
+    "badgeLabel": "Rating {{avg}} dari {{count}} ulasan",
+    "word1": "Buruk",
+    "word2": "Kurang",
+    "word3": "Cukup",
+    "word4": "Bagus",
+    "word5": "Luar biasa",
+    "pick": "Ketuk bintang",
+    "thanks": "Terima kasih atas ulasan Anda!",
+    "yours": "Ulasan Anda",
+    "car": "Mobil",
+    "driver": "Driver",
+    "hiddenByAdmin": "Ulasan ini disembunyikan admin dan tidak tampil publik.",
+    "editTitle": "Ubah ulasan",
+    "formTitle": "Bagaimana perjalanan Anda?",
+    "formText": "Penilaian Anda membantu pelanggan lain dan meningkatkan layanan kami.",
+    "rateCar": "Nilai mobil {{car}}",
+    "rateDriver": "Nilai driver {{name}}",
+    "needCar": "Pilih jumlah bintang untuk mobil.",
+    "needDriver": "Pilih jumlah bintang untuk driver.",
+    "comment": "Ulasan (opsional)",
+    "commentPh": "Ceritakan kebersihan mobil, ketepatan waktu, keramahan driver…",
+    "update": "Simpan perubahan",
+    "submit": "Kirim ulasan",
+    "modalTitle": "Ulasan {{car}}",
+    "emptyTitle": "Belum ada ulasan",
+    "emptyText": "Jadilah yang pertama memberi ulasan setelah menyewa mobil ini.",
+    "count": "{{count}} ulasan",
+    "see": "Lihat ulasan {{car}}",
+    "ask": "Beri rating",
+    "promptTitle": "Beri rating untuk {{car}}",
+    "promptText": "Perjalanan selesai. Bagaimana pengalaman Anda?"
   }
 }

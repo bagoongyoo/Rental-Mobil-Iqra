@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Search, UserRound, KeyRound } from 'lucide-react';
 import { dateStrWIB, TZ_LABEL, TZ_OFFSET_HOURS } from '../../lib/format';
@@ -53,9 +53,15 @@ function validDate(s) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s || '') && s >= dateStrWIB(0) && s <= latestStartDate() ? s : null;
 }
 
-export function SearchForm({ initial, onSubmit, compact }) {
+export function SearchForm({ initial, onSubmit, onChange, compact, submitLabel }) {
   const { t } = useTranslation();
   const [v, setV] = useState(initial || defaultSearch());
+  // Beri tahu induk pilihan yang sedang aktif (beranda memakainya untuk kartu armada).
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    onChangeRef.current?.(v);
+  }, [v]);
   // Skema bersama belum menyimpan kota per unit; layanan saat ini di Palu.
   const data = { cities: [DEFAULT_CITY] };
   const cities = data?.cities || [];
@@ -78,33 +84,42 @@ export function SearchForm({ initial, onSubmit, compact }) {
 
   return (
     <form onSubmit={submit} className={compact ? '' : 'card p-4 shadow-xl shadow-slate-900/5 sm:p-5'}>
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      {/* Pilihan layanan: satu wadah bersama (seperti tab Aktif / Riwayat), sorotan putih bergeser ke pilihan aktif */}
+      <div className="relative mb-4 grid grid-cols-2 rounded-2xl bg-sea-50 p-1 dark:bg-slate-800" role="group" aria-label={t('search.service')}>
+        <span
+          aria-hidden
+          className="service-slider pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-brand-700 shadow-sm shadow-brand-900/20 dark:bg-brand-600"
+          style={{ transform: v.service === 'SELF_DRIVE' ? 'translateX(100%)' : 'translateX(0)' }}
+        />
         {[
           { key: 'WITH_DRIVER', icon: UserRound, label: t('service.WITH_DRIVER'), sub: t('service.WITH_DRIVER_sub') },
           { key: 'SELF_DRIVE', icon: KeyRound, label: t('service.SELF_DRIVE'), sub: t('service.SELF_DRIVE_sub') },
-        ].map((s) => (
-          <button
-            type="button"
-            key={s.key}
-            onClick={() => setService(s.key)}
-            aria-pressed={v.service === s.key}
-            className={`flex items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition sm:p-3 ${v.service === s.key ? 'border-brand-600 bg-brand-50 dark:border-brand-500 dark:bg-brand-950/60' : 'border-slate-200 hover:border-slate-300 dark:border-slate-800'}`}
-          >
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${v.service === s.key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>
-              <s.icon className="h-[18px] w-[18px]" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-slate-900 dark:text-white">{s.label}</span>
-              <span className="block truncate text-xs text-slate-500">{s.sub}</span>
-            </span>
-          </button>
-        ))}
+        ].map((s) => {
+          const on = v.service === s.key;
+          return (
+            <button
+              type="button"
+              key={s.key}
+              onClick={() => setService(s.key)}
+              aria-pressed={on}
+              className="service-option relative flex items-center gap-2 rounded-xl p-2 text-left sm:gap-2.5 sm:p-3"
+            >
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 ${on ? 'bg-white/15 text-white' : 'bg-white/80 text-brand-700 dark:bg-slate-900/60 dark:text-slate-300'}`}>
+                <s.icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0">
+                <span className={`block truncate text-sm font-bold tracking-tight ${on ? 'text-white' : 'text-brand-800 dark:text-slate-300'}`}>{s.label}</span>
+                <span className={`block truncate text-xs ${on ? 'text-brand-100' : 'text-slate-500'}`}>{s.sub}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.3fr_1fr_0.8fr_1fr_0.8fr_auto] lg:items-end">
         <div className="col-span-2 lg:col-span-1">
           <label htmlFor="search-city" className="field-label">{t('search.city')}</label>
-          <Select id="search-city" icon={MapPin} value={v.city} options={cities.map((c) => ({ value: c, label: c }))} onChange={(city) => setV((s) => ({ ...s, city }))} />
+          <Select hideChevron id="search-city" icon={MapPin} value={v.city} options={cities.map((c) => ({ value: c, label: c }))} onChange={(city) => setV((s) => ({ ...s, city }))} />
         </div>
         <div>
           <label htmlFor="search-date" className="field-label">{t('search.date')}</label>
@@ -116,8 +131,10 @@ export function SearchForm({ initial, onSubmit, compact }) {
         </div>
         <div>
           <label htmlFor="search-package" className="field-label">{t('search.package')}</label>
-          <Select
+          <Select hideChevron
             id="search-package"
+            swapKey={v.service}
+            swapDir={v.service === 'SELF_DRIVE' ? 1 : -1}
             value={v.package}
             options={SERVICE_PACKAGES[v.service].map((p) => ({ value: p, label: t(`package.${p}`) }))}
             onChange={(pkg) => setV((s) => ({ ...s, package: pkg, qty: 1 }))}
@@ -125,7 +142,7 @@ export function SearchForm({ initial, onSubmit, compact }) {
         </div>
         <div>
           <label htmlFor="search-duration" className="field-label">{t('search.duration')}</label>
-          <Select
+          <Select hideChevron
             id="search-duration"
             align="right"
             value={v.qty}
@@ -133,8 +150,8 @@ export function SearchForm({ initial, onSubmit, compact }) {
             onChange={(qty) => setV((s) => ({ ...s, qty }))}
           />
         </div>
-        <Button type="submit" size="lg" className="col-span-2 lg:col-span-1">
-          <Search className="h-5 w-5" /> {t('search.submit')}
+        <Button type="submit" size="lg" variant={compact ? 'primary' : 'accent'} className="col-span-2 lg:col-span-1">
+          <Search className="h-5 w-5" /> {submitLabel || t('search.submit')}
         </Button>
       </div>
     </form>

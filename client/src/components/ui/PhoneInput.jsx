@@ -1,6 +1,7 @@
 // Isian nomor telepon dengan pilihan kode negara + bendera (default Indonesia +62).
 // Nilai yang dikirim ke form: "+62 812 2941 9850" (tanpa 0 di depan nomor).
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { usePresence } from './usePresence';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import {
@@ -33,6 +34,7 @@ export function PhoneInput({ value, onChange, id, required, autoFocus, boxClassN
   const listId = `${inputId}-countries`;
   const [{ country, digits }, setPhone] = useState(() => splitPhone(value));
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const rootRef = useRef(null);
@@ -155,8 +157,8 @@ export function PhoneInput({ value, onChange, id, required, autoFocus, boxClassN
         />
       </div>
 
-      {open && (
-        <div className="absolute top-full left-0 z-40 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      {presence.mounted && (
+        <div className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop'} origin-top-left absolute top-full left-0 z-40 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-800 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100`}>
           <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
             <Search className="pointer-events-none absolute top-1/2 left-4.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input

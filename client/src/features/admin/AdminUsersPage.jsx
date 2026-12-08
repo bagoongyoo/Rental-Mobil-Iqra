@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, FileCheck2, History, KeyRound, MailCheck, MailWarning, MessageCircle, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
-import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton, ErrorState } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { PASSWORD_PATTERN } from '../../lib/password';
@@ -86,7 +86,7 @@ function RejectDialog({ title, onSubmit, onClose, loading }) {
 function DocsTab() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('PENDING');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'documents', status], queryFn: () => A.listDocuments(status) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'documents', status], queryFn: () => A.listDocuments(status) });
 
   return (
     <>
@@ -98,13 +98,13 @@ function DocsTab() {
       />
       {status === 'PENDING' && <p className="mb-3 text-sm text-slate-500">{t('admin.docsHint')}</p>}
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={FileCheck2} title={status === 'PENDING' ? t('admin.noPendingDocs') : t('admin.noDocs')} /></div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="stagger grid gap-3 sm:grid-cols-2">
           {data.map((d) => <DocCard key={d.id} doc={d} />)}
         </ul>
       )}
@@ -165,7 +165,7 @@ function DocCard({ doc }) {
 function DriversTab() {
   const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'drivers'], queryFn: A.listDrivers });
 
   const addButton = (
     <Button size="sm" onClick={() => setAdding(true)}>
@@ -183,13 +183,13 @@ function DriversTab() {
         {addButton}
       </div>
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : sorted.length === 0 ? (
         <div className="card"><EmptyState icon={UserRound} title={t('admin.noDrivers')} /></div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="stagger space-y-3">
           {sorted.map((d) => <DriverCard key={d.id} driver={d} />)}
         </ul>
       )}
@@ -401,7 +401,7 @@ function CustomersTab() {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'users', 'CUSTOMER', search], queryFn: () => A.listUsers({ role: 'CUSTOMER', q: search || undefined }) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'users', 'CUSTOMER', search], queryFn: () => A.listUsers({ role: 'CUSTOMER', q: search || undefined }) });
 
   return (
     <>
@@ -416,13 +416,13 @@ function CustomersTab() {
         <input className="input pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setSearch(q.trim())} placeholder={t('admin.searchUser')} aria-label={t('admin.searchUser')} />
       </form>
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={Users} title={t('admin.noCustomers')} /></div>
       ) : (
-        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="stagger card divide-y divide-slate-100 dark:divide-slate-800">
           {data.map((u) => <CustomerRow key={u.id} user={u} />)}
         </ul>
       )}
@@ -554,7 +554,7 @@ function DeletedTab() {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const { data, isLoading, error } = useQuery({ queryKey: ['admin', 'users', 'deleted', search], queryFn: () => A.listDeletedUsers(search || undefined) });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'users', 'deleted', search], queryFn: () => A.listDeletedUsers(search || undefined) });
 
   return (
     <>
@@ -570,13 +570,13 @@ function DeletedTab() {
         <input className="input pl-9" type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setSearch(q.trim())} placeholder={t('admin.searchUser')} aria-label={t('admin.searchUser')} />
       </form>
       {isLoading ? (
-        <Spinner />
+        <ListSkeleton count={4} />
       ) : error ? (
-        <ErrorNote error={error} />
+        <ErrorState error={error} onRetry={() => refetch()} />
       ) : data.length === 0 ? (
         <div className="card"><EmptyState icon={UserX} title={t('admin.noDeleted')} /></div>
       ) : (
-        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="stagger card divide-y divide-slate-100 dark:divide-slate-800">
           {data.map((u) => (
             <li key={u.id} className="flex items-start gap-3 px-4 py-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">{u.name[0]}</span>

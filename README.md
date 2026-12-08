@@ -188,7 +188,7 @@ cd server
 cp .env.example .env      # isi DATABASE_URL MySQL, JWT_SECRET, dll.
 npm install
 npx prisma migrate dev
-npm run seed              # akun admin & driver contoh (admin12345 / driver12345)
+npm run seed              # 1 akun per role + data armada (password: admin123)
 npm run dev
 
 # frontend (terminal lain)
@@ -196,6 +196,16 @@ cd client
 npm install
 npm run dev
 ```
+
+Akun hasil seed (khusus pengembangan):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@example.com | admin123 |
+| Driver | driver@example.com | admin123 |
+| Pelanggan | user@example.com | admin123 |
+
+Seed juga membuat 10 tipe mobil dan 17 unit bila belum ada. Aman dijalankan berulang: data yang sudah ada tidak ditimpa.
 
 Kebutuhan: Node.js 22 LTS atau lebih baru, MySQL 8, Git.
 

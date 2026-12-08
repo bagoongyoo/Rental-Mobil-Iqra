@@ -1,23 +1,71 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/lexend';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================================
+   Tema "Tropis Sulawesi": hijau hutan, pasir pantai, teal laut, coral senja.
+   Semua warna lewat token Tailwind, jadi seluruh dashboard (pelanggan, admin, driver) ikut seragam.
+   ============================================================ */
 @theme {
-  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Lexend Variable', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
-  /* Hijau Iqra: warna utama brand */
-  --color-brand-50: #ecfaf5;
-  --color-brand-100: #d0f2e5;
-  --color-brand-200: #a4e4cd;
-  --color-brand-300: #6ccfb0;
-  --color-brand-400: #36b28f;
-  --color-brand-500: #159676;
-  --color-brand-600: #0b7a60;
-  --color-brand-700: #0b6b55;
-  --color-brand-800: #0c4f41;
-  --color-brand-900: #0b4136;
-  --color-brand-950: #04251f;
+  /* Hijau hutan: warna utama brand (tombol, teks judul, menu aktif) */
+  --color-brand-50: #eff6f0;
+  --color-brand-100: #d8ebdd;
+  --color-brand-200: #b3d7be;
+  --color-brand-300: #86bd98;
+  --color-brand-400: #5fa27a;
+  --color-brand-500: #42865e;
+  --color-brand-600: #336a4f;
+  --color-brand-700: #2d5b45;
+  --color-brand-800: #254b39;
+  --color-brand-900: #1e3e30;
+  --color-brand-950: #10241b;
+
+  /* Netral hangat (menggantikan abu-abu dingin): krem pasir di terang, malam hijau-laut di gelap */
+  --color-slate-50: #fffbf1;
+  --color-slate-100: #f7efda;
+  --color-slate-200: #ece2c6;
+  --color-slate-300: #dacdab;
+  --color-slate-400: #a39c80;
+  --color-slate-500: #6f6e5b;
+  --color-slate-600: #565b4b;
+  --color-slate-700: #3e4a40;
+  --color-slate-800: #26352e;
+  --color-slate-900: #17241f;
+  --color-slate-950: #0f1915;
+
+  /* Pasir pantai: latar halaman & hero */
+  --color-sand-50: #fdf8ea;
+  --color-sand-100: #faf0d2;
+  --color-sand-200: #f8e7b5;
+  --color-sand-300: #f1d68c;
+
+  /* Teal laut: pita ombak, aksen sekunder */
+  --color-sea-50: #eaf6f4;
+  --color-sea-100: #d6efeb;
+  --color-sea-200: #ade0da;
+  --color-sea-300: #7fcfc9;
+  --color-sea-400: #4fb8b5;
+  --color-sea-500: #339fa1;
+  --color-sea-600: #1f7f83;
+  --color-sea-700: #1b676b;
+  --color-sea-800: #17525a;
+  --color-sea-900: #123f45;
+  --color-sea-950: #0a2a2f;
+
+  /* Coral senja: tombol ajakan utama (Cari mobil) */
+  --color-coral-50: #fff2ec;
+  --color-coral-100: #ffe1d3;
+  --color-coral-200: #ffc4a8;
+  --color-coral-300: #ffa67e;
+  --color-coral-400: #f98c5f;
+  --color-coral-500: #ef7746;
+  --color-coral-600: #d9622f;
+  --color-coral-700: #b44d22;
+  --color-coral-950: #3b2418;
 
   /* Kuning hangat untuk aksen kecil (badge promo, bintang, highlight) */
   --color-sun-300: #fbd77a;
@@ -30,7 +78,9 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-stone-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200;
+    @apply bg-sand-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200;
+    /* Lexend bawaannya agak renggang: dirapatkan sedikit supaya tata letak lama tetap muat */
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
@@ -112,4 +162,470 @@
 }
 .dark .leaflet-layer {
   filter: brightness(0.75) contrast(1.1) saturate(0.8);
+}
+
+/* ============================================================
+   Animasi & transisi (ringan, dihormati prefers-reduced-motion)
+   ============================================================ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Halaman baru masuk: sedikit naik + memudar */
+.page-enter {
+  animation: fade-up 0.38s var(--ease-out) backwards;
+}
+.anim-fade-up {
+  animation: fade-up 0.42s var(--ease-out) backwards;
+}
+.anim-fade-in {
+  animation: fade-in 0.3s ease-out both;
+}
+/* Anak-anak muncul berurutan */
+.stagger > :not(dialog) {
+  animation: fade-up 0.42s var(--ease-out) backwards;
+}
+.stagger > :not(dialog):nth-child(1) { animation-delay: 0ms; }
+.stagger > :not(dialog):nth-child(2) { animation-delay: 50ms; }
+.stagger > :not(dialog):nth-child(3) { animation-delay: 100ms; }
+.stagger > :not(dialog):nth-child(4) { animation-delay: 150ms; }
+.stagger > :not(dialog):nth-child(5) { animation-delay: 200ms; }
+.stagger > :not(dialog):nth-child(6) { animation-delay: 250ms; }
+.stagger > :not(dialog):nth-child(n + 7) { animation-delay: 300ms; }
+
+/* Kartu yang bisa diklik: terangkat sedikit saat disorot/ditekan */
+.lift {
+  transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out), border-color 0.2s;
+}
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -12px rgb(15 23 42 / 0.18);
+  }
+}
+.lift:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* Tombol: efek tekan */
+.btn-press {
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s var(--ease-out), opacity 0.2s;
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Skeleton berkilau */
+.skeleton {
+  background: linear-gradient(90deg, rgb(226 232 240 / 0.9) 0%, rgb(241 245 249) 50%, rgb(226 232 240 / 0.9) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.dark .skeleton {
+  background: linear-gradient(90deg, rgb(30 41 59) 0%, rgb(51 65 85 / 0.8) 50%, rgb(30 41 59) 100%);
+  background-size: 200% 100%;
+}
+
+.anim-float {
+  animation: float 3.2s ease-in-out infinite;
+}
+.animate-ping-slow {
+  animation: ping-slow 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.anim-shake-in {
+  animation: shake-in 0.4s ease-out both;
+}
+.anim-pop {
+  animation: pop 0.35s var(--ease-spring) both;
+}
+.anim-grow-x {
+  animation: grow-x 0.6s var(--ease-out) both;
+  transform-origin: left;
+}
+/* Garis progres timeline mengisi dari kiri ke --to */
+.timeline-fill {
+  width: var(--to, 0%);
+  animation: fill-to 0.9s var(--ease-out) both;
+}
+
+/* Dialog (Modal): bottom sheet naik di HP, membesar lembut di layar lebar */
+dialog[open] {
+  animation: sheet-up 0.32s var(--ease-out) both;
+}
+dialog[open]::backdrop {
+  animation: fade-in 0.25s ease-out both;
+}
+@media (min-width: 640px) {
+  dialog[open] {
+    animation: zoom-in 0.24s var(--ease-out) both;
+  }
+}
+
+/* Toast */
+.toast-in {
+  animation: toast-in 0.35s var(--ease-spring) both;
+}
+
+/* Navigasi bawah: indikator aktif & ikon */
+.nav-dot {
+  transition: transform 0.3s var(--ease-spring), opacity 0.2s;
+}
+.nav-icon {
+  transition: transform 0.25s var(--ease-spring);
+}
+[aria-current='page'] .nav-icon {
+  transform: translateY(-1px) scale(1.08);
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes ping-slow {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes shake-in {
+  0% { opacity: 0; transform: translateX(0); }
+  30% { opacity: 1; transform: translateX(-4px); }
+  60% { transform: translateX(3px); }
+  100% { transform: none; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes fill-to {
+  from { width: 0; }
+  to { width: var(--to, 0%); }
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes zoom-in {
+  from { transform: scale(0.96) translateY(6px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(-14px) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+
+/* Dropdown (Select, kalender, jam, kode negara): memudar + membesar dari tombol, opsi muncul berurutan */
+.dropdown-pop {
+  animation: dropdown-in 0.2s var(--ease-out) both;
+}
+.dropdown-items > * {
+  animation: dropdown-item-in 0.22s var(--ease-out) backwards;
+}
+.dropdown-items > *:nth-child(1) { animation-delay: 20ms; }
+.dropdown-items > *:nth-child(2) { animation-delay: 40ms; }
+.dropdown-items > *:nth-child(3) { animation-delay: 60ms; }
+.dropdown-items > *:nth-child(4) { animation-delay: 80ms; }
+.dropdown-items > *:nth-child(5) { animation-delay: 100ms; }
+.dropdown-items > *:nth-child(6) { animation-delay: 120ms; }
+.dropdown-items > *:nth-child(n + 7) { animation-delay: 140ms; }
+/* FAQ: jawaban turun lembut saat dibuka */
+.faq-item[open] > :not(summary) {
+  animation: dropdown-item-in 0.28s var(--ease-out) both;
+}
+.dropdown-out {
+  animation: dropdown-out 0.16s ease-in both;
+}
+/* FAQ: jawaban naik & memudar saat ditutup (ditutup lewat skrip setelah animasi) */
+.faq-item.faq-closing > :not(summary) {
+  animation: dropdown-item-out 0.2s ease-in both;
+}
+.faq-item.faq-closing summary svg {
+  rotate: none !important;
+}
+@keyframes dropdown-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-6px) scale(0.96); }
+}
+@keyframes dropdown-item-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes dropdown-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dropdown-item-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+/* Deretan geser horizontal (armada): tanpa scrollbar */
+.h-scroller {
+  scrollbar-width: none;
+}
+.h-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* Latar interaktif: cahaya warna yang melayang + bergeser mengikuti kursor / gulir, dan sorot cahaya
+   yang menyusul kursor (desktop). Lapisan luar = geser karena pengguna (--mx/--my, -1..1),
+   ::before = gerak melayang otomatis. */
+.interactive-bg {
+  --mx: 0;
+  --my: 0;
+  --px: 50%;
+  --py: 50%;
+}
+.ibg-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  transform: translate3d(calc(var(--mx) * var(--dx)), calc(var(--my) * var(--dy)), 0);
+}
+.ibg-blob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glow);
+  animation: ibg-drift var(--drift, 12s) ease-in-out infinite alternate;
+}
+.ibg-a { /* kuning hangat, kanan atas */
+  --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.48), transparent);
+  --dx: 120px; --dy: 80px; --drift: 11s;
+  width: 48rem; height: 32rem; top: -14rem; right: -12rem;
+}
+.ibg-b { /* hijau terang, kiri bawah */
+  --glow: radial-gradient(closest-side, rgb(21 150 118 / 0.80), transparent);
+  --dx: -100px; --dy: -70px; --drift: 14s;
+  width: 44rem; height: 30rem; bottom: -15rem; left: -12rem;
+}
+.ibg-c { /* mint, tengah */
+  --glow: radial-gradient(closest-side, rgb(108 207 176 / 0.38), transparent);
+  --dx: 170px; --dy: 110px; --drift: 9s;
+  width: 28rem; height: 28rem; top: 12%; left: 34%;
+}
+/* Sorot cahaya yang menyusul kursor (hanya terlihat saat kursor di area) */
+.ibg-spot {
+  position: absolute;
+  width: 30rem;
+  height: 30rem;
+  left: var(--px);
+  top: var(--py);
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.16), transparent);
+  transform: translate3d(-50%, -50%, 0);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  will-change: left, top;
+}
+.ibg-active .ibg-spot {
+  opacity: 1;
+}
+@keyframes ibg-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6%, -8%, 0) scale(1.12); }
+  100% { transform: translate3d(-8%, 6%, 0) scale(0.94); }
+}
+.ibg-paused .ibg-blob::before {
+  animation-play-state: paused;
+}
+/* Variant halaman (dashboard admin & driver): di belakang konten, warna lembut untuk latar terang */
+.ibg-page {
+  z-index: 0;
+}
+.ibg-page .ibg-a { --glow: radial-gradient(closest-side, rgb(241 214 140 / 0.42), transparent); top: -18rem; right: -16rem; }
+.ibg-page .ibg-b { --glow: radial-gradient(closest-side, rgb(51 159 161 / 0.20), transparent); bottom: -18rem; left: -14rem; }
+.ibg-page .ibg-c { --glow: radial-gradient(closest-side, rgb(249 140 95 / 0.14), transparent); top: 30%; left: 40%; }
+.ibg-page .ibg-spot { background: radial-gradient(closest-side, rgb(51 159 161 / 0.12), transparent); }
+.dark .ibg-page .ibg-a { --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.10), transparent); }
+.dark .ibg-page .ibg-b { --glow: radial-gradient(closest-side, rgb(51 159 161 / 0.22), transparent); }
+.dark .ibg-page .ibg-c { --glow: radial-gradient(closest-side, rgb(95 162 122 / 0.14), transparent); }
+.dark .ibg-page .ibg-spot { background: radial-gradient(closest-side, rgb(127 207 201 / 0.10), transparent); }
+
+/* ---------- Tema Tropis Sulawesi: hero pasir, ombak, pita laut, pita tenun ---------- */
+/* Hero pasir pantai (beranda & dasbor pelanggan). Gelap: malam di pesisir. */
+.hero-tropis {
+  background: linear-gradient(180deg, var(--color-sand-100) 0%, var(--color-sand-200) 100%);
+  color: var(--color-brand-700);
+}
+.dark .hero-tropis {
+  background: linear-gradient(180deg, #0f211b 0%, var(--color-brand-950) 55%, #0c2423 100%);
+  color: #fff;
+}
+/* Cahaya latar hero disesuaikan dengan pasir: coral, laut, matahari */
+.hero-tropis .ibg-a { --glow: radial-gradient(closest-side, rgb(249 140 95 / 0.13), transparent); }
+.hero-tropis .ibg-b { --glow: radial-gradient(closest-side, rgb(241 214 140 / 0.55), transparent); }
+.hero-tropis .ibg-c { --glow: radial-gradient(closest-side, rgb(255 255 255 / 0.50), transparent); }
+.hero-tropis .ibg-spot { background: radial-gradient(closest-side, rgb(255 255 255 / 0.45), transparent); }
+.dark .hero-tropis .ibg-a { --glow: radial-gradient(closest-side, rgb(245 184 61 / 0.16), transparent); }
+.dark .hero-tropis .ibg-b { --glow: radial-gradient(closest-side, rgb(51 159 161 / 0.42), transparent); }
+.dark .hero-tropis .ibg-c { --glow: radial-gradient(closest-side, rgb(95 162 122 / 0.30), transparent); }
+.dark .hero-tropis .ibg-spot { background: radial-gradient(closest-side, rgb(255 255 255 / 0.10), transparent); }
+
+/* Ombak: lapisan belakang lebih muda, lapisan depan menyatu dengan pita laut */
+.tropis-wave-back { fill: var(--color-sea-300); }
+.tropis-wave-front { fill: var(--color-sea-500); }
+.dark .tropis-wave-back { fill: var(--color-sea-800); }
+.dark .tropis-wave-front { fill: var(--color-sea-900); }
+/* Buih terkoyak di puncak ombak + percikan air */
+.tropis-foam { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tropis-foam-back { stroke: rgb(255 255 255 / 0.45); stroke-width: 1.5px; stroke-dasharray: 26 18 8 30; }
+.tropis-foam-front { stroke: rgb(255 255 255 / 0.8); stroke-width: 2.5px; stroke-dasharray: 46 12 14 9 5 24; }
+.tropis-spray { fill: rgb(255 255 255 / 0.75); }
+.dark .tropis-foam-back { stroke: rgb(173 224 218 / 0.22); }
+.dark .tropis-foam-front { stroke: rgb(173 224 218 / 0.4); }
+.dark .tropis-spray { fill: rgb(173 224 218 / 0.35); }
+/* Gradasi biru di bawah pita laut, menyatu ke latar (memanjang saat scroll, diatur dari JS) */
+.sea-fade {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 200px;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: top;
+  transform: scaleY(0.45);
+  /* kurva landai (ease-out) supaya tidak ada tepi yang terlihat */
+  background: linear-gradient(180deg, rgb(31 127 131) 0%, rgb(31 127 131 / 0.9) 10%, rgb(33 133 136 / 0.74) 22%, rgb(40 145 147 / 0.56) 35%, rgb(51 159 161 / 0.38) 48%, rgb(64 172 172 / 0.23) 62%, rgb(79 184 181 / 0.11) 77%, rgb(79 184 181 / 0.04) 90%, transparent 100%);
+}
+.dark .sea-fade {
+  background: linear-gradient(180deg, rgb(10 42 47) 0%, rgb(10 42 47 / 0.88) 12%, rgb(12 46 51 / 0.7) 25%, rgb(14 52 57 / 0.5) 40%, rgb(16 57 63 / 0.32) 55%, rgb(18 63 69 / 0.17) 70%, rgb(18 63 69 / 0.06) 85%, transparent 100%);
+}
+/* Varian pantai (dasbor pelanggan): ombak menyatu ke latar halaman */
+.tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-300); opacity: 0.55; }
+.tropis-wave--shore .tropis-wave-front { fill: var(--color-sand-50); }
+.tropis-wave--shore .tropis-foam-front { stroke: rgb(79 184 181 / 0.55); }
+.tropis-wave--shore .tropis-spray { fill: rgb(79 184 181 / 0.45); }
+.dark .tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-800); opacity: 0.7; }
+.dark .tropis-wave--shore .tropis-wave-front { fill: var(--color-slate-950); }
+.sea-band { background: linear-gradient(180deg, var(--color-sea-500) 0%, var(--color-sea-600) 100%); }
+.dark .sea-band { background: linear-gradient(180deg, var(--color-sea-900) 0%, var(--color-sea-950) 100%); }
+
+/* Aksen batik bomba (motif orisinal terinspirasi kain bomba Palu): kembang bersulur, bunga silang,
+   pita ikat diagonal. Tipis di latar utama setiap dashboard, di belakang konten. */
+.batik-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url('./assets/batik-bomba.svg');
+  background-size: 260px 260px;
+  opacity: 0.11;
+}
+.dark .batik-bg {
+  opacity: 0.07;
+}
+@media print {
+  .batik-bg { display: none; }
+}
+
+/* Pita tenun: belah ketupat pasir & coral di atas dasar teal */
+.tropis-band {
+  height: 8px;
+  background-color: var(--color-sea-600);
+  background-image:
+    linear-gradient(45deg, transparent 38%, var(--color-sand-300) 38%, var(--color-sand-300) 62%, transparent 62%),
+    linear-gradient(-45deg, transparent 38%, var(--color-coral-400) 38%, var(--color-coral-400) 62%, transparent 62%);
+  background-size: 16px 8px;
+}
+.dark .tropis-band { background-color: var(--color-sea-800); }
+
+/* Nilai Paket ikut bergeser saat layanan diganti (durasi & kurva sama dengan sorotan layanan) */
+.select-value-swap {
+  animation: value-swap var(--service-dur) var(--service-ease) backwards;
+}
+@keyframes value-swap {
+  from { opacity: 0; transform: translateX(var(--swap-from, 14px)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Tampilan kosong: ikon muncul membesar lembut */
+.anim-empty-icon {
+  animation: empty-icon-in 0.45s var(--ease-out) backwards;
+}
+@keyframes empty-icon-in {
+  from { opacity: 0; transform: scale(0.7) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Navigasi bawah HP pelanggan: penanda bergeser ke menu aktif (kurva & durasi sama dengan tab lain) */
+.nav-slider {
+  transition: transform 0.3s var(--service-ease), opacity 0.2s ease;
+}
+.nav-item {
+  transition: color 0.3s var(--service-ease), transform 0.15s var(--ease-out);
+}
+
+/* Penanda geser umum (SlidingIndicator): menu samping & navigasi bawah (cepat), tab (sama dengan tab lain) */
+.slide-ind-nav {
+  transition: transform 0.3s var(--service-ease), width 0.3s var(--service-ease), height 0.3s var(--service-ease), opacity 0.2s ease;
+}
+.slide-ind-tab {
+  transition: transform var(--service-dur) var(--service-ease), width var(--service-dur) var(--service-ease), height var(--service-dur) var(--service-ease), opacity 0.2s ease;
+}
+
+/* Tab segmen bergeser (mis. Aktif / Riwayat di Pesanan saya): kurva & durasi sama dengan pilihan layanan */
+.segment-pill {
+  transition: transform var(--service-dur) var(--service-ease), width var(--service-dur) var(--service-ease);
+}
+.segment-option {
+  transition: color var(--service-dur) var(--service-ease);
+}
+
+/* Ganti bahasa (View Transition): pudar silang singkat sebelum → sesudah */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Ganti tema terang ↔ gelap: pudar silang sedikit lebih panjang supaya terasa lembut */
+html.theme-vt::view-transition-old(root),
+html.theme-vt::view-transition-new(root) {
+  animation-duration: 0.4s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Pilihan layanan (dengan driver / lepas kunci): sorotan bergeser halus, warna tombol berganti serempak */
+:root {
+  --service-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --service-dur: 0.45s;
+}
+.service-slider {
+  transition: transform var(--service-dur) var(--service-ease);
+  will-change: transform;
+}
+.service-option,
+.service-option * {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--service-dur);
+  transition-timing-function: var(--service-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ibg-blob::before, .ibg-spot, .select-value-swap, .anim-empty-icon, .dropdown-pop, .dropdown-out, .dropdown-items > *, .faq-item[open] > :not(summary), .faq-item.faq-closing > :not(summary), .page-enter, .anim-fade-up, .anim-fade-in, .stagger > :not(dialog), .anim-float, .animate-ping-slow, .anim-shake-in, .anim-pop,
+  .anim-grow-x, .timeline-fill, .toast-in, dialog[open], dialog[open]::backdrop, .skeleton {
+    animation: none !important;
+  }
+  .lift, .btn-press, .nav-dot, .nav-icon, .service-slider, .service-option, .service-option *, .segment-pill, .segment-option, .nav-slider, .nav-item, .slide-ind-nav, .slide-ind-tab { transition: none !important; }
+  .lift:hover, .lift:active, .btn-press:active { transform: none !important; }
 }

@@ -12,7 +12,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useSite } from '../../lib/site';
 import { waLink } from '../customer/palu';
-import { Button, ErrorNote, Field, Spinner, toast } from '../../components/ui';
+import { Button, ErrorNote, Field, PasswordInput, Spinner, toast } from '../../components/ui';
 import { PASSWORD_PATTERN } from '../../lib/password';
 
 const MIN_PASSWORD = 8;
@@ -24,10 +24,10 @@ function NewPasswordFields({ f, setF, error }) {
   return (
     <>
       <Field label={t('security.newPassword')} error={error} hint={t('security.passwordHint')}>
-        <input className="input" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
+        <PasswordInput autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} value={f.newPassword} onChange={(e) => setF({ ...f, newPassword: e.target.value })} />
       </Field>
       <Field label={t('security.confirmPassword')} error={mismatch ? t('security.mismatch') : null}>
-        <input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
+        <PasswordInput autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} />
       </Field>
     </>
   );
@@ -66,7 +66,7 @@ export function ChangePasswordCard() {
         }}
       >
         <Field label={t('security.oldPassword')} error={err.oldPassword}>
-          <input className="input" type="password" autoComplete="current-password" required value={f.oldPassword} onChange={(e) => setF({ ...f, oldPassword: e.target.value })} />
+          <PasswordInput autoComplete="current-password" required value={f.oldPassword} onChange={(e) => setF({ ...f, oldPassword: e.target.value })} />
         </Field>
         <NewPasswordFields f={f} setF={setF} error={err.newPassword} />
         <ErrorNote error={err.oldPassword || err.newPassword ? null : save.error} />

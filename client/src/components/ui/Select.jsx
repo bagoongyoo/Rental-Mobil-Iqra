@@ -1,6 +1,7 @@
 // Dropdown bertema Iqra (pengganti <select> bawaan browser).
 // options: [{ value, label }]. Klik kolom → daftar pilihan terbuka di bawahnya.
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePresence } from './usePresence';
 import { Check, ChevronDown } from 'lucide-react';
 
 /**
@@ -12,16 +13,26 @@ import { Check, ChevronDown } from 'lucide-react';
  * @param {'left'|'right'} [align]  sisi panel menempel (pakai 'right' untuk kolom di tepi kanan)
  * @param {boolean} [required]  wajib dipilih (nilai '' dianggap belum dipilih)
  */
-export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', ...aria }) {
+export function Select({ value, options, onChange, icon: Icon, id, size = 'md', align = 'left', required = false, className = '', swapKey, swapDir = 1, hideChevron = false, ...aria }) {
   const autoId = useId();
   const buttonId = id || autoId;
   const listId = `${buttonId}-list`;
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open);
   const [active, setActive] = useState(0);
+  const [dropUp, setDropUp] = useState(false);
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const selected = options[selectedIndex];
+  // Hitung berapa kali swapKey berganti: animasi hanya setelah pergantian, bukan saat pertama tampil.
+  const lastSwap = useRef(swapKey);
+  const swapCount = useRef(0);
+  if (lastSwap.current !== swapKey) {
+    lastSwap.current = swapKey;
+    swapCount.current += 1;
+  }
+  const swapping = swapKey !== undefined && swapCount.current > 0;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -37,6 +48,10 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
 
   const openList = () => {
     setActive(selectedIndex);
+    // Ruang di bawah tidak cukup (mis. di bawah layar atau bottom sheet) dan di atas lebih lega: buka ke atas.
+    const r = rootRef.current?.getBoundingClientRect();
+    const listH = Math.min(256, options.length * 40 + 16) + 12;
+    setDropUp(Boolean(r) && window.innerHeight - r.bottom < listH && r.top > window.innerHeight - r.bottom);
     setOpen(true);
   };
 
@@ -88,8 +103,13 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
         className={`input flex items-center gap-2 text-left ${sm ? 'h-9 text-sm' : ''} ${open ? 'border-brand-500 ring-4 ring-brand-500/15' : ''}`}
       >
         {Icon && <Icon className="h-4 w-4 shrink-0 text-brand-600" />}
-        <span className="min-w-0 flex-1 truncate">{selected?.label}</span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180 text-brand-600' : ''}`} />
+        {/* swapKey berubah (mis. layanan diganti): teks nilai bergeser masuk searah perpindahan; kotak tetap diam */}
+        <span className="min-w-0 flex-1 overflow-hidden">
+          <span key={swapCount.current} className={`block truncate ${swapping ? 'select-value-swap' : ''}`} style={swapping ? { '--swap-from': `${swapDir * 14}px` } : undefined}>
+            {selected?.label}
+          </span>
+        </span>
+        {!hideChevron && <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition ${open ? 'rotate-180 text-brand-600' : ''}`} />}
       </button>
       {/* Wajib dipilih: input tak terlihat supaya ikut validasi form (lihat FormGuard). */}
       {required && (
@@ -104,13 +124,13 @@ export function Select({ value, options, onChange, icon: Icon, id, size = 'md', 
         />
       )}
 
-      {open && (
+      {presence.mounted && (
         <ul
           ref={listRef}
           id={listId}
           role="listbox"
           aria-labelledby={buttonId}
-          className={`no-scrollbar absolute top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop dropdown-items'} no-scrollbar absolute ${dropUp ? 'bottom-full mb-2' : 'top-full mt-2'} z-30 max-h-64 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 ${align === 'right' ? 'right-0' : 'left-0'} ${dropUp ? (align === 'right' ? 'origin-bottom-right' : 'origin-bottom-left') : align === 'right' ? 'origin-top-right' : 'origin-top-left'}`}
         >
           {options.map((o, i) => {
             const isSelected = o.value === value;

@@ -31,9 +31,22 @@ export const listPayments = ({ status, q } = {}) => data(api('/payments/admin', 
 export const getPayment = (id) => data(api(`/payments/admin/${id}`));
 /** Khusus sandbox Sumopod: simulasikan QRIS dibayar. */
 export const simulateSumopodPaid = (orderId) => data(api(`/payments/${orderId}/sumopod/simulate-paid`, { method: 'POST' }));
+// Rating & ulasan
+export const listReviews = ({ rating, hidden, q } = {}) => data(api('/reviews/admin', { query: { rating, hidden, q } }));
+export const setReviewHidden = (id, isHidden) => data(api(`/reviews/${id}/visibility`, { method: 'PATCH', body: { isHidden } }));
 export const confirmPayment = (id, body) => data(api(`/payments/${id}/confirm-manual`, { method: 'POST', body }));
 export const getResources = (order) =>
-  data(api('/availability/resources', { query: { carTypeId: order.carTypeId, startTime: order.startTime, endTime: order.endTime, excludeOrderId: order.id } }));
+  data(
+    api('/availability/resources', {
+      query: {
+        carTypeId: order.carTypeId,
+        startTime: order.startTime,
+        endTime: order.endTime,
+        excludeOrderId: order.id,
+        serviceType: order.serviceType,
+      },
+    })
+  );
 
 // Keuangan
 export const getFinance = (query) => data(api('/finance/summary', { query }));

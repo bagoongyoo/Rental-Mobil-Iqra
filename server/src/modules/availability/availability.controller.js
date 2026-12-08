@@ -32,7 +32,7 @@ async function checkAvailability(req, res, next) {
  */
 async function getAssignableResources(req, res, next) {
   try {
-    const { carTypeId, startTime, endTime, excludeOrderId } = req.query;
+    const { carTypeId, startTime, endTime, excludeOrderId, serviceType } = req.query;
 
     if (!carTypeId) {
       return res.status(400).json({
@@ -43,7 +43,7 @@ async function getAssignableResources(req, res, next) {
 
     const [freeUnits, freeDrivers] = await Promise.all([
       availabilityService.getFreeUnitsByCarType(carTypeId, startTime, endTime, excludeOrderId),
-      availabilityService.getFreeDrivers(startTime, endTime, excludeOrderId),
+      availabilityService.getFreeDrivers(startTime, endTime, excludeOrderId, undefined, { serviceType }),
     ]);
 
     return res.status(200).json({

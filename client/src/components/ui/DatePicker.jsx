@@ -1,6 +1,7 @@
 // Pemilih tanggal dengan kalender bertema Iqra (pengganti <input type="date"> bawaan browser).
 // Nilai berupa string "YYYY-MM-DD". Klik kolom → kalender terbuka di bawahnya.
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePresence } from './usePresence';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -34,6 +35,7 @@ export function DatePicker({ value, min, max, today, onChange, id, className = '
   const autoId = useId();
   const inputId = id || autoId;
   const [open, setOpen] = useState(false);
+  const presence = usePresence(open);
   const [view, setView] = useState(monthKey(value || today));
   const [focused, setFocused] = useState(value || today);
   const rootRef = useRef(null);
@@ -125,11 +127,11 @@ export function DatePicker({ value, min, max, today, onChange, id, className = '
         <span className="hidden truncate sm:inline">{display}</span>
       </button>
 
-      {open && (
+      {presence.mounted && (
         <div
           role="dialog"
           aria-label={t('datePicker.choose')}
-          className="absolute top-full left-0 z-30 mt-2 w-[18.5rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900"
+          className={`${presence.closing ? 'dropdown-out pointer-events-none' : 'dropdown-pop'} origin-top-left absolute top-full left-0 z-30 mt-2 w-[18.5rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900`}
         >
           <div className="mb-2 flex items-center justify-between">
             <button

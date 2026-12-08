@@ -26,8 +26,7 @@ import {
   getDriverTasksApi,
 } from '../api/driverApi';
 import { useAuth } from '../../../lib/auth';
-import { usePrefs } from '../../../lib/prefs';
-import { Badge, Button, Consent, Field, Segmented, Spinner } from '../../../components/ui';
+import { Badge, Button, Consent, Field, Segmented, Spinner, PasswordInput } from '../../../components/ui';
 import { PhoneInput } from '../../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../../lib/identity';
 import { PASSWORD_PATTERN } from '../../../lib/password';
@@ -237,7 +236,6 @@ export function DriverRegisterPage({ onLoginSuccess }) {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('user', JSON.stringify(res.data.user));
         setAuthLogin(res.data.token, res.data.user);
-        usePrefs.getState().setTheme('light');
       }
 
       if (typeof onLoginSuccess === 'function') onLoginSuccess(res.data);
@@ -279,7 +277,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
 
     return (
       <div className="mx-auto max-w-md md:max-w-lg">
-        <div className="overflow-hidden rounded-[30px] border border-[#DCE2DF] bg-[#E8ECEA] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#121614] dark:shadow-[0_16px_38px_rgba(0,0,0,0.35)]">
+        <div className="overflow-hidden rounded-[30px] border border-[#E6E0D0] bg-[#F1EBDB] p-2 shadow-[0_10px_28px_rgba(16,52,42,0.08)] dark:border-white/[0.08] dark:bg-[#0E1713] dark:shadow-[0_16px_38px_rgba(0,0,0,0.35)]">
           {/* Header profil: Deep Pine-Slate (Light) / Pine-Obsidian (Dark) */}
           <div className="driver-hero-dark rounded-[24px] px-4 pt-5 pb-6 text-white">
             {/* Header judul kiri + subtitle */}
@@ -287,13 +285,13 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               <h1 className="text-2xl font-bold tracking-tight text-white">
                 {t('driver.account.profileTitle')}
               </h1>
-              <p className="mt-0.5 text-xs text-[#B8D7C9] dark:text-[#94AAA0]">{t('driver.account.profileSub')}</p>
+              <p className="mt-0.5 text-xs text-[#D9CEB1] dark:text-[#AEA388]">{t('driver.account.profileSub')}</p>
             </header>
 
             {/* Avatar terpusat dengan cincin Mint + nama driver */}
             <div className="mt-5 flex flex-col items-center text-center">
-              <div className="rounded-full border-2 border-[#A8C4B8]/65 p-1.5">
-                <div className="driver-accent-sheen grid h-24 w-24 place-items-center overflow-hidden rounded-full text-2xl font-bold text-[#0E3329] dark:text-[#121C19]">
+              <div className="rounded-full border-2 border-[#C7BCA0]/65 p-1.5">
+                <div className="driver-accent-sheen grid h-24 w-24 place-items-center overflow-hidden rounded-full text-2xl font-bold text-[#143324] dark:text-[#121C17]">
                   {profilePhotoUrl ? (
                     <img src={profilePhotoUrl} alt={driverProfile?.name || ''} className="h-full w-full object-cover" />
                   ) : (
@@ -304,7 +302,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               <h2 className="mt-3 text-lg font-bold tracking-tight text-white">
                 {driverProfile?.name || t('driver.profile.fallbackName')}
               </h2>
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/[0.1] px-3 py-0.5 text-xs text-[#D6E4DD] tabular-nums">
+              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/[0.1] px-3 py-0.5 text-xs text-[#E8DFCB] tabular-nums">
                 <span className="font-mono">{driverCode}</span> ·{' '}
                 {isApproved ? t('driver.account.verified') : t('driver.account.pendingVerify')}
               </p>
@@ -312,7 +310,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
           </div>
 
           {profileLoading && !driverProfile ? (
-            <div className="mt-2 rounded-[24px] bg-white p-4 text-[#102620] dark:bg-[#1D2522] dark:text-white">
+            <div className="mt-2 rounded-[24px] bg-white p-4 text-[#13261D] dark:bg-[#1C2521] dark:text-white">
               <Spinner />
             </div>
           ) : (
@@ -320,16 +318,16 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               {/* Kartu 1: Progres Kesiapan & 3 Ringkasan Tugas */}
               <section
                 aria-label={t('driver.account.readiness')}
-                className="rounded-[24px] border border-[#E0E5E2] bg-white p-4 text-[#102620] shadow-2xs dark:border-white/[0.08] dark:bg-[#1D2522] dark:text-white"
+                className="rounded-[24px] border border-[#EAE3D4] bg-white p-4 text-[#13261D] shadow-2xs dark:border-white/[0.08] dark:bg-[#1C2521] dark:text-white"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold tracking-tight text-[#102620] dark:text-white">
+                  <h3 className="text-base font-bold tracking-tight text-[#13261D] dark:text-white">
                     {t('driver.account.readiness')}
                   </h3>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       isApproved
-                        ? 'border border-[#CFDCD5] bg-[#EBF1EE] text-[#104A39] dark:border-transparent dark:bg-[#D6E2DC] dark:text-[#121C19]'
+                        ? 'border border-[#E0D8C5] bg-[#F5EFDF] text-[#184A34] dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17]'
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                     }`}
                   >
@@ -340,16 +338,16 @@ export function DriverRegisterPage({ onLoginSuccess }) {
                 {/* Bar progres utama */}
                 <div className="mt-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-[#5A7067] dark:text-[#94AAA0]">
+                    <span className="truncate font-semibold text-[#6C6B5A] dark:text-[#AEA388]">
                       {isReady ? t('driver.gps.state.active') : t('driver.gps.off')}
                     </span>
-                    <span className="shrink-0 font-bold text-[#14503F] tabular-nums dark:text-[#9BC0B0]">
+                    <span className="shrink-0 font-bold text-[#1D5039] tabular-nums dark:text-[#9DC0AD]">
                       {readinessDone} / 3
                     </span>
                   </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E6F1EC] dark:bg-white/10">
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F4EEDE] dark:bg-white/10">
                     <div
-                      className="h-full rounded-full bg-[#1F352E] transition-all duration-300 dark:bg-[#D6E2DC]"
+                      className="h-full rounded-full bg-[#22352B] transition-all duration-300 dark:bg-[#E5DECD]"
                       style={{ width: `${readinessPercent}%` }}
                     />
                   </div>
@@ -362,30 +360,30 @@ export function DriverRegisterPage({ onLoginSuccess }) {
                       label: t('driver.tasks.filter.today'),
                       value: taskStats.today,
                       barWidth: Math.min(100, Math.round((taskStats.today / totalTasks) * 100)),
-                      barColor: 'bg-[#1F352E] dark:bg-[#D6E2DC]',
+                      barColor: 'bg-[#22352B] dark:bg-[#E5DECD]',
                     },
                     {
                       label: t('driver.tasks.filter.active'),
                       value: taskStats.active,
                       barWidth: Math.min(100, Math.round((taskStats.active / totalTasks) * 100)),
-                      barColor: 'bg-[#4E8A74] dark:bg-white',
+                      barColor: 'bg-[#538A6E] dark:bg-white',
                     },
                     {
                       label: t('status.COMPLETED'),
                       value: taskStats.completed,
                       barWidth: Math.min(100, Math.round((taskStats.completed / totalTasks) * 100)),
-                      barColor: 'bg-[#6B847B] dark:bg-[#8CA198]',
+                      barColor: 'bg-[#7F7F6D] dark:bg-[#A69A80]',
                     },
                   ].map((metric) => (
                     <div
                       key={metric.label}
-                      className="rounded-2xl border border-[#E0E5E2] bg-[#F1F4F2] px-2.5 py-3 text-center dark:border-white/[0.08] dark:bg-white/[0.04]"
+                      className="rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] px-2.5 py-3 text-center dark:border-white/[0.08] dark:bg-white/[0.04]"
                     >
-                      <p className="truncate text-xs font-semibold text-[#5A7067] dark:text-[#94AAA0]">{metric.label}</p>
-                      <p className="driver-display mt-0.5 text-lg font-bold text-[#102620] tabular-nums dark:text-white">
+                      <p className="truncate text-xs font-semibold text-[#6C6B5A] dark:text-[#AEA388]">{metric.label}</p>
+                      <p className="driver-display mt-0.5 text-lg font-bold text-[#13261D] tabular-nums dark:text-white">
                         {metric.value}
                       </p>
-                      <div className="mx-auto mt-2 h-1.5 w-10 overflow-hidden rounded-full bg-[#E0E5E2] dark:bg-white/10">
+                      <div className="mx-auto mt-2 h-1.5 w-10 overflow-hidden rounded-full bg-[#EAE3D4] dark:bg-white/10">
                         <div
                           className={`h-full rounded-full ${metric.barColor}`}
                           style={{ width: `${metric.value > 0 ? Math.max(25, metric.barWidth) : 15}%` }}
@@ -399,7 +397,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               {/* Kartu 2: Daftar Menu & Aksi Profil */}
               <section
                 aria-label={t('driver.account.profileTitle')}
-                className="overflow-hidden rounded-[24px] border border-[#E0E5E2] bg-white text-[#102620] shadow-2xs dark:border-white/[0.08] dark:bg-[#1D2522] dark:text-white"
+                className="overflow-hidden rounded-[24px] border border-[#EAE3D4] bg-white text-[#13261D] shadow-2xs dark:border-white/[0.08] dark:bg-[#1C2521] dark:text-white"
               >
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {/* Baris 1: Buka Dashboard Tugas */}
@@ -555,7 +553,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               <input id="driver-login-email" className="input" type="email" name="email" required autoComplete="email" value={form.email} onChange={handleChange} placeholder="nama@email.com" />
             </Field>
             <Field label={t('auth.password')}>
-              <input id="driver-login-password" className="input" type="password" name="password" required autoComplete="current-password" value={form.password} onChange={handleChange} placeholder={t('driver.account.passwordPlaceholder')} />
+              <PasswordInput id="driver-login-password" name="password" required autoComplete="current-password" value={form.password} onChange={handleChange} placeholder={t('driver.account.passwordPlaceholder')} />
             </Field>
             <Button type="submit" size="lg" className="w-full" loading={loading}>
               {loading ? t('driver.account.loggingIn') : t('driver.account.loginButton')}
@@ -607,7 +605,7 @@ export function DriverRegisterPage({ onLoginSuccess }) {
               </div>
             </div>
             <Field label={t('auth.password')} hint={t('auth.passwordHint')}>
-              <input id="reg-password" className="input" type="password" name="password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} autoComplete="new-password" value={form.password} onChange={handleChange} />
+              <PasswordInput id="reg-password" name="password" required minLength={8} maxLength={100} pattern={PASSWORD_PATTERN} data-guard-pattern={t('validation.password')} autoComplete="new-password" value={form.password} onChange={handleChange} />
             </Field>
             <Field label={t('driver.account.license')}>
               <input id="reg-license" className="input tabular-nums" type="text" name="licenseNumber" required minLength={5} maxLength={30} value={form.licenseNumber} onChange={handleChange} placeholder={t('driver.account.licensePlaceholder')} />

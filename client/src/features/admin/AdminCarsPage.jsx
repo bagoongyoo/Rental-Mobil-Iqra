@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, ImagePlus, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
-import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast } from '../../components/ui';
+import { Badge, Button, CarImage, EmptyState, ErrorNote, Field, Modal, Segmented, Select, Spinner, errorText, stockPhotoFor, toast, ListSkeleton, CarCardSkeleton, ErrorState } from '../../components/ui';
 import { formatIDR } from '../../lib/format';
 import { PLATE_PATTERN, PLATE_REGEX, formatPlate } from '../../lib/plate';
 import { toCarType } from '../../lib/adapters';
@@ -13,8 +13,8 @@ import * as A from './adminApi';
 import { Group, MoneyInput, PageHeader } from './ui';
 
 const PRICE_FIELDS = [
-  { key: 'price4HoursDriver', label: 'priceDriver4h', group: 'WITH_DRIVER' },
   { key: 'price12HoursDriver', label: 'priceDriver12h', group: 'WITH_DRIVER' },
+  { key: 'price24HoursDriver', label: 'priceDriver24h', group: 'WITH_DRIVER' },
   { key: 'priceDailySelfDrive', label: 'priceDaily', group: 'SELF_DRIVE' },
   { key: 'priceMonthlySelfDrive', label: 'priceMonthly', group: 'SELF_DRIVE' },
   { key: 'priceYearlySelfDrive', label: 'priceYearly', group: 'SELF_DRIVE' },
@@ -47,10 +47,10 @@ export function AdminCarsPage() {
 function TypesTab() {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(null); // null | {} (baru) | tipe
-  const { data: types, isLoading, error } = useQuery({ queryKey: ['admin', 'types'], queryFn: A.listTypes });
+  const { data: types, isLoading, error, refetch } = useQuery({ queryKey: ['admin', 'types'], queryFn: A.listTypes });
 
-  if (isLoading) return <Spinner />;
-  if (error) return <ErrorNote error={error} />;
+  if (isLoading) return <CarCardSkeleton count={3} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" />;
+  if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   return (
     <>
@@ -66,9 +66,9 @@ function TypesTab() {
           </EmptyState>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {types.map((type) => (
-            <button key={type.id} onClick={() => setEditing(type)} className="card overflow-hidden text-left transition hover:border-brand-400">
+            <button key={type.id} onClick={() => setEditing(type)} className="card lift group overflow-hidden text-left hover:border-brand-400">
               <CarImage type={toCarType(type)} className="aspect-[16/9]" sizes="(min-width: 640px) 320px, 100vw" />
               <div className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
@@ -96,7 +96,7 @@ function TypesTab() {
   );
 }
 
-const emptyType = { name: '', capacity: 7, transmission: 'AUTOMATIC', description: '', price4HoursDriver: '', price12HoursDriver: '', priceDailySelfDrive: '', priceMonthlySelfDrive: '', priceYearlySelfDrive: '' };
+const emptyType = { name: '', capacity: 7, transmission: 'AUTOMATIC', description: '', price12HoursDriver: '', price24HoursDriver: '', priceDailySelfDrive: '', priceMonthlySelfDrive: '', priceYearlySelfDrive: '' };
 
 function TypeForm({ type, onClose, onSaved }) {
   const { t } = useTranslation();
@@ -265,7 +265,7 @@ function UnitsTab() {
   const types = useQuery({ queryKey: ['admin', 'types'], queryFn: A.listTypes });
   const units = useQuery({ queryKey: ['admin', 'units'], queryFn: () => A.listUnits() });
 
-  if (units.isLoading || types.isLoading) return <Spinner />;
+  if (units.isLoading || types.isLoading) return <ListSkeleton count={4} />;
   if (units.error || types.error) return <ErrorNote error={units.error || types.error} />;
 
   const query = q.trim().toUpperCase().replace(/\s+/g, '');
@@ -297,7 +297,7 @@ function UnitsTab() {
       ) : shown.length === 0 ? (
         <div className="card"><EmptyState icon={CarFront} title={t('admin.noUnits')} action={!units.data.length && <Button onClick={() => setEditing({})}>{t('admin.addUnit')}</Button>} /></div>
       ) : (
-        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+        <ul className="stagger card divide-y divide-slate-100 dark:divide-slate-800">
           {shown.map((u) => (
             <li key={u.id}>
               <button onClick={() => setEditing(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">

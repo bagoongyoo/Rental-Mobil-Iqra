@@ -146,3 +146,24 @@ Lupa kata sandi tidak memakai kode OTP. Alurnya:
 4. Admin memastikan orangnya (hubungi nomor/email akun), lalu meneruskan link ke pemilik akun.
 Batas: 1 link per 2 menit dan maks. 3 link per jam per akun. Email dikirim lewat SMTP bila `OTP_EMAIL_MODE=smtp`. Mode simulasi mencetak link di terminal server, dan di luar production respons berisi `devLink`.
 Kode OTP 6 angka sekarang hanya dipakai untuk 2FA login admin.
+
+## Rating & ulasan (`/api/reviews`)
+
+| Metode | Path | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/reviews/summary` | publik | `{ [carTypeId]: { average, count } }` untuk lencana rating di kartu mobil |
+| GET | `/reviews/car-types/:id` | publik | `{ average, count, distribution, reviews[] }`, nama pelanggan disamarkan ("Budi S."), tanpa email |
+| POST | `/reviews` | pelanggan | `{ orderId, carRating 1–5, driverRating?, comment? }`. Hanya pesanan COMPLETED miliknya; pesanan dengan driver wajib `driverRating`. Kirim ulang = ubah (maks. 30 hari setelah selesai), 1 ulasan per pesanan |
+| GET | `/reviews/driver/me` | driver | nilai rata-rata & 5 ulasan terbaru untuk driver itu |
+| GET | `/reviews/admin` | admin | `?rating=&hidden=true\|false&q=`: daftar + ringkasan per driver |
+| PATCH | `/reviews/:id/visibility` | admin | `{ isHidden }`: ulasan tersembunyi tidak tampil publik & tidak dihitung rata-rata |
+
+Detail pesanan (`GET /bookings/:id`, `GET /orders/:id`) menyertakan `review`.
+
+## Invoice & perjanjian sewa PDF (`/api/invoices`)
+
+| Metode | Path | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/invoices/:orderId` | pemilik pesanan / admin | `application/pdf`. Halaman 1 invoice (cap LUNAS / BELUM DIBAYAR / DIBATALKAN / DIKEMBALIKAN); bila sudah dibayar ditambah perjanjian sewa kendaraan + kode verifikasi. `?inline=1` untuk dibuka di browser. Pelanggan lain → 404, pesanan kedaluwarsa → 400 |
+
+Teks perjanjian sewa adalah draf standar: minta klien meninjau sebelum dipakai resmi (`server/src/modules/invoices/invoice.pdf.js`).

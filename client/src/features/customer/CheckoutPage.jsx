@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ShieldAlert, CalendarClock, UserRound, ArrowLeft, NotebookPen } from 'lucide-react';
+import { ShieldAlert, CalendarClock, UserRound, ArrowLeft, NotebookPen, PencilLine, CarFront } from 'lucide-react';
 import { api } from '../../lib/api';
 import { myDocuments, searchCars } from '../../lib/adapters';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime, formatIDR, wibToISO } from '../../lib/format';
 import { PACKAGE_PRICE_FIELD } from '../../lib/constants';
-import { Button, CarImage, Consent, ErrorNote, Field, Spinner } from '../../components/ui';
-import { searchFromParams } from './SearchForm';
+import { Badge, Button, CarImage, Consent, EmptyState, ErrorNote, Field, Modal, Spinner } from '../../components/ui';
+import { SearchForm, searchFromParams } from './SearchForm';
+import { toSearchParams } from './HomePage';
 import { emptyLocation, PickupLocation } from './PickupLocation';
 
 export function CheckoutPage() {
@@ -22,6 +23,17 @@ export function CheckoutPage() {
   const [form, setForm] = useState({ notes: '' });
   const [loc, setLoc] = useState(emptyLocation);
   const [agree, setAgree] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Ganti jadwal / layanan / paket tanpa kembali ke halaman cari (mis. datang dari kartu armada).
+  const changeSchedule = (v) => {
+    setEditing(false);
+    navigate(`/pesan?${toSearchParams(v)}&carTypeId=${carTypeId}`, { replace: true });
+  };
+  const scheduleModal = (
+    <Modal open={editing} onClose={() => setEditing(false)} title={t('checkout.changeSchedule')} wide>
+      <SearchForm key={params.toString()} compact initial={s} onSubmit={changeSchedule} submitLabel={t('checkout.applySchedule')} />
+    </Modal>
+  );
 
   const typeQ = useQuery({
     queryKey: ['type', carTypeId, s],
@@ -36,7 +48,24 @@ export function CheckoutPage() {
 
   if (typeQ.isLoading) return <Spinner />;
   const type = typeQ.data?.[0];
-  if (!type) return <ErrorNote className="m-4" error={typeQ.error || { message: t('common.notFound') }} />;
+  if (!type) {
+    // Tipe mobil tidak menyediakan layanan/paket ini (atau tidak ditemukan): tawarkan ganti pilihan.
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6">
+        {typeQ.error ? (
+          <ErrorNote error={typeQ.error} onRetry={() => typeQ.refetch()} />
+        ) : (
+          <div className="card">
+            <EmptyState icon={CarFront} title={t('checkout.notOffered')} action={<Button onClick={() => setEditing(true)}><PencilLine className="h-4 w-4" />{t('checkout.changeSchedule')}</Button>}>
+              {t('checkout.notOfferedText')}
+            </EmptyState>
+          </div>
+        )}
+        {scheduleModal}
+      </div>
+    );
+  }
+  const soldOut = type.available != null && type.available <= 0;
 
   const unitPrice = type[PACKAGE_PRICE_FIELD[s.package]];
   const rent = unitPrice * s.qty;
@@ -103,11 +132,18 @@ export function CheckoutPage() {
             </div>
             <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="font-semibold text-slate-900 dark:text-white">{formatDateTime(wibToISO(s.date, s.time))}</p>
                 <p className="text-slate-500">{s.city} · {t(`package.${s.package}`)} · {t(`unit.${qtyUnit}`, { count: s.qty })}</p>
+                {type.available != null && (
+                  <Badge tone={soldOut ? 'red' : type.available <= 2 ? 'amber' : 'brand'} className="mt-1.5">{soldOut ? t('search.soldOut') : t('search.left', { count: type.available })}</Badge>
+                )}
               </div>
+              <button type="button" onClick={() => setEditing(true)} className="-m-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-brand-700 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950">
+                <PencilLine className="h-3.5 w-3.5" /> {t('checkout.change')}
+              </button>
             </div>
+            {soldOut && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{t('checkout.soldOutText')}</p>}
             <dl className="space-y-1.5 border-t border-dashed border-slate-200 pt-3 text-sm dark:border-slate-700">
               <div className="flex justify-between"><dt className="text-slate-500">{formatIDR(unitPrice)} × {t(`unit.${qtyUnit}`, { count: s.qty })}</dt><dd>{formatIDR(rent)}</dd></div>
               <FeeRow label={t('checkout.serviceFee')} amount={serviceFee} />
@@ -115,12 +151,13 @@ export function CheckoutPage() {
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-slate-900 dark:border-slate-700 dark:text-white"><dt>{t('checkout.total')}</dt><dd>{formatIDR(total)}</dd></div>
             </dl>
             {s.service === 'WITH_DRIVER' && <p className="text-xs text-slate-500">{t('checkout.driverIncludes')}</p>}
-            <Button type="submit" form="checkout" size="lg" className="w-full" loading={create.isPending} disabled={needDocs}>
+            <Button type="submit" form="checkout" size="lg" className="w-full" loading={create.isPending} disabled={needDocs || soldOut}>
               {t('checkout.submit')}
             </Button>
           </div>
         </aside>
       </div>
+      {scheduleModal}
     </div>
   );
 }

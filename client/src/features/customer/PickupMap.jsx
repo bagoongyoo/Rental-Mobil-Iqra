@@ -10,7 +10,7 @@ const pin = L.divIcon({
   iconSize: [34, 46],
   iconAnchor: [17, 44],
   html: `<svg width="34" height="46" viewBox="0 0 34 46" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))">
-    <path d="M17 1C8.2 1 1 8.1 1 16.9 1 28.6 17 45 17 45s16-16.4 16-28.1C33 8.1 25.8 1 17 1z" fill="#0b6b55" stroke="#fff" stroke-width="2"/>
+    <path d="M17 1C8.2 1 1 8.1 1 16.9 1 28.6 17 45 17 45s16-16.4 16-28.1C33 8.1 25.8 1 17 1z" fill="#2d5b45" stroke="#fff" stroke-width="2"/>
     <circle cx="17" cy="17" r="6" fill="#fff"/></svg>`,
 });
 
