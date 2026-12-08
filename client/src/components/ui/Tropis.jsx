@@ -12,57 +12,110 @@ export function BatikBackdrop() {
   return <div aria-hidden className="batik-bg" />;
 }
 
-// Gelombang berulang (periodik) selebar 2x layar, supaya bisa digeser tanpa celah.
-const BACK_PERIOD = 720;
-const FRONT_PERIOD = 960;
-const wavePath = (y, amp, period, bottom) => {
-  let d = `M0 ${y} Q${period / 4} ${y - amp} ${period / 2} ${y}`;
-  for (let x = period; x <= 2880; x += period / 2) d += ` T${x} ${y}`;
-  return `${d} V${bottom} H0Z`;
-};
-const BACK_D = wavePath(60, 30, BACK_PERIOD, 120);
-const FRONT_D = wavePath(86, 22, FRONT_PERIOD, 120);
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Ombak dua lapis di dasar hero pasir. Saat halaman di-scroll ke bawah, kedua lapisan bergeser
- * pelan ke arah berlawanan (lapisan depan lebih cepat) seperti ombak bergulung.
- * variant "sea": lapisan depan menyatu dengan pita laut (`.sea-band`) di bawahnya (beranda).
- * variant "shore": lapisan depan menyatu dengan latar halaman (dasbor pelanggan).
- * Letakkan di dalam elemen `relative`. Diam bila prefers-reduced-motion.
+ * Nilai scroll yang "menyusul" pelan (lerp) lalu diteruskan ke `apply(cur)` tiap frame.
+ * Berhenti sendiri saat sudah diam; tidak berjalan bila prefers-reduced-motion.
  */
-export function TropicWave({ variant = 'sea', className = '' }) {
-  const backRef = useRef(null);
-  const frontRef = useRef(null);
-
+function useSmoothScroll(apply) {
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
   useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (reduceMotion()) return undefined;
     let target = window.scrollY;
     let cur = target;
     let raf = 0;
     const paint = () => {
-      cur += (target - cur) * 0.12; // menyusul pelan: lembut, tidak patah-patah
-      const back = -((cur * 0.35) % BACK_PERIOD);
-      const front = -(FRONT_PERIOD - ((cur * 0.6) % FRONT_PERIOD));
-      backRef.current?.setAttribute('transform', `translate(${back.toFixed(2)} 0)`);
-      frontRef.current?.setAttribute('transform', `translate(${front.toFixed(2)} 0)`);
-      raf = Math.abs(target - cur) > 0.3 ? requestAnimationFrame(paint) : 0;
+      cur += (target - cur) * 0.1; // lembut, tidak patah-patah
+      applyRef.current(cur);
+      raf = Math.abs(target - cur) > 0.2 ? requestAnimationFrame(paint) : 0;
     };
     const onScroll = () => {
       target = window.scrollY;
       if (!raf) raf = requestAnimationFrame(paint);
     };
-    paint();
+    applyRef.current(cur);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(raf);
     };
   }, []);
+}
+
+// Gelombang berulang (periodik) selebar 2x layar, supaya bisa digeser tanpa celah.
+const SPAN = 2880;
+const BACK_PERIOD = 720;
+const FRONT_PERIOD = 960;
+const crest = (y, amp, period) => {
+  let d = `M0 ${y} Q${period / 4} ${y - amp} ${period / 2} ${y}`;
+  for (let x = period; x <= SPAN; x += period / 2) d += ` T${x} ${y}`;
+  return d;
+};
+// Isi ombak dibuat lebih dalam dari kotak svg (V140) supaya tepi bawahnya selalu penuh.
+const BACK_D = `${crest(58, 34, BACK_PERIOD)} V140 H0Z`;
+const FRONT_D = `${crest(84, 26, FRONT_PERIOD)} V140 H0Z`;
+const BACK_FOAM = crest(58, 34, BACK_PERIOD);
+const FRONT_FOAM = crest(84, 26, FRONT_PERIOD);
+// Percikan air di atas puncak ombak depan (diulang tiap periode agar tetap mulus saat digeser).
+const SPRAY = [];
+for (let x0 = 0; x0 < SPAN; x0 += FRONT_PERIOD) {
+  SPRAY.push([x0 + 210, 64, 3.2], [x0 + 236, 58, 2], [x0 + 258, 66, 2.6], [x0 + 196, 56, 1.6], [x0 + 700, 92, 2.4], [x0 + 724, 86, 1.6]);
+}
+
+/**
+ * Ombak dua lapis dengan buih terkoyak & percikan. Saat halaman di-scroll, lapisan bergeser
+ * berlawanan arah (depan lebih cepat) sambil sedikit naik-turun, seperti ombak bergulung.
+ * Taruh TEPAT SETELAH hero (bukan di dalamnya): komponen membungkus diri dengan wadah setinggi 0
+ * sehingga ombak menutup dasar hero dan menumpuk 1px ke blok di bawahnya (tanpa garis celah).
+ * variant "sea": lapisan depan sewarna pita laut (`.sea-band`) di bawahnya (beranda).
+ * variant "shore": lapisan depan sewarna latar halaman (dasbor pelanggan).
+ */
+export function TropicWave({ variant = 'sea', className = '' }) {
+  const backRef = useRef(null);
+  const frontRef = useRef(null);
+
+  useSmoothScroll((cur) => {
+    const back = -((cur * 0.7) % BACK_PERIOD);
+    const front = -(FRONT_PERIOD - ((cur * 1.25) % FRONT_PERIOD));
+    const bobBack = Math.sin(cur / 140 + 1) * 4;
+    const bobFront = Math.sin(cur / 110) * 5;
+    backRef.current?.setAttribute('transform', `translate(${back.toFixed(2)} ${bobBack.toFixed(2)})`);
+    frontRef.current?.setAttribute('transform', `translate(${front.toFixed(2)} ${bobFront.toFixed(2)})`);
+  });
 
   return (
-    <svg aria-hidden viewBox="0 0 1440 120" preserveAspectRatio="none" className={`tropis-wave tropis-wave--${variant} pointer-events-none absolute inset-x-0 bottom-0 block h-12 w-full sm:h-16 lg:h-20 ${className}`}>
-      <path ref={backRef} className="tropis-wave-back" d={BACK_D} />
-      <path ref={frontRef} className="tropis-wave-front" d={FRONT_D} transform={`translate(${-FRONT_PERIOD} 0)`} />
-    </svg>
+    <div aria-hidden className="relative z-0 h-0">
+      <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className={`tropis-wave tropis-wave--${variant} pointer-events-none absolute inset-x-0 -bottom-px block h-12 w-full sm:h-16 lg:h-20 ${className}`}>
+        <g ref={backRef}>
+          <path className="tropis-wave-back" d={BACK_D} />
+          <path className="tropis-foam tropis-foam-back" d={BACK_FOAM} />
+        </g>
+        <g ref={frontRef} transform={`translate(${-FRONT_PERIOD} 0)`}>
+          <path className="tropis-wave-front" d={FRONT_D} />
+          <path className="tropis-foam tropis-foam-front" d={FRONT_FOAM} />
+          <g className="tropis-spray">
+            {SPRAY.map(([x, y, r]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />)}
+          </g>
+        </g>
+      </svg>
+    </div>
   );
+}
+
+/**
+ * Gradasi biru lembut di bawah pita laut, menyatu ke latar halaman. Makin panjang
+ * saat halaman di-scroll ke bawah. Taruh di dalam elemen `relative` (pita laut), di belakang konten.
+ */
+export function SeaFade() {
+  const ref = useRef(null);
+  useSmoothScroll((cur) => {
+    const p = Math.min(1, Math.max(0, cur / 320));
+    const el = ref.current;
+    if (!el) return;
+    // Hanya panjangnya yang berubah; bagian atas selalu pekat agar menyambung mulus dengan pita laut.
+    el.style.transform = `scaleY(${(0.45 + 0.95 * p).toFixed(3)})`;
+  });
+  return <div ref={ref} aria-hidden className="sea-fade" />;
 }

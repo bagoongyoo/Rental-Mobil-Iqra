@@ -486,9 +486,36 @@ dialog[open]::backdrop {
 .tropis-wave-front { fill: var(--color-sea-500); }
 .dark .tropis-wave-back { fill: var(--color-sea-800); }
 .dark .tropis-wave-front { fill: var(--color-sea-900); }
+/* Buih terkoyak di puncak ombak + percikan air */
+.tropis-foam { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tropis-foam-back { stroke: rgb(255 255 255 / 0.45); stroke-width: 1.5px; stroke-dasharray: 26 18 8 30; }
+.tropis-foam-front { stroke: rgb(255 255 255 / 0.8); stroke-width: 2.5px; stroke-dasharray: 46 12 14 9 5 24; }
+.tropis-spray { fill: rgb(255 255 255 / 0.75); }
+.dark .tropis-foam-back { stroke: rgb(173 224 218 / 0.22); }
+.dark .tropis-foam-front { stroke: rgb(173 224 218 / 0.4); }
+.dark .tropis-spray { fill: rgb(173 224 218 / 0.35); }
+/* Gradasi biru di bawah pita laut, menyatu ke latar (memanjang saat scroll, diatur dari JS) */
+.sea-fade {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 200px;
+  z-index: -1;
+  pointer-events: none;
+  transform-origin: top;
+  transform: scaleY(0.45);
+  /* kurva landai (ease-out) supaya tidak ada tepi yang terlihat */
+  background: linear-gradient(180deg, rgb(31 127 131) 0%, rgb(31 127 131 / 0.9) 10%, rgb(33 133 136 / 0.74) 22%, rgb(40 145 147 / 0.56) 35%, rgb(51 159 161 / 0.38) 48%, rgb(64 172 172 / 0.23) 62%, rgb(79 184 181 / 0.11) 77%, rgb(79 184 181 / 0.04) 90%, transparent 100%);
+}
+.dark .sea-fade {
+  background: linear-gradient(180deg, rgb(10 42 47) 0%, rgb(10 42 47 / 0.88) 12%, rgb(12 46 51 / 0.7) 25%, rgb(14 52 57 / 0.5) 40%, rgb(16 57 63 / 0.32) 55%, rgb(18 63 69 / 0.17) 70%, rgb(18 63 69 / 0.06) 85%, transparent 100%);
+}
 /* Varian pantai (dasbor pelanggan): ombak menyatu ke latar halaman */
 .tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-300); opacity: 0.55; }
 .tropis-wave--shore .tropis-wave-front { fill: var(--color-sand-50); }
+.tropis-wave--shore .tropis-foam-front { stroke: rgb(79 184 181 / 0.55); }
+.tropis-wave--shore .tropis-spray { fill: rgb(79 184 181 / 0.45); }
 .dark .tropis-wave--shore .tropis-wave-back { fill: var(--color-sea-800); opacity: 0.7; }
 .dark .tropis-wave--shore .tropis-wave-front { fill: var(--color-slate-950); }
 .sea-band { background: linear-gradient(180deg, var(--color-sea-500) 0%, var(--color-sea-600) 100%); }

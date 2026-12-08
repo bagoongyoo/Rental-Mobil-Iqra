@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BadgeCheck, ShieldCheck, Wrench, Wallet, Users, Briefcase, Cog, ChevronDown, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { listCarTypes } from '../../lib/adapters';
 import { dateStrWIB, formatIDR, wibToISO } from '../../lib/format';
-import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop, TropicWave } from '../../components/ui';
+import { Badge, CarCardSkeleton, CarImage, CarSvg, RatingBadge, InteractiveBackdrop, TropicWave, SeaFade } from '../../components/ui';
 import { useReviewSummary } from '../../lib/reviews';
 import { SearchForm } from './SearchForm';
 import { DEFAULT_CITY } from './palu';
@@ -137,11 +137,12 @@ export function HomePage() {
             <CarSvg category="SUV" color="#f98c5f" className="relative w-full drop-shadow-2xl" />
           </div>
         </div>
-        <TropicWave />
       </section>
+      <TropicWave />
 
-      {/* Pita laut tempat form pencarian */}
-      <div className="sea-band">
+      {/* Pita laut tempat form pencarian, lalu gradasi biru yang menyatu ke halaman */}
+      <div className="sea-band relative">
+        <SeaFade />
         <div className="relative z-10 mx-auto max-w-6xl px-4 pt-3 pb-10 sm:pt-4 lg:pb-12">
           <SearchForm onSubmit={(v) => navigate(`/cari?${toSearchParams(v)}`)} />
         </div>
