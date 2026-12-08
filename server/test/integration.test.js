@@ -311,6 +311,156 @@ describe('Status bersyarat & pembatalan', () => {
   });
 });
 
+describe('Lupa & ganti kata sandi (link sementara lewat email kantor)', () => {
+  async function freshCustomer() {
+    seq += 1;
+    const email = `lupa${seq}-${Date.now()}@contoh.test`;
+    const r = await call('/auth/register', { method: 'POST', body: { name: 'Pelanggan Lupa', email, password: 'Sewa2026aman', phone: '+62 812 2941 9850' } });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return { email, token: r.json.data.token, id: r.json.data.user.id };
+  }
+  const tokenOf = (devLink) => new URL(devLink).hash.replace('#token=', '');
+
+  test('email tidak terdaftar dan terdaftar mendapat jawaban yang sama; link sekali pakai', async () => {
+    const cust = await freshCustomer();
+    const unknown = await call('/account/forgot-password', { method: 'POST', body: { email: 'tidak-ada@contoh.test' } });
+    const known = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    assert.equal(unknown.status, 200);
+    assert.equal(known.status, 200);
+    assert.equal(unknown.json.message, known.json.message);
+    assert.equal(unknown.json.data.devLink, undefined);
+    assert.match(known.json.data.devLink, /^http:\/\/localhost:5173\/atur-ulang-sandi#token=[A-Za-z0-9_-]{43}$/);
+
+    const token = tokenOf(known.json.data.devLink);
+    const row = await prisma.passwordResetToken.findFirst({ where: { userId: cust.id } });
+    assert.notEqual(row.tokenHash, token, 'token asli tidak boleh tersimpan di database');
+
+    const check = await call('/account/reset-password/check', { method: 'POST', body: { token } });
+    assert.equal(check.status, 200, JSON.stringify(check.json));
+    assert.ok(!check.json.data.email.includes(cust.email.split('@')[0]), 'email disamarkan');
+
+    const ok = await call('/account/reset-password', { method: 'POST', body: { token, newPassword: 'BaruSekali2026' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const again = await call('/account/reset-password', { method: 'POST', body: { token, newPassword: 'LainLagi2026x' } });
+    assert.equal(again.status, 400);
+
+    await login(cust.email, 'BaruSekali2026');
+    const oldSession = await call('/account/delete-check', { token: cust.token });
+    assert.equal(oldSession.status, 401, 'sesi lama otomatis keluar');
+  });
+
+  test('minta link lagi < 2 menit tidak membuat link baru; link kedaluwarsa ditolak', async () => {
+    const cust = await freshCustomer();
+    const first = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    const second = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    assert.equal(second.status, 200);
+    assert.equal(second.json.data.devLink, undefined);
+    assert.equal(await prisma.passwordResetToken.count({ where: { userId: cust.id } }), 1);
+
+    await prisma.passwordResetToken.updateMany({ where: { userId: cust.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const expired = await call('/account/reset-password', { method: 'POST', body: { token: tokenOf(first.json.data.devLink), newPassword: 'BaruSekali2026' } });
+    assert.equal(expired.status, 400);
+    assert.equal(expired.json.details.token, 'invalid');
+  });
+
+  test('ganti kata sandi saat masuk memakai kata sandi lama (tanpa kode)', async () => {
+    const cust = await freshCustomer();
+    const wrong = await call('/account/password', { method: 'POST', token: cust.token, body: { oldPassword: 'Salah2026xx', newPassword: 'BaruSekali2026' } });
+    assert.equal(wrong.status, 400);
+    assert.ok(wrong.json.details.oldPassword);
+    const ok = await call('/account/password', { method: 'POST', token: cust.token, body: { oldPassword: 'Sewa2026aman', newPassword: 'BaruSekali2026' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.ok(ok.json.data.token);
+    await login(cust.email, 'BaruSekali2026');
+  });
+});
+
+describe('Lupa kata sandi: status email & cadangan di panel admin', () => {
+  async function freshCustomer() {
+    seq += 1;
+    const email = `cadangan${seq}-${Date.now()}@contoh.test`;
+    const r = await call('/auth/register', { method: 'POST', body: { name: 'Pelanggan Cadangan', email, password: 'Sewa2026aman', phone: '+62 812 2941 9851' } });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return { email, token: r.json.data.token, id: r.json.data.user.id };
+  }
+  const tokenOf = (link) => new URL(link).hash.replace('#token=', '');
+  /** Pengiriman email berjalan di latar belakang: tunggu sampai statusnya bukan PENDING lagi. */
+  async function emailStatusOf(userId) {
+    for (let i = 0; i < 100; i++) {
+      const row = await prisma.passwordResetToken.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } });
+      if (row && row.emailStatus !== 'PENDING') return row;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error('status email tidak berubah');
+  }
+
+  test('mode simulasi tercatat SIMULATED', async () => {
+    const cust = await freshCustomer();
+    await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+    assert.equal((await emailStatusOf(cust.id)).emailStatus, 'SIMULATED');
+  });
+
+  test('email gagal → FAILED di panel & dashboard; admin buat link baru → link lama hangus, link baru bisa dipakai', async () => {
+    const cust = await freshCustomer();
+    const saved = { OTP_EMAIL_MODE: process.env.OTP_EMAIL_MODE, SMTP_HOST: process.env.SMTP_HOST, SMTP_PORT: process.env.SMTP_PORT, SMTP_USER: process.env.SMTP_USER, SMTP_PASS: process.env.SMTP_PASS };
+    // Server SMTP yang tidak ada: koneksi langsung ditolak.
+    Object.assign(process.env, { OTP_EMAIL_MODE: 'smtp', SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'uji@contoh.test', SMTP_PASS: 'x' });
+    try {
+      const r = await call('/account/forgot-password', { method: 'POST', body: { email: cust.email } });
+      assert.equal(r.status, 200, 'peminta tetap mendapat jawaban yang sama');
+      assert.equal(r.json.data.devLink, undefined);
+      const row = await emailStatusOf(cust.id);
+      assert.equal(row.emailStatus, 'FAILED');
+      assert.ok(row.emailError);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+
+    const list = await call('/account/admin/reset-requests?status=FAILED', { token: adminToken });
+    assert.equal(list.status, 200, JSON.stringify(list.json));
+    const item = list.json.data.items.find((i) => i.user.id === cust.id);
+    assert.equal(item.state, 'ACTIVE');
+    assert.equal(item.emailStatus, 'FAILED');
+    assert.ok(list.json.data.failed24h >= 1);
+    const before = (await call('/dashboard', { token: adminToken })).json.data.todo.failedResetEmails;
+    assert.ok(before >= 1);
+
+    const made = await call('/account/admin/reset-link', { method: 'POST', token: adminToken, body: { userId: cust.id } });
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    assert.match(made.json.data.link, /^http:\/\/localhost:5173\/atur-ulang-sandi#token=[A-Za-z0-9_-]{43}$/);
+    const after = (await call('/dashboard', { token: adminToken })).json.data.todo.failedResetEmails;
+    assert.equal(after, before - 1, 'email gagal yang sudah diganti link admin tidak dihitung lagi');
+
+    const rows = await prisma.passwordResetToken.findMany({ where: { userId: cust.id }, orderBy: { createdAt: 'asc' } });
+    assert.ok(rows[0].revokedAt, 'link lama hangus');
+    assert.equal(rows[1].emailStatus, 'ADMIN');
+
+    const ok = await call('/account/reset-password', { method: 'POST', body: { token: tokenOf(made.json.data.link), newPassword: 'BaruSekali2026' } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const used = (await call('/account/admin/reset-requests', { token: adminToken })).json.data.items.filter((i) => i.user.id === cust.id);
+    assert.deepEqual(used.map((i) => i.state).sort(), ['REPLACED', 'USED']);
+  });
+
+  test('hanya admin; akun admin tidak bisa diatur ulang dari panel', async () => {
+    const cust = await freshCustomer();
+    assert.equal((await call('/account/admin/reset-requests', { token: cust.token })).status, 403);
+    assert.equal((await call('/account/admin/reset-link', { method: 'POST', token: cust.token, body: { userId: cust.id } })).status, 403);
+    const admin = await prisma.user.findUnique({ where: { email: 'admin@contoh.test' } });
+    assert.equal((await call('/account/admin/reset-link', { method: 'POST', token: adminToken, body: { userId: admin.id } })).status, 403);
+    assert.equal((await call('/account/admin/reset-link', { method: 'POST', token: adminToken, body: { userId: 99999999 } })).status, 404);
+  });
+
+  test('ganti kata sandi saat masuk membuat link yang tersisa hangus', async () => {
+    const cust = await freshCustomer();
+    // Lewat service langsung: endpoint publik dibatasi 10 permintaan/jam per IP, dan semua test memakai IP yang sama.
+    const { devLink: link } = await require('../src/modules/account/account.service').requestResetLink(await prisma.user.findUnique({ where: { id: cust.id } }), '127.0.0.1');
+    await call('/account/password', { method: 'POST', token: cust.token, body: { oldPassword: 'Sewa2026aman', newPassword: 'BaruSekali2026' } });
+    const res = await call('/account/reset-password', { method: 'POST', body: { token: tokenOf(link), newPassword: 'LainLagi2026x' } });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.details.token, 'invalid');
+  });
+});
+
 describe('Webhook Sumopod (QRIS)', () => {
   async function sumopodPayment(daysAhead) {
     const cust = await customer();

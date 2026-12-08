@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileCheck2, History, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
+import { Copy, FileCheck2, History, KeyRound, MailCheck, MailWarning, MessageCircle, Search, Trash2, UserPlus, UserRound, UserX, Users } from 'lucide-react';
 import { Badge, Button, EmptyState, ErrorNote, Field, Modal, Segmented, Spinner, errorText, toast, ListSkeleton, ErrorState, askConfirm } from '../../components/ui';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { EMAIL_PATTERN, NAME_PATTERN, cleanEmail, cleanName } from '../../lib/identity';
 import { PASSWORD_PATTERN } from '../../lib/password';
-import { formatDate, timeAgo } from '../../lib/format';
+import { formatDate, formatDateTime, formatTime, timeAgo } from '../../lib/format';
 import * as A from './adminApi';
 import { Chips, DocImage, PageHeader, statusKey } from './ui';
 
@@ -32,10 +32,11 @@ export function AdminUsersPage() {
             { value: 'drivers', label: t('admin.drivers'), count: todo.pendingDrivers },
             { value: 'customers', label: t('admin.customers') },
             { value: 'deleted', label: t('admin.deletedAccounts') },
+            { value: 'reset', label: t('admin.reset.tab'), count: todo.failedResetEmails },
           ]}
         />
       </div>
-      {tab === 'docs' ? <DocsTab /> : tab === 'drivers' ? <DriversTab /> : tab === 'deleted' ? <DeletedTab /> : <CustomersTab />}
+      {tab === 'docs' ? <DocsTab /> : tab === 'drivers' ? <DriversTab /> : tab === 'deleted' ? <DeletedTab /> : tab === 'reset' ? <ResetTab /> : <CustomersTab />}
     </div>
   );
 }
@@ -595,5 +596,152 @@ function DeletedTab() {
         </ul>
       )}
     </>
+  );
+}
+
+// ---------- Lupa kata sandi: status email kantor + link cadangan dari admin ----------
+
+const STATE_TONE = { ACTIVE: 'blue', USED: 'brand', REPLACED: 'slate', EXPIRED: 'slate' };
+const EMAIL_TONE = { SENT: 'brand', FAILED: 'red', SIMULATED: 'amber', ADMIN: 'violet', PENDING: 'slate' };
+const waLink = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(text)}`;
+
+function EmailHealth({ email }) {
+  const { t } = useTranslation();
+  if (!email) return null;
+  const simulate = email.mode !== 'smtp';
+  const bad = !simulate && email.ok === false;
+  const tone = bad ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200' : simulate ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200' : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200';
+  const Icon = bad || simulate ? MailWarning : MailCheck;
+  return (
+    <div className={`mb-3 flex items-start gap-3 rounded-xl border p-3 text-sm ${tone}`} role={bad ? 'alert' : undefined}>
+      <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {simulate ? t('admin.reset.emailSimulate') : bad ? t('admin.reset.emailBad') : email.ok ? t('admin.reset.emailOk', { to: email.recipient }) : t('admin.reset.emailUnknown', { to: email.recipient })}
+        </p>
+        {bad && <p className="mt-1">{email.hint}</p>}
+        {bad && <p className="mt-1 text-xs break-words opacity-80">{email.error}</p>}
+        {simulate && <p className="mt-1">{t('admin.reset.emailSimulateHint')}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ResetTab() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [filter, setFilter] = useState('ALL');
+  const [made, setMade] = useState(null);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['admin', 'reset-requests', filter],
+    queryFn: () => A.listResetRequests(filter === 'FAILED' ? 'FAILED' : undefined),
+    refetchInterval: 30_000,
+  });
+  const create = useMutation({
+    mutationFn: (userId) => A.createResetLink(userId),
+    onSuccess: (d) => {
+      setMade(d);
+      qc.invalidateQueries({ queryKey: ['admin', 'reset-requests'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+    },
+    onError: (e) => toast(errorText(e, t), 'error'),
+  });
+
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate-500">{t('admin.reset.hint')}</p>
+      <EmailHealth email={data?.email} />
+      <Segmented
+        className="mb-3"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'ALL', label: t('admin.reset.filterAll') },
+          { value: 'FAILED', label: data?.failed24h ? `${t('admin.reset.filterFailed')} (${data.failed24h})` : t('admin.reset.filterFailed') },
+        ]}
+      />
+      {isLoading ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorNote error={error} />
+      ) : data.items.length === 0 ? (
+        <div className="card"><EmptyState icon={KeyRound} title={filter === 'FAILED' ? t('admin.reset.noFailed') : t('admin.reset.empty')} /></div>
+      ) : (
+        <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+          {data.items.map((r) => {
+            const canMake = r.user.role !== 'ADMIN' && !r.user.deleted && r.user.isActive;
+            const needsAction = r.emailStatus === 'FAILED' && r.state === 'ACTIVE';
+            return (
+              <li key={r.id} className={`flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start ${needsAction ? 'bg-red-50/60 dark:bg-red-950/20' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                    <span className="truncate">{r.user.name}</span>
+                    <Badge>{t(`admin.reset.role.${r.user.role}`)}</Badge>
+                    {r.user.deleted && <Badge tone="red">{t('admin.deletedAccounts')}</Badge>}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">{r.user.email}{r.user.phone && ` · ${r.user.phone}`}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <span title={formatDateTime(r.createdAt)}>{timeAgo(r.createdAt)}</span>
+                    <Badge tone={STATE_TONE[r.state]}>{t(`admin.reset.state.${r.state}`)}</Badge>
+                    <Badge tone={EMAIL_TONE[r.emailStatus] || 'slate'}>{t(`admin.reset.email.${r.emailStatus}`, { defaultValue: r.emailStatus })}</Badge>
+                  </p>
+                  {r.emailStatus === 'FAILED' && r.emailError && <p className="mt-1 text-xs break-words text-red-700 dark:text-red-300">{r.emailError}</p>}
+                </div>
+                {canMake && (
+                  <Button size="sm" variant={needsAction ? 'primary' : 'secondary'} loading={create.isPending && create.variables === r.user.id} onClick={() => create.mutate(r.user.id)}>
+                    <KeyRound className="h-4 w-4" />
+                    {t('admin.reset.makeLink')}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <ResetLinkModal result={made} onClose={() => setMade(null)} />
+    </>
+  );
+}
+
+/** Link hanya tampil sekali di sini. Setelah ditutup, buat link baru bila perlu (link lama otomatis hangus). */
+function ResetLinkModal({ result, onClose }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  if (!result) return null;
+  const { user, link, expiresAt, ttlMin } = result;
+  const message = t('admin.reset.waText', { name: user.name, link, min: ttlMin });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      toast(t('admin.reset.copied'));
+    } catch {
+      /* clipboard diblokir: link bisa disalin manual dari kotak */
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={() => { setCopied(false); onClose(); }}
+      title={t('admin.reset.modalTitle', { name: user.name })}
+      footer={<Button variant="secondary" onClick={() => { setCopied(false); onClose(); }}>{t('admin.reset.close')}</Button>}
+    >
+      <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+        <li>{t('admin.reset.step1', { phone: user.phone || user.email })}</li>
+        <li>{t('admin.reset.step2', { min: ttlMin })}</li>
+      </ol>
+      <label className="mb-1 block text-xs font-semibold text-slate-500" htmlFor="reset-link">{t('admin.reset.linkLabel')}</label>
+      <input id="reset-link" className="input mb-2 font-mono text-xs" readOnly value={link} onFocus={(e) => e.target.select()} />
+      <p className="mb-3 text-xs text-slate-500">{t('admin.reset.expires', { time: formatTime(expiresAt) })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={copy}><Copy className="h-4 w-4" />{copied ? t('admin.reset.copied') : t('admin.reset.copy')}</Button>
+        {user.phone && (
+          <Button size="sm" variant="secondary" as="a" href={waLink(user.phone, message)} target="_blank" rel="noopener noreferrer">
+            <MessageCircle className="h-4 w-4" />{t('admin.reset.sendWa')}
+          </Button>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-slate-500">{t('admin.reset.onceNote')}</p>
+    </Modal>
   );
 }

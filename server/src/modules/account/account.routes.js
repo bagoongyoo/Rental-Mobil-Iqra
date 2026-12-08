@@ -1,24 +1,25 @@
 // Keamanan akun untuk semua peran (admin, pelanggan, driver):
-// GET    /api/account/otp-channels              publik  mode saluran kode (simulasi atau asli)
-// POST   /api/account/forgot-password/otp       publik  { email, channel }  jawaban selalu sama agar email tidak bisa ditebak
-// POST   /api/account/forgot-password/reset     publik  { email, code, newPassword }
-// POST   /api/account/password/otp              login   { channel }  kirim kode ganti kata sandi
-// POST   /api/account/password                  login   { code, newPassword }  balas token baru, perangkat lain keluar
-// GET    /api/account/delete-check              pelanggan  { canDelete, blocking[], pendingPayment }
-// DELETE /api/account                           pelanggan  { password, confirm: "HAPUS", reason? }  soft delete
+// POST   /api/account/forgot-password             publik  { email }  link sementara dikirim ke email KANTOR (RESET_LINK_RECIPIENT),
+//                                                          admin meneruskannya ke pemilik akun. Jawaban selalu sama agar email tidak bisa ditebak.
+// POST   /api/account/reset-password/check        publik  { token }  { name, email (disamarkan), expiresAt }
+// POST   /api/account/reset-password              publik  { token, newPassword }  link sekali pakai, perangkat lain keluar
+// POST   /api/account/password                    login   { oldPassword, newPassword }  balas token baru, perangkat lain keluar
+// GET    /api/account/delete-check                pelanggan  { canDelete, blocking[], pendingPayment }
+// DELETE /api/account                             pelanggan  { password, confirm: "HAPUS", reason? }  soft delete
+// GET    /api/account/admin/reset-requests         admin   riwayat lupa kata sandi 30 hari + status email kantor (SMTP)
+// POST   /api/account/admin/reset-link             admin   { userId }  buat link baru, ditampilkan SEKALI ke admin (tanpa email)
 // Admin menghapus akun pelanggan/driver lewat DELETE /api/users/:id (users.routes.js).
 const { Router } = require('express');
 const { z } = require('zod');
-const { requireAuth } = require('../../middleware/auth.middleware');
+const { requireAuth, requireRole } = require('../../middleware/auth.middleware');
 const { signToken, publicUserSelect } = require('../auth/auth.service');
-const { otpModes } = require('./notify');
 const svc = require('./account.service');
+const { smtpStatus } = require('./notify');
 const { zPassword, passwordProblem } = require('../../utils/password');
 
 const router = Router();
 const { httpError } = svc;
 
-const channel = z.enum(['EMAIL', 'WHATSAPP'], { message: 'Pilih email atau WhatsApp' });
 // Min. 8 karakter, huruf + angka, bukan kata sandi umum (utils/password).
 const newPassword = zPassword;
 
@@ -27,7 +28,7 @@ function assertPasswordForEmail(pw, userEmail) {
   const weak = passwordProblem(pw, { email: userEmail });
   if (weak) throw httpError(400, weak, { newPassword: weak });
 }
-const code = z.string().trim().regex(/^\d{6}$/, 'Kode berisi 6 angka');
+const token = z.string().trim().min(1, 'Link tidak lengkap');
 const email = z.string().trim().toLowerCase().email('Email tidak valid');
 
 /** Validasi body; pesan error per kolom dikirim di `details` supaya form bisa menandai kolomnya. */
@@ -49,59 +50,66 @@ function limitIp(req, max = 10, windowMs = 3600_000) {
   ipHits.set(req.ip, hits);
 }
 
-router.get('/otp-channels', (_req, res) => {
-  const m = otpModes();
-  res.json({ success: true, data: { EMAIL: { simulate: m.EMAIL === 'simulate' }, WHATSAPP: { simulate: m.WHATSAPP === 'simulate' } } });
-});
-
 // ---------- Lupa kata sandi (belum login) ----------
 
-const GENERIC_SENT = 'Jika email terdaftar, kode verifikasi sudah dikirim ke email atau WhatsApp akun tersebut.';
+const GENERIC_SENT =
+  'Permintaan terkirim ke admin Rental Mobil Iqra. Jika email terdaftar, admin akan menghubungi nomor HP atau email akun untuk mengirim link atur ulang kata sandi.';
 
-router.post('/forgot-password/otp', async (req, res) => {
+router.post('/forgot-password', async (req, res) => {
   limitIp(req);
-  const data = parse(z.object({ email, channel }), req.body);
+  const data = parse(z.object({ email }), req.body);
   const user = await svc.findActiveUserByEmail(data.email);
   // Jawaban sama untuk email terdaftar / tidak, supaya daftar email pengguna tidak bisa ditebak.
-  if (!user) {
-    return res.json({ success: true, message: GENERIC_SENT, data: { expiresInMin: svc.OTP_TTL_MIN, resendInSec: svc.OTP_RESEND_SEC } });
-  }
-  // WhatsApp dipilih tapi nomor kosong: tetap jawab umum agar tidak membocorkan isi profil.
-  if (data.channel === 'WHATSAPP' && !user.phone) {
-    return res.json({ success: true, message: GENERIC_SENT, data: { expiresInMin: svc.OTP_TTL_MIN, resendInSec: svc.OTP_RESEND_SEC } });
-  }
-  // Tujuan & saluran tidak ikut dibalas supaya jawaban sama persis dengan email yang tidak terdaftar.
-  const { sentTo: _hidden, channel: _ch, ...info } = await svc.issueOtp(user, 'RESET_PASSWORD', data.channel);
-  res.json({ success: true, message: GENERIC_SENT, data: info });
+  const base = { expiresInMin: svc.RESET_TTL_MIN };
+  if (!user) return res.json({ success: true, message: GENERIC_SENT, data: base });
+  const { devLink } = await svc.requestResetLink(user, req.ip);
+  res.json({ success: true, message: GENERIC_SENT, data: { ...base, ...(devLink ? { devLink } : {}) } });
 });
 
-router.post('/forgot-password/reset', async (req, res) => {
+router.post('/reset-password/check', async (req, res) => {
   limitIp(req, 30);
-  const data = parse(z.object({ email, code, newPassword }), req.body);
-  assertPasswordForEmail(data.newPassword, data.email);
-  const user = await svc.findActiveUserByEmail(data.email);
-  if (!user) throw httpError(400, 'Kode tidak berlaku atau sudah kedaluwarsa. Minta kode baru.', { code: 'Kode kedaluwarsa' });
-  await svc.consumeOtp(user.id, 'RESET_PASSWORD', data.code);
-  await svc.setPassword(user.id, data.newPassword);
+  const data = parse(z.object({ token }), req.body);
+  res.json({ success: true, data: await svc.checkResetToken(data.token) });
+});
+
+router.post('/reset-password', async (req, res) => {
+  limitIp(req, 30);
+  const data = parse(z.object({ token, newPassword }), req.body);
+  await svc.resetPasswordWithToken(data.token, data.newPassword, assertPasswordForEmail);
   res.json({ success: true, message: 'Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.' });
 });
 
 // ---------- Ganti kata sandi (sudah login) ----------
 
-router.post('/password/otp', requireAuth, async (req, res) => {
-  const data = parse(z.object({ channel }), req.body);
-  res.json({ success: true, data: await svc.issueOtp(req.user, 'CHANGE_PASSWORD', data.channel) });
-});
-
 router.post('/password', requireAuth, async (req, res) => {
-  const data = parse(z.object({ code, newPassword }), req.body);
+  const data = parse(z.object({ oldPassword: z.string().min(1, 'Masukkan kata sandi lama'), newPassword }), req.body);
+  try {
+    await svc.verifyOwnPassword(req.user.id, data.oldPassword);
+  } catch {
+    console.warn(`[security] ganti sandi: kata sandi lama salah user=${req.user.id}`);
+    throw httpError(400, 'Kata sandi lama salah.', { oldPassword: 'Kata sandi lama salah' });
+  }
   assertPasswordForEmail(data.newPassword, req.user.email);
   await svc.assertNewPasswordDiffers(req.user.id, data.newPassword);
-  await svc.consumeOtp(req.user.id, 'CHANGE_PASSWORD', data.code);
   const updated = await svc.setPassword(req.user.id, data.newPassword);
   const user = await svc.findUser(updated.id, publicUserSelect);
   // Perangkat lain otomatis keluar; perangkat ini dapat token baru.
   res.json({ success: true, message: 'Kata sandi berhasil diganti.', data: { token: signToken(updated), user } });
+});
+
+// ---------- Admin: tindak lanjut lupa kata sandi ----------
+// Cadangan bila email ke kantor gagal terkirim, atau pemilik akun menghubungi admin langsung.
+
+router.get('/admin/reset-requests', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  const failedOnly = req.query.status === 'FAILED';
+  const [items, failed24h] = await Promise.all([svc.adminListResetRequests({ failedOnly }), svc.countFailedResetEmails()]);
+  res.json({ success: true, data: { email: smtpStatus(), failed24h, items } });
+});
+
+router.post('/admin/reset-link', requireAuth, requireRole('ADMIN'), async (req, res) => {
+  const data = parse(z.object({ userId: z.coerce.number().int().positive('Akun tidak valid') }), req.body);
+  const result = await svc.adminCreateResetLink(req.user, data.userId);
+  res.json({ success: true, message: 'Link dibuat. Teruskan hanya ke pemilik akun.', data: result });
 });
 
 // ---------- Hapus akun sendiri (khusus pelanggan) ----------

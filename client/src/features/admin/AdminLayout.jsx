@@ -39,7 +39,7 @@ export function AdminLayout() {
     { to: '/admin/mobil', icon: CarFront, label: t('admin.nav.cars') },
     { to: '/admin/keuangan', icon: Wallet, label: t('admin.nav.finance') },
     { to: '/admin/perawatan', icon: Wrench, label: t('admin.nav.maintenance') },
-    { to: '/admin/pengguna', icon: Users, label: t('admin.nav.users'), count: (todo.pendingDocs || 0) + (todo.pendingDrivers || 0) },
+    { to: '/admin/pengguna', icon: Users, label: t('admin.nav.users'), count: (todo.pendingDocs || 0) + (todo.pendingDrivers || 0) + (todo.failedResetEmails || 0) },
     { to: '/admin/absen', icon: ScanFace, label: t('admin.nav.attendance'), count: todo.pendingAttendance },
     { to: '/admin/ulasan', icon: Star, label: t('admin.nav.reviews') },
     { to: '/admin/peta', icon: MapPinned, label: t('admin.nav.map') },
@@ -163,7 +163,7 @@ export function AdminMenuPage() {
   const links = [
     { to: '/admin/pembayaran', icon: CreditCard, label: t('admin.nav.payments'), sub: t('admin.menu.paymentsSub') },
     { to: '/admin/perawatan', icon: Wrench, label: t('admin.nav.maintenance'), sub: t('admin.menu.maintenanceSub') },
-    { to: '/admin/pengguna', icon: Users, label: t('admin.nav.users'), sub: t('admin.menu.usersSub'), count: (todo.pendingDocs || 0) + (todo.pendingDrivers || 0) },
+    { to: '/admin/pengguna', icon: Users, label: t('admin.nav.users'), sub: t('admin.menu.usersSub'), count: (todo.pendingDocs || 0) + (todo.pendingDrivers || 0) + (todo.failedResetEmails || 0) },
     { to: '/admin/absen', icon: ScanFace, label: t('admin.nav.attendance'), sub: t('admin.menu.attendanceSub'), count: todo.pendingAttendance || 0 },
     { to: '/admin/ulasan', icon: Star, label: t('admin.nav.reviews'), sub: t('admin.menu.reviewsSub') },
     { to: '/admin/peta', icon: MapPinned, label: t('admin.nav.map'), sub: t('admin.menu.mapSub') },

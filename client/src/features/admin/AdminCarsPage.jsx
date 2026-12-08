@@ -1,5 +1,5 @@
 // Master data mobil: tipe + harga sewa per paket, foto, dan unit (plat nomor).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { PLATE_PATTERN, PLATE_REGEX, formatPlate } from '../../lib/plate';
 import { toCarType } from '../../lib/adapters';
 import { compressImage } from '../../lib/compressImage';
 import * as A from './adminApi';
+import { ColorDot, UnitColorPicker, unitColorHex } from './unitColors';
 import { Group, MoneyInput, PageHeader } from './ui';
 
 const PRICE_FIELDS = [
@@ -283,11 +284,12 @@ function UnitsTab() {
           <Plus className="h-4 w-4" /> <span className="hidden sm:inline">{t('admin.addUnit')}</span>
         </Button>
       </div>
-      <div className="mb-3">
+      {/* Di HP layar sempit, filter status bisa digeser ke samping (tidak melebarkan halaman). */}
+      <div className="mb-3 overflow-x-auto">
         <Segmented
           value={status}
           onChange={setStatus}
-          className="w-full sm:w-auto"
+          className="w-max min-w-full sm:min-w-0"
           options={[{ value: '', label: `${t('admin.all')} ${units.data.length}` }, ...['AVAILABLE', 'RENTED', 'MAINTENANCE'].map((s) => ({ value: s, label: `${t(`unitState.${s}`)} ${count(s)}` }))]}
         />
       </div>
@@ -301,10 +303,13 @@ function UnitsTab() {
           {shown.map((u) => (
             <li key={u.id}>
               <button onClick={() => setEditing(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                <span className="rounded-md border-2 border-slate-800 bg-white px-2 py-0.5 font-mono text-sm font-bold tracking-wider text-slate-900 dark:border-slate-300 dark:bg-slate-950 dark:text-white">{u.plateNumber}</span>
+                <CarImage type={unitView(u)} className="aspect-[4/3] w-16 shrink-0 rounded-lg sm:w-20" sizes="80px" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{u.carType.name}</span>
-                  <span className="block truncate text-xs text-slate-500">{u.year} · {u.color}</span>
+                  <span className="inline-block rounded-md border-2 border-slate-800 bg-white px-1.5 py-px font-mono text-xs font-bold tracking-wider text-slate-900 sm:text-sm dark:border-slate-300 dark:bg-slate-950 dark:text-white">{u.plateNumber}</span>
+                  <span className="mt-0.5 block truncate text-sm font-semibold">{u.carType.name}</span>
+                  <span className="flex items-center gap-1.5 truncate text-xs text-slate-500">
+                    {u.year} · <ColorDot hex={unitColorHex(u)} /> {u.color}
+                  </span>
                 </span>
                 <Badge tone={UNIT_TONE[u.status]}>{t(`unitState.${u.status}`)}</Badge>
                 <Pencil className="h-4 w-4 text-slate-400" />
@@ -313,12 +318,18 @@ function UnitsTab() {
           ))}
         </ul>
       )}
-      {editing && <UnitForm unit={editing} types={types.data} onClose={() => setEditing(null)} />}
+      {editing && <UnitForm key={editing.id || 'new'} unit={editing} types={types.data} onClose={() => setEditing(null)} onSaved={setEditing} />}
     </>
   );
 }
 
-function UnitForm({ unit, types, onClose }) {
+/** Tampilan foto unit: foto unit sendiri, kalau belum ada foto tipenya (ilustrasi diberi warna unit). */
+function unitView(unit) {
+  const type = unit.carType || {};
+  return toCarType({ ...type, photoUrl: unit.photoUrl || type.photoUrl, color: unitColorHex(unit) || undefined });
+}
+
+function UnitForm({ unit, types, onClose, onSaved }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const isNew = !unit.id;
@@ -327,8 +338,12 @@ function UnitForm({ unit, types, onClose }) {
     carTypeId: unit.carTypeId || types[0]?.id,
     year: unit.year || new Date().getFullYear(),
     color: unit.color || '',
+    colorHex: unitColorHex(unit),
     status: unit.status || 'AVAILABLE',
   });
+  const [colorError, setColorError] = useState(null);
+  // Unit baru: foto dipilih dulu, lalu diunggah otomatis setelah unit tersimpan.
+  const [pendingPhoto, setPendingPhoto] = useState(null);
   useEffect(() => setForm((f) => ({ ...f, carTypeId: f.carTypeId || types[0]?.id })), [types]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }));
   const refresh = () => {
@@ -337,11 +352,23 @@ function UnitForm({ unit, types, onClose }) {
     qc.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
   };
   const save = useMutation({
-    mutationFn: () => A.saveUnit(unit.id, { ...form, year: Number(form.year) }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const saved = await A.saveUnit(unit.id, { ...form, color: form.color.trim(), year: Number(form.year) });
+      if (!isNew || !pendingPhoto) return { saved };
+      try {
+        return { saved: await A.uploadUnitPhoto(saved.id, await compressImage(pendingPhoto, { maxSize: 1400 })) };
+      } catch (photoError) {
+        return { saved, photoError };
+      }
+    },
+    onSuccess: ({ saved, photoError }) => {
       refresh();
       toast(t('common.saved'));
-      onClose();
+      if (photoError) {
+        // Unit sudah tersimpan, hanya fotonya yang gagal: form tetap terbuka untuk mencoba lagi.
+        toast(`${t('admin.unitPhotoFailed')} ${errorText(photoError, t)}`, 'error');
+        onSaved(saved);
+      } else onClose();
     },
   });
   const remove = useMutation({
@@ -376,6 +403,7 @@ function UnitForm({ unit, types, onClose }) {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          if (form.color.trim().length < 2) return setColorError(t('admin.chooseColor'));
           if (PLATE_REGEX.test(form.plateNumber)) save.mutate();
         }}
       >
@@ -399,18 +427,108 @@ function UnitForm({ unit, types, onClose }) {
         <Group label={t('admin.type')}>
           <Select value={form.carTypeId} onChange={set('carTypeId')} options={types.map((ty) => ({ value: ty.id, label: ty.name }))} aria-label={t('admin.type')} />
         </Group>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('admin.year')}>
-            <input className="input" type="number" inputMode="numeric" min={1990} max={new Date().getFullYear() + 1} value={form.year} onChange={set('year')} required />
-          </Field>
-          <Field label={t('admin.color')}>
-            <input className="input" value={form.color} onChange={set('color')} placeholder="Putih" required maxLength={30} />
-          </Field>
-        </div>
+        <Field label={t('admin.year')} className="max-w-[10rem]">
+          <input className="input" type="number" inputMode="numeric" min={1990} max={new Date().getFullYear() + 1} value={form.year} onChange={set('year')} required />
+        </Field>
+        <UnitColorPicker
+          value={{ color: form.color, colorHex: form.colorHex }}
+          onChange={(c) => {
+            setColorError(null);
+            setForm((f) => ({ ...f, ...c }));
+          }}
+          error={colorError}
+        />
         <Group label={t('admin.unitStatus')} hint={t('admin.unitStatusHint')}>
           <Segmented value={form.status} onChange={set('status')} className="w-full" options={['AVAILABLE', 'RENTED', 'MAINTENANCE'].map((s) => ({ value: s, label: t(`unitState.${s}`) }))} />
         </Group>
       </form>
+      {/* Foto di luar <form>: tombolnya tidak boleh ikut menyimpan form. */}
+      <div className="mt-4">
+        <p className="field-label">{t('admin.unitPhoto')}</p>
+        <UnitPhoto
+          unit={unit}
+          view={unitView({ ...unit, ...form, carType: types.find((ty) => ty.id === Number(form.carTypeId)) || unit.carType })}
+          pending={pendingPhoto}
+          onPick={setPendingPhoto}
+          onChanged={onSaved}
+        />
+      </div>
     </Modal>
+  );
+}
+
+/**
+ * Foto unit. Unit lama: foto langsung diunggah / dihapus.
+ * Unit baru (belum punya id): foto hanya dipilih dan dipratinjau, lalu diunggah saat Simpan.
+ */
+function UnitPhoto({ unit, view, pending, onPick, onChanged }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const input = useRef(null);
+  const isNew = !unit.id;
+  const preview = useMemo(() => (pending ? URL.createObjectURL(pending) : null), [pending]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+
+  const done = (msg) => (next) => {
+    qc.invalidateQueries({ queryKey: ['admin', 'units'] });
+    onChanged(next);
+    toast(msg);
+  };
+  const upload = useMutation({
+    mutationFn: async (file) => A.uploadUnitPhoto(unit.id, await compressImage(file, { maxSize: 1400 })),
+    onSuccess: done(t('admin.photoUploaded')),
+    onError: (e) => toast(errorText(e, t), 'error'),
+  });
+  const remove = useMutation({
+    mutationFn: () => A.deleteUnitPhoto(unit.id),
+    onSuccess: done(t('admin.photoRemoved')),
+    onError: (e) => toast(errorText(e, t), 'error'),
+  });
+
+  const hasPhoto = isNew ? Boolean(pending) : Boolean(unit.photoUrl);
+  const hint = isNew ? (pending ? t('admin.unitPhotoPendingHint') : t('admin.unitPhotoNewHint')) : unit.photoUrl ? t('admin.unitPhotoOwnHint') : t('admin.unitPhotoTypeHint');
+  const pick = (file) => {
+    if (!file) return;
+    if (isNew) onPick(file);
+    else upload.mutate(file);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {preview ? (
+        <img src={preview} alt="" className="aspect-[16/9] w-full rounded-xl object-cover sm:w-48" />
+      ) : (
+        <CarImage type={view} className="aspect-[16/9] w-full rounded-xl sm:w-48" />
+      )}
+      <div className="flex-1">
+        <p className="text-sm text-slate-500">{hint}</p>
+        <div className="mt-2 flex gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              pick(e.target.files[0]);
+              e.target.value = ''; // supaya file yang sama bisa dipilih lagi
+            }}
+          />
+          <Button type="button" size="sm" variant="soft" loading={upload.isPending} onClick={() => input.current.click()}>
+            <ImagePlus className="h-4 w-4" /> {hasPhoto ? t('admin.replacePhoto') : t('admin.uploadPhoto')}
+          </Button>
+          {hasPhoto && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              loading={remove.isPending}
+              onClick={() => (isNew ? onPick(null) : askConfirm(t('admin.confirmRemoveUnitPhoto'), { tone: 'danger', confirmLabel: t('common.delete') }).then((ok) => ok && remove.mutate()))}
+            >
+              {t('admin.removePhoto')}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

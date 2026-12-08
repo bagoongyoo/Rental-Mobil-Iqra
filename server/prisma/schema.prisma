@@ -119,6 +119,7 @@ model User {
   driverOrders      Order[]             @relation("DriverOrders")
   locationLogs      DriverLocationLog[]
   otpCodes          OtpCode[]
+  resetTokens       PasswordResetToken[]
   attendances       DriverAttendance[]  @relation("DriverAttendances")
   attendanceReviews DriverAttendance[]  @relation("AttendanceReviews")
   reviewsWritten    Review[]            @relation("CustomerReviews")
@@ -130,16 +131,13 @@ model User {
 
 enum OtpChannel {
   EMAIL
-  WHATSAPP
 }
 
 enum OtpPurpose {
-  CHANGE_PASSWORD
-  RESET_PASSWORD
   ADMIN_LOGIN // verifikasi dua langkah (2FA) saat admin masuk, kode dikirim ke email admin
 }
 
-/// Kode verifikasi 6 angka untuk ganti / lupa kata sandi dan 2FA login admin. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
+/// Kode 6 angka untuk 2FA login admin. Disimpan sebagai hash, berlaku 10 menit, maks. 5x salah.
 model OtpCode {
   id          Int        @id @default(autoincrement())
   userId      Int
@@ -156,6 +154,33 @@ model OtpCode {
 
   @@index([userId, purpose, createdAt])
   @@map("otp_codes")
+}
+
+/// Link sementara atur ulang kata sandi (lupa kata sandi). Link dikirim ke email kantor (RESET_LINK_RECIPIENT),
+/// admin meneruskannya ke pemilik akun. Yang disimpan hanya hash token, sekali pakai, berlaku 30 menit.
+model PasswordResetToken {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  tokenHash   String    @unique @db.VarChar(64)
+  expiresAt   DateTime
+  /// Dipakai untuk mengganti kata sandi
+  usedAt      DateTime?
+  /// Hangus tanpa dipakai: diganti link yang lebih baru, atau kata sandi sudah diganti lewat cara lain
+  revokedAt   DateTime?
+  requestIp   String?   @db.VarChar(64)
+  /// Nasib email ke kantor: PENDING | SENT | FAILED | SIMULATED, atau ADMIN bila link dibuat admin dari panel
+  /// (tidak dikirim lewat email, ditampilkan sekali ke admin). FAILED tampil di panel admin supaya tetap ditindaklanjuti.
+  emailStatus String    @default("PENDING") @db.VarChar(12)
+  emailError  String?   @db.VarChar(255)
+  /// Admin yang membuat link dari panel (null = diminta sendiri lewat halaman lupa kata sandi)
+  createdById Int?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("password_reset_tokens")
 }
 
 model CarType {
@@ -189,6 +214,8 @@ model CarUnit {
   carTypeId   Int
   year        Int
   color       String
+  colorHex    String?       @db.VarChar(7) // kode warna "#rrggbb" untuk bulatan warna di panel admin
+  photoUrl    String? // foto unit (opsional); bila kosong panel admin memakai foto tipe
   status      CarUnitStatus @default(AVAILABLE)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

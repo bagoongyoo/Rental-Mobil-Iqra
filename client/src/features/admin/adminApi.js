@@ -19,6 +19,12 @@ export const deleteTypePhoto = (id) => data(api(`/cars/types/${id}/photo`, { met
 export const listUnits = (query) => data(api('/cars/units', { query }));
 export const saveUnit = (id, body) => data(api(id ? `/cars/units/${id}` : '/cars/units', { method: id ? 'PUT' : 'POST', body }));
 export const deleteUnit = (id) => api(`/cars/units/${id}`, { method: 'DELETE' });
+export function uploadUnitPhoto(id, file) {
+  const form = new FormData();
+  form.append('photo', file);
+  return data(api(`/cars/units/${id}/photo`, { method: 'POST', body: form }));
+}
+export const deleteUnitPhoto = (id) => data(api(`/cars/units/${id}/photo`, { method: 'DELETE' }));
 
 // Pesanan (modul Dev 3)
 export const listOrders = (query) => data(api('/orders', { query }));
@@ -75,6 +81,10 @@ export const listUsers = (query) => data(api('/users', { query }));
 export const setUserActive = (id, isActive) => data(api(`/users/${id}/status`, { method: 'PATCH', body: { isActive } }));
 export const deleteUser = (id, reason) => data(api(`/users/${id}`, { method: 'DELETE', body: { reason: reason || undefined } }));
 export const listDeletedUsers = (q) => data(api('/users', { query: { deleted: 1, q } }));
+
+// Lupa kata sandi: riwayat permintaan, status email kantor, dan link cadangan dari admin
+export const listResetRequests = (status) => data(api('/account/admin/reset-requests', { query: { status } }));
+export const createResetLink = (userId) => data(api('/account/admin/reset-link', { method: 'POST', body: { userId } }));
 export const createDriver = (body) => data(api('/users/drivers', { method: 'POST', body }));
 export const listDocuments = (status = 'PENDING') => data(api('/documents', { query: { status } }));
 export const reviewDocument = (id, body) => data(api(`/documents/${id}/review`, { method: 'PATCH', body }));

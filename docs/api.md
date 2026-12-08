@@ -45,7 +45,8 @@ Batas percobaan: login gagal 10× per 15 menit per IP+email, pendaftaran 10/jam 
 | DELETE | `/users/:id` | admin | `{ reason? }` hapus akun pelanggan/driver (soft delete). 409 + `details.blocking` jika ada pesanan aktif |
 | POST/PUT/DELETE | `/cars/types[/:id]` | admin | CRUD tipe + harga per paket (hapus ditolak jika masih punya unit/riwayat pesanan) |
 | POST/DELETE | `/cars/types/:id/photo` | admin | multipart `photo` → WebP, menggantikan foto lama / hapus foto |
-| GET/POST/PUT/DELETE | `/cars/units[/:id]` | admin | CRUD unit (plat `DN 1234 AB`), `?carTypeId&status&q` |
+| GET/POST/PUT/DELETE | `/cars/units[/:id]` | admin | CRUD unit (plat `DN 1234 AB`, `color` nama warna, `colorHex` opsional `#rrggbb`), `?carTypeId&status&q` |
+| POST/DELETE | `/cars/units/:id/photo` | admin | foto unit: multipart `photo` → WebP, menggantikan foto lama / hapus foto (tanpa foto, panel admin memakai foto tipe) |
 | PATCH | `/cars/units/:id/status` | admin | `{ status: AVAILABLE\|RENTED\|MAINTENANCE }` |
 | GET | `/orders?status&q`, `/orders/:id` | admin | daftar & detail + opsi unit/driver yang bebas |
 | POST | `/orders/:id/assign` | admin | `{ unitId, driverId }` → Dikonfirmasi |
@@ -126,20 +127,26 @@ Keuangan otomatis: pembayaran lunas → pemasukan "Sewa Mobil"; status `REFUNDED
 
 | Metode | Path | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/account/otp-channels` | publik | mode saluran kode (simulasi atau asli) |
-| POST | `/account/forgot-password/otp` | publik | `{ email, channel: EMAIL\|WHATSAPP }`, jawaban selalu sama agar email tidak bisa ditebak |
-| POST | `/account/forgot-password/reset` | publik | `{ email, code, newPassword }` |
-| POST | `/account/password/otp` | login | kirim kode ganti kata sandi `{ channel }` |
-| POST | `/account/password` | login | `{ code, newPassword }`, balas token baru (token lama di perangkat lain tidak berlaku) |
+| POST | `/account/forgot-password` | publik | `{ email }`. Link sementara dikirim ke **email kantor** (`RESET_LINK_RECIPIENT`), bukan ke pemilik akun. Jawaban selalu sama agar email tidak bisa ditebak |
+| POST | `/account/reset-password/check` | publik | `{ token }` → `{ name, email (disamarkan), expiresAt }` |
+| POST | `/account/reset-password` | publik | `{ token, newPassword }`, link sekali pakai, perangkat lain otomatis keluar |
+| POST | `/account/password` | login | `{ oldPassword, newPassword }`, balas token baru (token lama di perangkat lain tidak berlaku) |
 | GET | `/account/delete-check` | pelanggan | `{ canDelete, blocking[], pendingPayment }` |
 | DELETE | `/account` | pelanggan | `{ password, confirm: "HAPUS", reason? }`, soft delete |
+| GET | `/account/admin/reset-requests?status=FAILED` | admin | Riwayat lupa kata sandi 30 hari: `{ email: { mode, recipient, ok, error?, hint? }, failed24h, items[] }`. Tiap item: `state` (ACTIVE/USED/REPLACED/EXPIRED), `emailStatus` (SENT/FAILED/SIMULATED/ADMIN/PENDING), `emailError`, `user` |
+| POST | `/account/admin/reset-link` | admin | `{ userId }` (pelanggan/driver, bukan admin). Link baru **ditampilkan sekali ke admin**, tidak dikirim email; link lama akun itu hangus. Cadangan bila email ke kantor gagal |
 
 Kata sandi baru minimal 8 karakter (sama dengan pendaftaran).
 
 Admin menghapus akun pelanggan/driver lewat `DELETE /api/users/:id`; daftar akun terhapus di `GET /api/users?deleted=1`.
 Token JWT membawa klaim `pwd` (versi kata sandi). Setiap request dicek ulang ke database: akun terhapus, diblokir, atau token sebelum ganti kata sandi langsung ditolak.
-Saluran kode diatur di `server/.env`: `OTP_EMAIL_MODE=simulate|smtp`, `OTP_WHATSAPP_MODE=simulate|fonnte` (+ `FONNTE_TOKEN`). Mode simulasi mencetak kode di terminal server.
-Kode: 6 angka, berlaku 10 menit, maks. 5x salah, kirim ulang tiap 60 detik, maks. 5 kode per jam. Saat mode simulasi (di luar production) respons berisi `devCode`.
+Lupa kata sandi tidak memakai kode OTP. Alurnya:
+1. Pengguna mengisi email di `/lupa-sandi`.
+2. Server membuat token acak (yang disimpan hanya hash SHA-256-nya), berlaku `RESET_LINK_TTL_MIN` menit (bawaan 30), sekali pakai. Link lama otomatis hangus.
+3. Link `CLIENT_URL/atur-ulang-sandi#token=...` dikirim ke email kantor `RESET_LINK_RECIPIENT` (bawaan `iqrarentcarr@gmail.com`) bersama nama, peran, email, dan no. HP akun.
+4. Admin memastikan orangnya (hubungi nomor/email akun), lalu meneruskan link ke pemilik akun.
+Batas: 1 link per 2 menit dan maks. 3 link per jam per akun. Email dikirim lewat SMTP bila `OTP_EMAIL_MODE=smtp`. Mode simulasi mencetak link di terminal server, dan di luar production respons berisi `devLink`.
+Kode OTP 6 angka sekarang hanya dipakai untuk 2FA login admin.
 
 ## Rating & ulasan (`/api/reviews`)
 
