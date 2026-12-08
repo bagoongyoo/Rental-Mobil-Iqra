@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { History, ListChecks, LogOut, ScanFace, UserRound } from 'lucide-react';
-import { ErrorBoundary, InteractiveBackdrop, LangToggle, Logo, SlidingIndicator, Spinner, ThemeToggle, TropicBand } from '../../components/ui';
+import { ErrorBoundary, InteractiveBackdrop, LangToggle, Logo, SlidingIndicator, Spinner, ThemeToggle, TropicBand, BatikBackdrop } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { disconnectSocket } from '../../lib/socket';
 import './driverTheme.css';
@@ -68,6 +68,7 @@ export function DriverLayout() {
   return (
     <div className="driver-theme relative isolate min-h-dvh bg-[#FDF8EA] text-[#13261D] md:flex dark:bg-[#0B140F] dark:text-[#F9F3E3]">
       {/* Latar beranimasi di belakang konten, mengikuti kursor / gulir */}
+      <BatikBackdrop />
       <InteractiveBackdrop variant="page" />
       {/* Sidebar layar lebar (hanya saat sudah masuk sebagai driver) */}
       {isDriver && (
