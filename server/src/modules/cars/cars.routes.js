@@ -1,6 +1,6 @@
 // Master data mobil (Dev 1).
 // Publik : GET /types, GET /types/:id, GET /photos/:file
-// Admin  : CRUD tipe, foto tipe, CRUD unit, ubah status unit
+// Admin  : CRUD tipe, foto tipe, CRUD unit, foto unit, ubah status unit
 const { Router } = require('express');
 const multer = require('multer');
 const controller = require('./cars.controller');
@@ -34,5 +34,7 @@ router.post('/units', adminOnly, controller.createUnit);
 router.put('/units/:id', adminOnly, controller.updateUnit);
 router.patch('/units/:id/status', adminOnly, controller.setUnitStatus);
 router.delete('/units/:id', adminOnly, controller.deleteUnit);
+router.post('/units/:id/photo', adminOnly, upload.single('photo'), controller.uploadUnitPhoto);
+router.delete('/units/:id/photo', adminOnly, controller.deleteUnitPhoto);
 
 module.exports = router;

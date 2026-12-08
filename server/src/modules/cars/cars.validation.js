@@ -52,6 +52,13 @@ const carUnitFields = {
   carTypeId: z.coerce.number().int().positive('Tipe mobil wajib dipilih'),
   year: z.coerce.number().int().min(1990, 'Tahun minimal 1990').max(thisYear + 1, `Tahun maksimal ${thisYear + 1}`),
   color: z.string().trim().min(2, 'Warna minimal 2 karakter').max(30),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Kode warna tidak valid (contoh: #ffffff)')
+    .transform((v) => v.toLowerCase())
+    .nullable()
+    .optional(),
   status: unitStatus,
 };
 

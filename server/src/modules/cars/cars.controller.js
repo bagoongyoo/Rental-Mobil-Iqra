@@ -99,6 +99,16 @@ async function deleteUnit(req, res) {
   res.json({ success: true, message: 'Unit mobil dihapus.' });
 }
 
+async function uploadUnitPhoto(req, res) {
+  const unit = await carsService.setCarUnitPhoto(req.params.id, req.file?.buffer);
+  res.json({ success: true, message: 'Foto unit diperbarui.', data: unit });
+}
+
+async function deleteUnitPhoto(req, res) {
+  const unit = await carsService.deleteCarUnitPhoto(req.params.id);
+  res.json({ success: true, message: 'Foto unit dihapus.', data: unit });
+}
+
 module.exports = {
   listTypes,
   getType,
@@ -113,5 +123,7 @@ module.exports = {
   createUnit,
   updateUnit,
   setUnitStatus,
+  uploadUnitPhoto,
+  deleteUnitPhoto,
   deleteUnit,
 };
