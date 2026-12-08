@@ -98,8 +98,8 @@ export function DashboardPage() {
             ))}
           </dl>
         </div>
-        <TropicWave variant="shore" />
       </section>
+      <TropicWave variant="shore" />
 
       <div className="relative mx-auto -mt-10 max-w-5xl px-4">
         {isLoading && <DashboardSkeleton />}
