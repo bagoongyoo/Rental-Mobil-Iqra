@@ -3,8 +3,13 @@
 // Halaman 1: invoice. Halaman 2–3: perjanjian sewa (hanya bila pesanan sudah dibayar).
 // CATATAN: teks perjanjian adalah draf standar, minta klien/ahli hukum meninjau sebelum dipakai resmi.
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const PDFDocument = require('pdfkit');
 const { siteInfo } = require('../site/site.service');
+
+const LOGO_PATH = path.join(__dirname, '../../../assets/logo-wordmark-light.png');
+const HAS_LOGO = fs.existsSync(LOGO_PATH);
 
 const BRAND = '#0b6b55';
 const INK = '#0f172a';
@@ -96,12 +101,17 @@ function renderInvoicePdf(order, stream) {
 
   const header = (title, subtitle) => {
     doc.rect(0, 0, doc.page.width, 6).fill(BRAND);
-    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(site.name, left, 34, { width: width / 2 });
-    doc.fillColor(MUTED).font('Helvetica').fontSize(8.5);
     const contact = [site.address, site.whatsapp ? `WhatsApp +${site.whatsapp}` : '', site.email].filter(Boolean);
-    doc.text(contact.length ? contact.join('\n') : 'Rental mobil dengan & tanpa driver', left, doc.y + 2, { width: width / 2 });
+    const contactText = contact.length ? contact.join('\n') : 'Rental mobil dengan & tanpa driver';
+    if (HAS_LOGO) {
+      doc.image(LOGO_PATH, left, 26, { height: 28 });
+      doc.fillColor(MUTED).font('Helvetica').fontSize(8.5).text(contactText, left, 60, { width: width / 2 });
+    } else {
+      doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(18).text(site.name, left, 34, { width: width / 2 });
+      doc.fillColor(MUTED).font('Helvetica').fontSize(8.5).text(contactText, left, doc.y + 2, { width: width / 2 });
+    }
     const yAfterBrand = doc.y;
-    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text(title, left + width / 2, 34, { width: width / 2, align: 'right' });
+    doc.fillColor(INK).font('Helvetica-Bold').fontSize(20).text(title, left + width / 2, 30, { width: width / 2, align: 'right' });
     doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(subtitle, left + width / 2, doc.y + 2, { width: width / 2, align: 'right' });
     const y = Math.max(yAfterBrand, doc.y) + 14;
     doc.moveTo(left, y).lineTo(right, y).strokeColor(LINE).lineWidth(1).stroke();

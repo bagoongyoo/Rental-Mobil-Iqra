@@ -65,8 +65,8 @@ export function AdminLayout() {
       {/* Sidebar layar lebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex dark:border-slate-800 dark:bg-slate-950">
         <TropicBand />
-        <div className="flex h-16 items-center px-4">
-          <Logo to="/admin" small />
+        <div className="flex h-16 items-center justify-center px-4">
+          <Logo to="/admin" />
         </div>
         <nav ref={sideRef} className="relative flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
           {/* Latar menu aktif bergeser ke menu yang dibuka */}
