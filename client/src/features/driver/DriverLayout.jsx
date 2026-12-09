@@ -74,9 +74,9 @@ export function DriverLayout() {
       {isDriver && (
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-[#EAE3D4] bg-white md:flex dark:border-white/[0.08] dark:bg-[#111A15]">
           <TropicBand />
-          <div className="flex min-h-16 flex-wrap content-center items-center gap-x-2 gap-y-1 px-5 py-2">
-            <Logo to="/driver" small />
-            <span className="rounded-full border border-[#E0D8C5] bg-[#F5EFDF] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#1B4B35] uppercase dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17]">
+          <div className="flex min-h-16 items-center justify-center gap-2 px-4 py-2">
+            <Logo to="/driver" imgClassName="h-8 w-auto" />
+            <span className="shrink-0 rounded-full border border-[#E0D8C5] bg-[#F5EFDF] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#1B4B35] uppercase dark:border-transparent dark:bg-[#E5DECD] dark:text-[#121C17]">
               Driver
             </span>
           </div>
