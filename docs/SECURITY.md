@@ -40,7 +40,7 @@ Syarat:
 - SMTP harus diisi. Untuk Gmail pakai App Password: Akun Google → Keamanan → Verifikasi 2 Langkah → Sandi aplikasi.
 
 **Darurat** (SMTP mati dan admin tidak bisa masuk):
-1. Isi `ADMIN_2FA=off` di `.env`, lalu jalankan `docker compose up -d`.
+1. Isi `ADMIN_2FA=off` di Coolify → Environment Variables, lalu tekan **Redeploy**.
 2. Perbaiki SMTP.
 3. Kembalikan ke `ADMIN_2FA=email`.
 
@@ -88,7 +88,7 @@ Teruji: 30 pemesanan serentak untuk stok 1 menghasilkan tepat 1 pesanan (sebelum
 
 ## 3. Data pribadi
 
-- Semua lalu lintas melalui HTTPS (Caddy). HSTS memaksa browser selalu memakai HTTPS.
+- Semua lalu lintas melalui HTTPS (Traefik di Coolify). HSTS memaksa browser selalu memakai HTTPS.
 - Foto yang diunggah diproses ulang menjadi WebP. File yang bukan gambar ditolak, dan metadata foto (termasuk lokasi GPS di EXIF) ikut terbuang.
 - Batas ukuran file foto 5 MB (foto kondisi 1 MB), dan data formulir 200 KB.
 - Log server menyamarkan email (`bu***@gmail.com`) dan tidak mencatat kata sandi atau token.
@@ -118,18 +118,18 @@ Teruji: 30 pemesanan serentak untuk stok 1 menghasilkan tepat 1 pesanan (sebelum
 
 ## 6. Log keamanan
 
-Cari di `docker compose logs app | grep "\[security\]"`:
+Cari `[security]` di Coolify → **Logs** service `app` (atau di VPS: `docker logs app-<uuid> 2>&1 | grep "\[security\]"`):
 
 - `login-gagal ... ip=... email=bu***@...` muncul tiap kali login gagal;
 - `rate-limit ...` muncul saat batas percobaan tercapai. Kalau sering muncul dari satu IP, itu tanda serangan tebak kata sandi.
 
 ## 7. Yang harus dijaga tim (operasional)
 
-1. **Jangan pernah membagikan isi `.env`** (JWT_SECRET, password database, kunci Midtrans, SMTP). Bila bocor, ganti `JWT_SECRET`: semua pengguna otomatis keluar dan perlu masuk lagi.
+1. **Jangan pernah membagikan isi `.env` / Environment Variables Coolify** (JWT_SECRET, password database, kunci Midtrans, SMTP). Bila bocor, ganti `JWT_SECRET`: semua pengguna otomatis keluar dan perlu masuk lagi.
 2. **Ganti password admin bawaan** dan pakai kata sandi unik yang panjang. Jangan memakai akun admin bersama-sama; buat satu akun admin per orang bila perlu.
-3. **Update rutin:** `git pull && docker compose up -d --build` minimal sebulan sekali, dan jalankan `npm audit` sebelum rilis.
+3. **Update rutin:** redeploy dari `main` terbaru di Coolify minimal sebulan sekali, dan jalankan `npm audit` sebelum rilis.
 4. **Backup harian aktif** (`scripts/backup.sh`) dan salin ke luar server. Uji pemulihan sesekali.
-5. **Server:** login SSH dengan kunci (bukan password), firewall hanya membuka port 22, 80, dan 443, dan aktifkan update keamanan otomatis Ubuntu (`unattended-upgrades`).
+5. **Server:** login SSH dengan kunci (bukan password), firewall hanya membuka port 22, 80, dan 443 (dashboard Coolify dibuka lewat domain HTTPS-nya, bukan port 8000), dan aktifkan update keamanan otomatis Ubuntu (`unattended-upgrades`).
 6. **Bila curiga dibobol:**
    1. ganti `JWT_SECRET` dan password admin;
    2. periksa log `[security]`;

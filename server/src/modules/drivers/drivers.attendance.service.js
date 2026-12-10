@@ -18,6 +18,8 @@ const { httpError } = require('../../utils/httpError');
 const { isValidCoord } = require('../../utils/orderAccess');
 const { getIO } = require('../../sockets');
 const { assertActiveApprovedDriver } = require('./drivers.shared');
+// Titik pool & radius dari server/.env (POOL_*, PICKUP_RADIUS_METERS). Ini yang dipakai menolak / menerima.
+const { getAttendanceConfig } = require('../../config/attendance');
 
 const ATTENDANCE_DIR = path.join(__dirname, '../../../storage/attendance');
 const TYPES = ['CHECK_IN', 'PICKUP', 'CHECK_OUT'];
@@ -38,23 +40,6 @@ function conditionAnchorType(serviceType) {
 // Toleransi akurasi GPS: titik di tepi radius tidak langsung ditolak karena GPS meleset beberapa meter.
 const MAX_ACCURACY_SLACK_M = 50;
 
-const num = (raw, fallback) => {
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : fallback;
-};
-
-/** Titik pool & radius dari server/.env (POOL_*, PICKUP_RADIUS_METERS). Ini yang dipakai menolak / menerima. */
-function getAttendanceConfig() {
-  return {
-    pool: {
-      name: String(process.env.POOL_NAME || 'Pool Utama Rental Mobil Iqra Palu').trim(),
-      lat: num(process.env.POOL_LAT, -0.8917),
-      lng: num(process.env.POOL_LNG, 119.8707),
-      radiusMeters: Math.max(20, num(process.env.POOL_RADIUS_METERS, 150)),
-    },
-    pickupRadiusMeters: Math.max(30, num(process.env.PICKUP_RADIUS_METERS, 200)),
-  };
-}
 
 function distanceMeters(lat1, lng1, lat2, lng2) {
   const rad = (d) => (d * Math.PI) / 180;

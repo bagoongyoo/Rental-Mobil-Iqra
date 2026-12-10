@@ -1,4 +1,6 @@
-// Info publik website dari .env (SITE_*, ADMIN_WHATSAPP). Dipakai site.routes dan modul pembayaran.
+// Info publik website dari .env (SITE_*, ADMIN_WHATSAPP, POOL_*). Dipakai site.routes dan modul pembayaran.
+const { getAttendanceConfig } = require('../../config/attendance');
+
 /** Nomor WhatsApp ke format 62xxxxxxxxxx (tanpa +, spasi, atau 0 di depan). */
 function waNumber(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
@@ -35,6 +37,8 @@ function siteInfo() {
     email: process.env.SITE_EMAIL || '',
     address: process.env.SITE_ADDRESS || '',
     hours: process.env.SITE_HOURS || '',
+    // Titik pool & radius absen driver (tampilan di aplikasi driver; penentu akhirnya tetap di server).
+    attendance: getAttendanceConfig(),
   };
 }
 

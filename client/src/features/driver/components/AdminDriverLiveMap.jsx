@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { getActiveDriversLocationsApi } from '../api/driverApi';
 import { connectSocket } from '../../../lib/socket';
 import L, { OSM_ATTRIBUTION, OSM_TILE_URL, escapeHtml } from '../utils/leaflet';
+import { PALU_CENTER } from '../../customer/palu';
 
 /**
  * Komponen Peta Leaflet + OpenStreetMap untuk Admin (Dev 3). Leaflet dari npm (utils/leaflet), bukan unpkg.
  * Menampilkan semua driver aktif & memperbarui posisi marker secara realtime via Socket.IO
  */
-export function AdminDriverLiveMap({ defaultCenter = [-0.8917, 119.8707], defaultZoom = 12 }) {
+export function AdminDriverLiveMap({ defaultCenter = PALU_CENTER, defaultZoom = 12 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({});

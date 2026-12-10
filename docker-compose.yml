@@ -1,5 +1,6 @@
-# Production: MySQL + aplikasi (website & API) + Caddy (HTTPS otomatis dari Let's Encrypt).
-# Siapkan file .env dari .env.production.example, lalu: docker compose up -d --build
+# Production di Coolify (build pack "Docker Compose"): MySQL + aplikasi (website, API, Socket.IO).
+# HTTPS, domain, dan redirect www diatur Coolify (Traefik), jadi tidak ada port yang dibuka ke host.
+# Nilai ${...} diisi di Coolify → Environment Variables (template: .env.production.example).
 # Panduan lengkap: docs/DEPLOY.md
 
 services:
@@ -9,8 +10,8 @@ services:
     environment:
       MYSQL_DATABASE: rental_mobil_iqra
       MYSQL_USER: iqra
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Isi MYSQL_PASSWORD di file .env}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di file .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
       TZ: Asia/Makassar
     volumes:
       - db-data:/var/lib/mysql
@@ -19,19 +20,76 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-    # Database tidak dibuka ke internet; hanya bisa diakses container lain.
+      # Inisialisasi pertama MySQL di VPS kecil bisa lebih dari 1 menit.
+      start_period: 60s
+    # Database tidak dibuka ke internet; hanya bisa diakses container lain di jaringan internal.
 
   app:
     build: .
     restart: unless-stopped
-    env_file: .env
+    # Traefik (Coolify) menjangkau port ini lewat jaringan Docker. Domain diisi di Coolify: https://domain-anda:5000
+    expose:
+      - "5000"
     environment:
+      # Ditetapkan di sini dan selalu menang atas nilai lain; tidak perlu diisi di Coolify.
       NODE_ENV: production
       PORT: 5000
-      DATABASE_URL: mysql://iqra:${MYSQL_PASSWORD}@db:3306/rental_mobil_iqra
-      CLIENT_URL: https://${DOMAIN:?Isi DOMAIN di file .env}
-      # Satu proxy (Caddy) di depan aplikasi.
+      DATABASE_URL: mysql://iqra:${MYSQL_PASSWORD:?}@db:3306/rental_mobil_iqra
+      CLIENT_URL: https://${DOMAIN:?}
+      # Tepat satu proxy (Traefik dari Coolify) di depan aplikasi.
       TRUST_PROXY: "1"
+
+      # Dari Coolify → Environment Variables. Penjelasan tiap variabel: server/.env.example.
+      # Variabel server baru WAJIB ditambahkan juga di sini, kalau tidak Coolify tidak meneruskannya ke container.
+      # Kosong = server memakai nilai bawaannya.
+      JWT_SECRET: ${JWT_SECRET:?}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-}
+
+      SITE_NAME: ${SITE_NAME:-}
+      SITE_WHATSAPP: ${SITE_WHATSAPP:-}
+      ADMIN_WHATSAPP: ${ADMIN_WHATSAPP:-}
+      SITE_EMAIL: ${SITE_EMAIL:-}
+      SITE_ADDRESS: ${SITE_ADDRESS:-}
+      SITE_HOURS: ${SITE_HOURS:-}
+
+      PAYMENT_MODE: ${PAYMENT_MODE:-}
+      PAYMENT_TIMEOUT_MINUTES: ${PAYMENT_TIMEOUT_MINUTES:-}
+      MANUAL_BANK_NAME: ${MANUAL_BANK_NAME:-}
+      MANUAL_BANK_ACCOUNT: ${MANUAL_BANK_ACCOUNT:-}
+      MANUAL_BANK_HOLDER: ${MANUAL_BANK_HOLDER:-}
+      MANUAL_PAYMENT_NOTE: ${MANUAL_PAYMENT_NOTE:-}
+      SUMOPOD_API_KEY: ${SUMOPOD_API_KEY:-}
+      SUMOPOD_BASE_URL: ${SUMOPOD_BASE_URL:-}
+      SUMOPOD_WEBHOOK_TOKEN: ${SUMOPOD_WEBHOOK_TOKEN:-}
+      SUMOPOD_WEBHOOK_SECRET: ${SUMOPOD_WEBHOOK_SECRET:-}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-true}
+
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      OTP_EMAIL_MODE: ${OTP_EMAIL_MODE:-smtp}
+      RESET_LINK_RECIPIENT: ${RESET_LINK_RECIPIENT:-}
+      RESET_LINK_TTL_MIN: ${RESET_LINK_TTL_MIN:-}
+      ADMIN_2FA: ${ADMIN_2FA:-}
+
+      # Absen driver (bawaan ada di server/src/config/attendance.js)
+      POOL_NAME: ${POOL_NAME:-}
+      POOL_LAT: ${POOL_LAT:-}
+      POOL_LNG: ${POOL_LNG:-}
+      POOL_RADIUS_METERS: ${POOL_RADIUS_METERS:-}
+      PICKUP_RADIUS_METERS: ${PICKUP_RADIUS_METERS:-}
+
+      # Hanya untuk "npm run seed" (sekali, lewat Terminal Coolify). Tidak dijalankan otomatis.
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_FLEET: ${SEED_FLEET:-}
+      SEED_DEMO_ACCOUNTS: ${SEED_DEMO_ACCOUNTS:-}
     depends_on:
       db:
         condition: service_healthy
@@ -43,24 +101,6 @@ services:
         max-size: "10m"
         max-file: "5"
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      DOMAIN: ${DOMAIN}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      - app
-
 volumes:
   db-data:
   storage:
-  caddy-data:
-  caddy-config:

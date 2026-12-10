@@ -221,6 +221,6 @@ dan link lupa kata sandi dicetak di terminal server.
 
 ## Publish ke server
 
-Lihat [docs/DEPLOY.md](docs/DEPLOY.md): Docker Compose (MySQL + aplikasi + Caddy untuk HTTPS otomatis),
-template `.env.production.example`, backup harian (`scripts/backup.sh`), pemantauan, dan cara beralih
+Lihat [docs/DEPLOY.md](docs/DEPLOY.md): deploy lewat Coolify (Docker Compose berisi MySQL + aplikasi; domain dan HTTPS
+diurus Traefik dari Coolify), template `.env.production.example`, backup harian (`scripts/backup.sh`), pemantauan, dan cara beralih
 dari pembayaran manual ke Midtrans.

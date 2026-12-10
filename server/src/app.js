@@ -19,7 +19,7 @@ const {
 
 const app = express();
 
-// Di belakang reverse proxy (Caddy/Nginx) IP asli pengunjung ada di X-Forwarded-For.
+// Di belakang reverse proxy (Traefik di Coolify / Nginx) IP asli pengunjung ada di X-Forwarded-For.
 // TRUST_PROXY = jumlah proxy di depan server (default 1 di production, 0 di lokal).
 // Nilai salah membuat pembatas percobaan bisa diakali, jadi isi sesuai susunan server.
 const trustProxy = process.env.TRUST_PROXY ?? (isProd() ? '1' : '0');

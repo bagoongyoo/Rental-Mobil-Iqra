@@ -117,7 +117,7 @@ async function registerDriver(payload, files = {}) {
 
 /**
  * Login khusus Driver:
- * Mendukung akun driver dari pendaftaran Dev 3, seed Dev 1 (driver@rentalmobiliqra.com),
+ * Mendukung akun driver dari pendaftaran Dev 3, seed Dev 1 (driver@example.com / SEED_DRIVER_EMAIL),
  * pembuatan admin Dev 1 (POST /api/users/drivers), maupun pendaftaran Dev 1 (/api/auth/register).
  * Ditolak jika diblokir (isActive = false) atau belum disetujui Admin.
  */

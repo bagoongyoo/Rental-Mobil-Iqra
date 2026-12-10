@@ -1,25 +1,10 @@
 // Utilitas geofencing: titik pool (absen pulang) dan titik jemput pelanggan (absen mulai) — Dev 3.
 // Catatan: pengecekan di sini hanya untuk tampilan. Penentu akhirnya harus di server
 // (koordinat bisa dipalsukan dari browser).
-// Koordinat & radius dibaca dari variabel lingkungan (.env):
-//   VITE_POOL_NAME, VITE_POOL_LAT, VITE_POOL_LNG, VITE_POOL_RADIUS_METERS
+// Titik pool & radius TIDAK disimpan di client: semuanya dari server/.env (POOL_*, PICKUP_RADIUS_METERS),
+// dibaca lewat GET /api/site (useSite().attendance) atau GET .../attendance (config).
 
 const EARTH_RADIUS_METERS = 6371000;
-
-function parseEnvNumber(raw, fallback) {
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-export function getPoolConfig() {
-  const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
-  return {
-    name: String(env.VITE_POOL_NAME || 'Pool Utama Rental Mobil Iqra Palu').trim(),
-    lat: parseEnvNumber(env.VITE_POOL_LAT, -0.8917),
-    lng: parseEnvNumber(env.VITE_POOL_LNG, 119.8707),
-    radiusMeters: Math.max(20, parseEnvNumber(env.VITE_POOL_RADIUS_METERS, 150)),
-  };
-}
 
 function toRadians(deg) {
   return (deg * Math.PI) / 180;
@@ -42,10 +27,13 @@ export function formatDistanceMeters(meters) {
   return `${Math.round(meters)} m`;
 }
 
-/** Evaluasi apakah koordinat driver saat ini berada di dalam radius pool. */
-export function evaluatePoolGeofence(coords, customPool) {
-  const pool = customPool || getPoolConfig();
-  if (!coords || !Number.isFinite(Number(coords.lat)) || !Number.isFinite(Number(coords.lng))) {
+/**
+ * Evaluasi apakah koordinat driver saat ini berada di dalam radius titik tujuan (pool / titik jemput).
+ * `target` = { name, lat, lng, radiusMeters } dari server; null selama konfigurasi belum termuat.
+ */
+export function evaluatePoolGeofence(coords, target) {
+  const pool = target || null;
+  if (!pool || !coords || !Number.isFinite(Number(coords.lat)) || !Number.isFinite(Number(coords.lng))) {
     return {
       hasLocation: false,
       withinRadius: false,
@@ -65,24 +53,19 @@ export function evaluatePoolGeofence(coords, customPool) {
   };
 }
 
-export function buildPoolDirectionsUrl(pool = getPoolConfig()) {
+export function buildPoolDirectionsUrl(pool) {
   return `https://www.google.com/maps/dir/?api=1&destination=${pool.lat},${pool.lng}`;
 }
 
 // ---------- Titik penjemputan (absen mulai trip) ----------
 
-/** Radius absen di titik jemput (meter), dari VITE_PICKUP_RADIUS_METERS, default 200 m. */
-export function getPickupRadiusMeters() {
-  const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
-  return Math.max(30, parseEnvNumber(env.VITE_PICKUP_RADIUS_METERS, 200));
-}
-
 /**
  * Titik jemput pesanan. Server menyimpan pin pelanggan sebagai tautan Google Maps di `notes`
  * ("Titik lokasi: https://maps.google.com/?q=lat,lng"), jadi dibaca dari sana bila kolom lat/lng belum ada.
+ * @param {number} [radiusMeters]  radius absen jemput dari server (useSite().attendance.pickupRadiusMeters)
  * @returns {{ name, lat, lng, radiusMeters } | null}  null bila pelanggan hanya mengisi alamat manual
  */
-export function getPickupPoint(order) {
+export function getPickupPoint(order, radiusMeters = null) {
   if (!order) return null;
   let lat = order.pickupLat != null ? Number(order.pickupLat) : null;
   let lng = order.pickupLng != null ? Number(order.pickupLng) : null;
@@ -98,6 +81,6 @@ export function getPickupPoint(order) {
     name: order.pickupAddress ? `Titik jemput (${order.pickupAddress})` : 'Titik jemput pelanggan',
     lat,
     lng,
-    radiusMeters: getPickupRadiusMeters(),
+    radiusMeters,
   };
 }

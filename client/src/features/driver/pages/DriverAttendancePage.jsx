@@ -62,7 +62,8 @@ import { Badge, Button, Select, Skeleton } from '../../../components/ui';
 import { FaceAttendanceModal } from '../components/FaceAttendanceModal';
 import { ConditionCameraModal } from '../components/ConditionCameraModal';
 import { HandoverCameraModal } from '../components/HandoverCameraModal';
-import { getPickupPoint, getPoolConfig } from '../utils/geofence';
+import { getPickupPoint } from '../utils/geofence';
+import { useSite } from '../../../lib/site';
 import {
   IS_DEV_MODE,
   addDevDemoTask,
@@ -312,7 +313,10 @@ export function DriverAttendancePage() {
   }, [realOrderId, authToken, loadAttendance]);
 
   const records = serverAttendance?.records || {};
-  const poolConfig = serverAttendance?.config?.pool || getPoolConfig();
+  // Titik pool & radius hanya dari server (POOL_* di server/.env): dari data absen order ini,
+  // atau GET /api/site untuk order demo / sebelum data absen termuat. null = belum termuat.
+  const siteAttendance = useSite().attendance;
+  const poolConfig = serverAttendance?.config?.pool || siteAttendance?.pool || null;
   const pickupPoint = serverAttendance
     ? serverAttendance.config?.pickup
       ? {
@@ -322,7 +326,9 @@ export function DriverAttendancePage() {
             : `Titik jemput (${currentOrder?.pickupAddress || 'pelanggan'})`,
         }
       : null
-    : getPickupPoint(currentOrder);
+    : siteAttendance
+      ? getPickupPoint(currentOrder, siteAttendance.pickupRadiusMeters)
+      : null;
 
   const savedMeta = orderKey ? loadTripProgressMeta(currentDriverId, orderKey) : null;
   const trip = (orderKey && tripByOrder[orderKey]) || {
@@ -980,9 +986,11 @@ export function DriverAttendancePage() {
                 <div className="flex items-start gap-2 rounded-2xl border border-[#EAE3D4] bg-[#F9F3E3] p-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                   <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[#1D5039] dark:text-[#9DC0AD]" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-[#13261D] dark:text-white">{poolConfig.name}</p>
+                    <p className="font-bold text-[#13261D] dark:text-white">{poolConfig?.name || 'Pool'}</p>
                     <p className="mt-0.5 text-[11px] text-[#6C6B5A] dark:text-[#AEA388]">
-                      Wajib berada dalam radius {poolConfig.radiusMeters} m dari pool (dicek server).
+                      {poolConfig
+                        ? `Wajib berada dalam radius ${poolConfig.radiusMeters} m dari pool (dicek server).`
+                        : 'Memuat titik pool…'}
                     </p>
                   </div>
                 </div>
@@ -1604,7 +1612,7 @@ export function DriverAttendancePage() {
         orderCode={currentOrder.orderCode}
         plateNumber={currentOrder.carUnit?.plateNumber || ''}
         coords={effectiveCoords}
-        locationLabel={isSelfDrive ? poolConfig.name : currentOrder.pickupCity || 'Palu'}
+        locationLabel={isSelfDrive ? poolConfig?.name || 'Pool' : currentOrder.pickupCity || 'Palu'}
         odometerKm={trip.odometerKm}
         onRefreshGps={ensureGps}
         onConfirm={handleConditionPhotoConfirm}

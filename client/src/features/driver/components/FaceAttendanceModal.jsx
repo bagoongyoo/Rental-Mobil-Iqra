@@ -115,7 +115,7 @@ export function FaceAttendanceModal({
   orderCode = '',
   plateNumber = '',
   coords = null,
-  // Titik pool dari server (GET .../attendance → config.pool); kosong = nilai .env client
+  // Titik pool dari server (GET .../attendance → config.pool, atau GET /api/site → attendance.pool); null = belum termuat
   poolConfig = null,
   requirePoolGeofence = false,
   // Absen jemput: driver harus berada di titik jemput pelanggan (null = pelanggan tidak memasang pin)
@@ -152,9 +152,11 @@ export function FaceAttendanceModal({
   const isPickup = mode === 'pickup';
   const usePickup = isPickup && requirePickupGeofence;
   // Absen masuk & pulang → titik pool; absen jemput → titik jemput pelanggan.
-  const geofence = evaluatePoolGeofence(coords, usePickup ? pickupPoint || undefined : poolConfig || undefined);
+  const geofence = evaluatePoolGeofence(coords, usePickup ? pickupPoint : poolConfig);
   const showGeofence = usePickup ? Boolean(pickupPoint) : !isPickup && requirePoolGeofence;
   const pickupWithoutPin = usePickup && !pickupPoint;
+  // Titik pool belum termuat dari server: absen ditahan dulu (withinRadius false) sampai konfigurasi ada.
+  const poolLoading = showGeofence && !geofence.pool;
   const isGeofenceBlocked = showGeofence && !geofence.withinRadius;
   const targetLabel = isPickup ? 'titik jemput' : 'pool';
   const isSelfDrive = serviceType === 'SELF_DRIVE';
@@ -509,8 +511,14 @@ export function FaceAttendanceModal({
             </div>
           )}
 
+          {poolLoading && (
+            <div role="status" className="rounded-2xl border border-amber-500/40 bg-amber-50 p-3.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              Memuat titik pool dari server…
+            </div>
+          )}
+
           {/* Panel geofencing: titik jemput (absen mulai) atau pool (absen pulang) */}
-          {showGeofence && (
+          {showGeofence && !poolLoading && (
             <div
               role="status"
               className={`space-y-2.5 rounded-2xl border p-3.5 text-xs ${
